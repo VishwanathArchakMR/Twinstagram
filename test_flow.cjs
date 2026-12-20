@@ -1,0 +1,57 @@
+// Run against a disposable server. Executes the actual UI handlers with DOM substitutes.
+const assert = require('node:assert/strict')
+const vm = require('node:vm')
+const fs = require('node:fs')
+const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:8123'
+function client() {
+  const nodes = new Map()
+  function getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, {
+      innerHTML:'', showModal(){this.open=true},close(){this.open=false},
+      replaceChildren(){},addEventListener(){},scrollIntoView(){}
+    })
+    return nodes.get(id)
+  }
+  let cookie = ''
+  const ctx=vm.createContext({
+    document:{getElementById,addEventListener(){},querySelectorAll(){return []}},
+    FormData:class {constructor(form){return Object.entries(form.fields)}},
+    location:{origin,hash:''},URLSearchParams,
+    fetch:async(path,opts)=>{
+      const res=await fetch(origin+path,{...opts,headers:{...opts.headers,cookie,origin}})
+      if(res.headers.has('set-cookie')) cookie=res.headers.get('set-cookie').split(';')[0]
+      return res
+    }
+  })
+  const src=fs.readFileSync('web/main.js','utf8')
+  const ready=vm.runInContext(src,ctx)
+  return {ready,html:()=>getElementById('app').innerHTML || getElementById('error').textContent,
+    submit:(id,fields)=>ctx.submit({id,fields,reset(){}}),
+    act:ctx.act,read:expr=>vm.runInContext(expr,ctx)}
+}
+async function flow(){
+  const a=client(),b=client()
+  await Promise.all([a.ready,b.ready])
+  assert.match(a.html(),/Welcome back/)
+  await a.submit('register',{name:'artist',password:'local test password'})
+  await a.submit('create',{title:'Design'})
+  await b.submit('register',{name:'builder',password:'local test password'})
+  await b.submit('join',{code:origin+'/#invite='+a.read('circle.invite')})
+  await a.submit('compose',{kind:'Request',body:'<img> review',topic:'Design',assist:'on'})
+  const id=a.read('dialog.innerHTML.match(/data-id="([^"]+)"/)[1]')
+  await a.act('approve',id)
+  await b.act('refresh')
+  assert.match(b.html(),/&lt;img&gt; review/)
+  assert.match(b.html(),/Template/)
+  await b.act('connect',id)
+  await a.act('tab','Inbox')
+  const iid=a.read('home.intros[0].id')
+  await a.act('accept',iid)
+  await a.act('chat',iid)
+  await a.submit('message',{body:'Let’s build.'})
+  await b.act('tab','Inbox')
+  await b.act('chat',iid)
+  assert.match(b.html(),/Let’s build/)
+  console.log('Two-account UI handler flow passed')
+}
+flow().catch(e=>{console.error(e);process.exitCode=1})

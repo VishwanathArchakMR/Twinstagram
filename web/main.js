@@ -1,0 +1,181 @@
+const $ = id => document.getElementById(id)
+const app = $('app'), dialog = $('review')
+let home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
+let code = invite || ''
+if (invite) history.replaceState(null,'',location.pathname)
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[c])
+}
+async function api(path, data, method = data ? 'POST' : 'GET') {
+  const response = await fetch('/api/' + path, {
+    method, headers:{'Content-Type':'application/json','X-Twin':'web'},
+    body:data ? JSON.stringify(data) : undefined
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    if (response.status === 401) login()
+    throw Error(typeof result.detail === 'string' ? result.detail : 'Check the fields and try again.')
+  }
+  return result
+}
+function button(action,title,id='',style='') {
+  return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`
+}
+function login(register=false) {
+  home = circle = thread = null
+  posts = messages = []
+  dialog.close()
+  $('user').replaceChildren()
+  app.innerHTML = `<div class="grid">
+    <div class="hero"><small>Twinstagram · Early access</small>
+      <h1>Find your people.</h1>
+      <p>Ask for a hand, share a skill, or start a project with someone in your circle.</p>
+    </div>
+    <article><h2>${register?'Create your account':'Welcome back'}</h2>
+    ${code?'<p>A circle invitation is waiting.</p>':''}
+    <form id="${register?'register':'login'}">
+    <label>Handle<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
+    <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
+    <div class="row"><button class="primary">${register?'Create account':'Sign in'}</button>
+    ${register?button('signin','Sign in instead'):button('signup','Create account')}</div></form></article></div>`
+}
+async function refresh() {
+  home = await api('home')
+  circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
+  if (code || !circle) tab = 'Circles'
+  if (tab === 'Canvas') posts = await api('circles/'+circle.id)
+  if (tab === 'Inbox' && thread) {
+    if (home.intros.some(i => i.id===thread)) messages = await api('chat/'+thread)
+    else thread = null
+  }
+  render()
+}
+function render() {
+  $('user').innerHTML = '@'+esc(home.name)+button('logout','Sign out')
+  const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
+  const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
+  app.innerHTML = `<nav>${['Canvas','Circles','Inbox'].map(t=>button('tab',t+(t==='Inbox' && count?' · '+count:''),t,t===tab?'active':'')).join('')}
+    ${button('refresh','Refresh')}
+    ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
+    ${tab==='Canvas'?canvas():tab==='Circles'?circles():inbox()}`
+  if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
+}
+function circles() {
+  return `<div class="grid"><div><div class="hero"><small>Invite only</small><h1>Your circles</h1>
+    <p>Everyone who joins can read the circle’s existing posts.</p></div>
+    ${home.circles.map(c=>`<article><h2>${esc(c.title)}</h2><p>${c.size} members · @${esc(c.owner)}</p>
+      <div class="row">${button('open','View canvas',c.id,'primary')}
+      ${c.invite?button('rotate','Replace link',c.id):''}</div>
+      ${c.invite?`<label>Invite link · Share privately<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
+      </article>`).join('')}</div><div>
+    <article><h2>Join a circle</h2><form id="join"><label>Invite link or code<input name="code" required value="${esc(code)}"></label><button class="primary">Join circle</button></form></article>
+    <article><h2>Start a circle</h2><form id="create"><label>Circle name<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">Create circle</button></form></article>
+    </div></div>`
+}
+function canvas() {
+  return `<div class="hero"><small>Connection canvas · ${circle.size} members</small>
+    <h1>${esc(circle.title)}</h1><p>What could you help someone with today?</p></div>
+    <div class="grid"><div><article><h2>Twin studio</h2>
+    <form id="compose"><label>Intent <select name="kind"><option>Request</option><option>Offer</option><option>Update</option></select></label>
+    <label>Topic<input name="topic" required maxlength="42" placeholder="Kannada"></label>
+    <label>Message<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
+    <label><input name="assist" type="checkbox"> Help me phrase it with Twin</label>
+    <button class="primary">Preview for ${esc(circle.title)}</button></form></article>
+    <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
+    <div>${posts.map(p=>`<article><div class="row"><span class="tag">${p.kind}</span>
+      <strong>${esc(p.topic)}</strong></div>
+      <p class="body">${esc(p.body)}</p><p><small>@${esc(p.author)} · ${p.engine}</small></p>
+      ${p.matched?'<p class="tag match">Matches your topic and opposite intent</p>':''}
+      <div class="row">${p.author===home.name?button('delete','Remove',p.id):
+        p.state?'<small>Introduction '+p.state+'</small>':button('connect','Request introduction',p.id,'primary')}</div></article>`).join('') ||
+      '<article><h2>Start the conversation</h2>Post a request or an offer, then invite someone from Circles.</article>'}
+      <small>Up to 20 recent posts · You’re caught up.</small></div></div>`
+}
+function inbox() {
+  const partner = i=>esc(i.author===home.name?i.guest:i.author)
+  const current = home.intros.find(i=>i.id===thread)
+  return `<div class="grid"><div><h2>Introductions</h2>
+    ${home.intros.map(i=>`<article><strong>@${partner(i)} · ${esc(i.topic)}</strong>
+      <p><small>${esc(home.circles.find(c=>c.id===i.circle)?.title)}</small></p>
+      <div class="row">${i.state==='accepted'?button('chat','Open chat',i.id,'primary'):
+        i.author===home.name?button('accept','Accept',i.id,'primary')+button('decline','Decline',i.id):'Waiting for approval'}</div></article>`).join('') || '<p>No introductions yet. Request one from a circle post.</p>'}</div>
+    ${current?`<article><h2>@${partner(current)}</h2><small>Stored on this server. Deleting the original post removes this chat.</small>
+    <div id="thread">${messages.map(m=>`<p class="${m.author===home.name?'mine':''}"><b>@${esc(m.author)}</b> ${esc(m.body)}</p>`).join('')}</div>
+    <form id="message"><label>Message<textarea name="body" required maxlength="1200"></textarea></label><button class="primary">Send</button></form>
+    <small>Refresh for new replies · Last 100 messages</small></article>`:''}</div>`
+}
+async function submit(form) {
+  const data = Object.fromEntries(new FormData(form))
+  switch(form.id){
+    case 'register': case 'login':
+      await api('auth/'+form.id,data)
+      tab='Canvas'
+      break
+    case 'join':
+      data.code=data.code.trim().split('#invite=').pop()
+      circle=await api('join',data)
+      code=''; tab='Canvas'
+      break
+    case 'create':
+      circle=await api('circles',data)
+      code=''; tab='Canvas'
+      break
+    case 'compose': {
+      const d=await api('circles/'+circle.id+'/drafts',{...data,assist:!!data.assist})
+      dialog.innerHTML=`<h2 id="title">Review for ${esc(circle.title)}</h2>
+        <small>${d.engine} · ${esc(data.topic)} · ${data.kind}</small>
+        <p class="body">${esc(d.body)}</p><p>Visible to current and future circle members after approval.</p>
+        <div class="row">${button('approve','Approve & publish',d.id,'primary')}${button('discard','Discard & revise',d.id)}</div>
+        <p id="dialogError" role="alert"></p>`
+      dialog.showModal()
+      return
+    }
+    case 'message': await api('chat/'+thread,data); form.reset(); break
+  }
+  await refresh()
+}
+async function act(action,id) {
+  switch(action){
+    case 'signup':return login(true)
+    case 'signin':return login()
+    case 'logout':await api('logout',{}); code=''; return login()
+    case 'open':circle={id};tab='Canvas';break
+    case 'tab':tab=id;thread=null;break
+    case 'chat':thread=id;break
+    case 'rotate':
+      if (!confirm('Invalidate the old invitation for this circle?')) return
+      await api('circles/'+id+'/rotate',{});break
+    case 'connect':await api('posts/'+id+'/connect',{});break
+    case 'accept':case 'decline':await api('intros/'+id+'/'+action,{});break
+    case 'approve':await api('posts/'+id+'/approve',{});dialog.close();break
+    case 'discard':await api('posts/'+id,undefined,'DELETE');dialog.close();return
+    case 'delete':
+      if (!confirm('Delete the post and all conversations tied to it?')) return
+      await api('posts/'+id,undefined,'DELETE');break
+  }
+  await refresh()
+}
+async function run(fn){
+  if(busy)return
+  busy=true
+  $('error').textContent=''
+  const buttons=document.querySelectorAll('button,#select')
+  buttons.forEach(b=>b.disabled=true)
+  try{await fn()}catch(e){
+    const target=dialog.open?$('dialogError'):$('error')
+    target.textContent=e.message
+    target.scrollIntoView({block:'nearest'})
+  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]')
+  if(b)run(()=>act(b.dataset.action,b.dataset.id))
+})
+document.addEventListener('submit',e=>{e.preventDefault();run(()=>submit(e.target))})
+document.addEventListener('change',e=>{if(e.target.id==='select')run(()=>act('open',e.target.value))})
+dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.querySelector('[data-action="discard"]').click()})
+run(async()=>{try{await refresh()}catch(e){if(e.message!=='Please sign in')throw e}})

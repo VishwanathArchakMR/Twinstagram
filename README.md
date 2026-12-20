@@ -1,0 +1,47 @@
+# Twinstagram
+
+A mobile-first social web app for finding collaborators in private circles. Share a request, match it to an offer, and open a conversation when both people agree.
+
+## Run on your computer
+
+Use Python 3.12. From the repository root in Windows PowerShell, run
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+On macOS or Linux use
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Open [Twinstagram](http://127.0.0.1:8000) in a browser. No frontend build or cloud keys are required. Use local test credentials. The SQLite database persists across restarts.
+
+## Try the full flow
+
+1. Create an account and start a circle called Builders. Choose Request, enter Kannada as the topic and write a short request for caption feedback.
+2. Check Twin assistance, preview the exact text and approve it. Go to Circles and copy the invitation.
+3. Open that link in a private browser window on the same machine. Register a different account and join the circle.
+4. Publish an Offer with the same topic. The matching request gets a badge. Request an introduction from that card.
+5. In the first window, open Inbox and accept the request. Open chat and send a message. Refresh Inbox in the second window to read it.
+
+## How it works
+
+- Semantic HTML, responsive CSS and browser JavaScript modules use same-origin JSON endpoints served by FastAPI. SQLite holds accounts, hashed sessions, memberships, posts, introductions and messages. See [schema.sql](schema.sql).
+- Matching uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
+- Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the post type and text to the local generation endpoint. No chat context is included.
+- The invite is a reusable bearer link until its owner rotates it. Future members see previous posts. Removing a post also removes its dependent introductions and chats.
+- Canvas shows the latest 20 posts per circle. Chat loads the last 100 messages on demand. Refresh manually for changes.
+
+## Verify
+
+Install Node 22+ for frontend checks. Run `python check.py` inside the virtual environment with port 8123 free. This runs the API tests, checks JS syntax and exercises two clients against a disposable API using DOM substitutes. It does not test browser rendering. Run `python -m unittest -v` for just the Python tests.
+
+## Scope
+
+Local development only. Use sample data. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. No account recovery, member removal, report or block controls, production rate limiting, or end-to-end encryption yet. Before public hosting, add those safeguards, configure HTTPS with secure cookies and trusted hosts, review authorization and storage retention, and migrate to managed PostgreSQL with versioned migrations and restore tests.
