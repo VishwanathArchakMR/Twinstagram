@@ -1,0 +1,20 @@
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(
+ name TEXT PRIMARY KEY, salt BLOB NOT NULL, digest BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(
+ token TEXT PRIMARY KEY, name TEXT REFERENCES users, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS circles(
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, owner TEXT REFERENCES users, invite TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS members(
+ circle TEXT REFERENCES circles, name TEXT REFERENCES users, PRIMARY KEY(circle,name));
+CREATE TABLE IF NOT EXISTS posts(
+ id TEXT PRIMARY KEY, circle TEXT, author TEXT, kind TEXT, topic TEXT, body TEXT,
+ engine TEXT, published INTEGER, FOREIGN KEY(circle,author) REFERENCES members(circle,name));
+CREATE INDEX IF NOT EXISTS timeline ON posts(circle,published DESC);
+CREATE TABLE IF NOT EXISTS intros(
+ id TEXT PRIMARY KEY, post TEXT REFERENCES posts ON DELETE CASCADE,
+ guest TEXT REFERENCES users, state TEXT DEFAULT 'pending', UNIQUE(post,guest));
+CREATE TABLE IF NOT EXISTS messages(
+ intro TEXT REFERENCES intros ON DELETE CASCADE, author TEXT REFERENCES users,
+ body TEXT, created INTEGER);
+CREATE INDEX IF NOT EXISTS thread ON messages(intro,created);

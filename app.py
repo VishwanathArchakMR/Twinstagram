@@ -1,0 +1,270 @@
+"""Twinstagram. Same-origin, single-node development server."""
+import hashlib
+import os
+import secrets
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import Annotated, Literal
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+ROOT = Path(__file__).parent
+DB = os.getenv("TWIN_DB", "twinstagram.sqlite")
+app = FastAPI()
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+with closing(sqlite3.connect(DB)) as conn:
+    conn.executescript((ROOT / "schema.sql").read_text())
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if request.method not in {"GET", "HEAD"}:
+        if request.headers.get("x-twin") != "web" or request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/"):
+            return Response(status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def database():
+    with closing(sqlite3.connect(DB, check_same_thread=False)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        yield db
+
+
+Db = Annotated[sqlite3.Connection, Depends(database)]
+
+
+def key():
+    return secrets.token_urlsafe(18)
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def require(row):
+    if not row:
+        raise HTTPException(404, "Unavailable or expired")
+    return row
+
+
+def identity(request: Request, db: Db):
+    token = digest(request.cookies.get("sid", ""))
+    row = db.execute("SELECT name FROM sessions WHERE token=? AND expires>unixepoch()", (token,)).fetchone()
+    if not row:
+        raise HTTPException(401, "Please sign in")
+    return row["name"]
+
+
+User = Annotated[str, Depends(identity)]
+Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=42)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Credentials(Input):
+    name: str = Field(pattern=r"^[a-z0-9_]{3,24}$")
+    password: str = Field(min_length=12, max_length=128)
+
+
+@app.post("/api/auth/{action}")
+def auth(action: Literal["register", "login"], data: Credentials, response: Response, db: Db):
+    row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
+    salt = row["salt"] if row else secrets.token_bytes(16)
+    hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
+    token = key()
+    with db:
+        if action == "register":
+            try:
+                db.execute("INSERT INTO users VALUES(?,?,?)", (data.name, salt, hashed))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "Handle already taken")
+        elif not row or not secrets.compare_digest(hashed, row["digest"]):
+            raise HTTPException(401, "Check your handle and password")
+        db.execute("DELETE FROM sessions WHERE expires<=unixepoch()")
+        db.execute("INSERT INTO sessions VALUES(?,?,unixepoch()+86400)", (digest(token), data.name))
+    response.set_cookie("sid", token, httponly=True, samesite="strict", max_age=86400)
+    return {"name": data.name}
+
+
+@app.post("/api/logout")
+def logout(request: Request, response: Response, db: Db):
+    with db:
+        db.execute("DELETE FROM sessions WHERE token=?", (digest(request.cookies.get("sid", "")),))
+    response.delete_cookie("sid")
+    return {}
+
+
+class Circle(Input):
+    title: Short
+
+
+class Join(Input):
+    code: Short
+
+
+@app.post("/api/circles")
+def create_circle(data: Circle, user: User, db: Db):
+    cid = key()
+    with db:
+        db.execute("INSERT INTO circles VALUES(?,?,?,?)", (cid, data.title, user, key()))
+        db.execute("INSERT INTO members VALUES(?,?)", (cid, user))
+    return {"id": cid}
+
+
+@app.post("/api/join")
+def join(data: Join, user: User, db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        cid = require(db.execute("SELECT id FROM circles WHERE invite=?", (data.code,)).fetchone())[0]
+        db.execute("INSERT OR IGNORE INTO members VALUES(?,?)", (cid, user))
+    return {"id": cid}
+
+
+@app.post("/api/circles/{cid}/rotate")
+def rotate(cid: str, user: User, db: Db):
+    with db:
+        require(db.execute("UPDATE circles SET invite=? WHERE owner=? AND id=?", (key(), user, cid)).rowcount)
+    return {}
+
+
+def member(db, cid, user):
+    require(db.execute("SELECT 1 FROM members WHERE circle=? AND name=?", (cid, user)).fetchone())
+
+
+@app.get("/api/home")
+def home(user: User, db: Db):
+    circles = db.execute("""SELECT id,title,owner,CASE WHEN owner=? THEN invite END AS invite,
+        (SELECT count(*) FROM members WHERE circle=id) AS size
+        FROM circles JOIN members ON circle=id WHERE name=? ORDER BY title""", (user, user))
+    intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
+        FROM intros i JOIN posts p ON i.post=p.id
+        WHERE ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,))
+    return {"name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+
+
+class Post(Input):
+    kind: Literal["Request", "Offer", "Update"]
+    topic: Short
+    body: Text
+    assist: bool = False
+
+
+def draft(data):
+    model = os.getenv("TWIN_MODEL")
+    if not data.assist:
+        return data.body, "Original"
+    if not model:
+        suffix = {"Request":"Could you help with this?", "Offer":"Let me know if you’d like help.",
+                  "Update":"What do you think?"}[data.kind]
+        return data.body + "\n\n" + suffix, "Template"
+    try:
+        result = httpx.post("http://127.0.0.1:11434/api/generate", trust_env=False, timeout=45,
+            json={"model":model, "stream":False, "prompt":data.kind + "\n" + data.body,
+                  "system":"Rewrite concisely in the original language. Preserve all facts. Output only the post."})
+        result.raise_for_status()
+        payload = result.json()
+        text = payload["response"].strip()
+        if not text or len(text)>1500 or payload.get("done_reason")=="length":
+            raise ValueError()
+        return text, "Ollama"
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(502, "Twin unavailable. Uncheck assistance to write manually.")
+
+
+@app.post("/api/circles/{cid}/drafts")
+def propose(cid: str, data: Post, user: User, db: Db):
+    member(db,cid,user)
+    body, engine = draft(data)
+    pid = key()
+    with db:
+        db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,?,NULL)",
+                   (pid,cid,user,data.kind,data.topic,body,engine))
+    return {"id":pid,"body":body,"engine":engine}
+
+
+@app.post("/api/posts/{pid}/approve")
+def publish(pid: str, user: User, db: Db):
+    with db:
+        require(db.execute("""UPDATE posts SET published=coalesce(published,unixepoch())
+            WHERE id=? AND author=?""",(pid,user)).rowcount)
+    return {}
+
+
+@app.delete("/api/posts/{pid}")
+def delete(pid: str, user: User, db: Db):
+    with db:
+        require(db.execute("DELETE FROM posts WHERE id=? AND author=?",(pid,user)).rowcount)
+    return {}
+
+
+@app.get("/api/circles/{cid}")
+def canvas(cid: str, user: User, db: Db):
+    member(db,cid,user)
+    return [dict(row) for row in db.execute("""SELECT p.*,i.state,
+        EXISTS(SELECT 1 FROM posts mine WHERE mine.circle=p.circle AND mine.author=?
+            AND mine.published IS NOT NULL AND lower(mine.topic)=lower(p.topic)
+            AND (mine.kind,p.kind) IN (('Request','Offer'),('Offer','Request'))
+            AND p.author!=mine.author) AS matched
+        FROM posts p LEFT JOIN intros i ON i.post=p.id AND i.guest=?
+        WHERE p.circle=? AND p.published IS NOT NULL
+        ORDER BY p.published DESC,p.rowid DESC LIMIT 20""",(user,user,cid))]
+
+
+@app.post("/api/posts/{pid}/connect")
+def connect(pid: str, user: User, db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        require(db.execute("""SELECT 1 FROM posts JOIN members USING(circle)
+            WHERE id=? AND published IS NOT NULL AND author!=? AND name=?""",(pid,user,user)).fetchone())
+        db.execute("INSERT OR IGNORE INTO intros(id,post,guest) VALUES(?,?,?)",(key(),pid,user))
+    return {}
+
+
+@app.post("/api/intros/{iid}/{decision}")
+def decide(iid: str, decision: Literal["accept","decline"], user: User, db: Db):
+    with db:
+        require(db.execute("""UPDATE intros SET state=? WHERE id=? AND state='pending'
+            AND post IN (SELECT id FROM posts WHERE author=?)""",
+            ("accepted" if decision=="accept" else "declined",iid,user)).rowcount)
+    return {}
+
+
+class Message(Input):
+    body: Text
+
+
+def participant(db,iid,user):
+    require(db.execute("""SELECT 1 FROM intros i JOIN posts p ON p.id=i.post
+        WHERE i.id=? AND i.state='accepted' AND ? IN (i.guest,p.author)""",(iid,user)).fetchone())
+
+
+@app.get("/api/chat/{iid}")
+def chat(iid: str, user: User, db: Db):
+    participant(db,iid,user)
+    rows = db.execute("SELECT * FROM messages WHERE intro=? ORDER BY rowid DESC LIMIT 100",(iid,))
+    return list(reversed(list(map(dict,rows))))
+
+
+@app.post("/api/chat/{iid}")
+def send(iid: str, data: Message, user: User, db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        participant(db,iid,user)
+        db.execute("INSERT INTO messages VALUES(?,?,?,unixepoch())",(iid,user,data.body))
+    return {}
+
+
+app.mount("/", StaticFiles(directory=ROOT / "web",html=True))
