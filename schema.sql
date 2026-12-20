@@ -18,3 +18,15 @@ CREATE TABLE IF NOT EXISTS messages(
  intro TEXT REFERENCES intros ON DELETE CASCADE, author TEXT REFERENCES users,
  body TEXT, created INTEGER);
 CREATE INDEX IF NOT EXISTS thread ON messages(intro,created);
+
+CREATE TABLE IF NOT EXISTS twin_preferences(
+ owner TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+ seeking TEXT NOT NULL, offering TEXT NOT NULL,
+ scope TEXT REFERENCES circles ON DELETE CASCADE,
+ paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0,1)),
+ expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS twin_hidden(
+ owner TEXT REFERENCES twin_preferences ON DELETE CASCADE,
+ post TEXT REFERENCES posts ON DELETE CASCADE,
+ PRIMARY KEY(owner,post));
+CREATE INDEX IF NOT EXISTS intro_guest ON intros(guest,post);

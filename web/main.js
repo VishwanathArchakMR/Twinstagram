@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+let twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -26,7 +26,7 @@ function button(action,title,id='',style='') {
   return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`
 }
 function login(register=false) {
-  home = circle = thread = null
+  twin = home = circle = thread = null
   posts = messages = []
   dialog.close()
   $('user').replaceChildren()
@@ -47,6 +47,7 @@ async function refresh() {
   home = await api('home')
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
   if (code || !circle) tab = 'Circles'
+  if (tab === 'Twin') twin = await api('twin')
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
     if (home.intros.some(i => i.id===thread)) messages = await api('chat/'+thread)
@@ -58,10 +59,10 @@ function render() {
   $('user').innerHTML = '@'+esc(home.name)+button('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
-  app.innerHTML = `<nav>${['Canvas','Circles','Inbox'].map(t=>button('tab',t+(t==='Inbox' && count?' · '+count:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav>${['Canvas','Twin','Circles','Inbox'].map(t=>button('tab',t+(t==='Inbox' && count?' · '+count:''),t,t===tab?'active':'')).join('')}
     ${button('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Canvas'?canvas():tab==='Circles'?circles():inbox()}`
+    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():inbox()}`
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
 function circles() {
@@ -95,6 +96,40 @@ function canvas() {
       '<article><h2>Start the conversation</h2>Post a request or an offer, then invite someone from Circles.</article>'}
       <small>Up to 20 recent posts · You’re caught up.</small></div></div>`
 }
+function twinView() {
+  const {profile:p, matches, hidden} = twin
+  const status = !p ? 'Set up discovery' : p.expired ? 'Expired' : p.paused ? 'Paused' : 'Active'
+  const options = home.circles.map(c =>
+    `<option value="${c.id}" ${p?.scope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')
+  const empty = !p ? 'Add a topic to find a collaborator.' :
+    p.expired ? 'Save your topics again to renew discovery.' :
+    p.paused ? 'Resume when you want to see suggestions again.' :
+    'No matching posts yet. Try a shorter topic or check back after someone posts.'
+  return `<div class="hero"><small>Your Twin · ${status}</small>
+    <h1>Find a collaborator</h1><p>See who can help and who could use your skills.</p></div>
+    <div class="grid"><article><h2>Private topics</h2>
+    <small>Only you see these settings. Enter up to eight topics per field, separated by commas.</small>
+    <form id="preferences">
+      <label>I’m looking for<input name="seeking" maxlength="350" value="${esc(p?.seeking.join(', ') || '')}" placeholder="Kannada, caption review"></label>
+      <label>I can offer<input name="offering" maxlength="350" value="${esc(p?.offering.join(', ') || '')}" placeholder="Python, design"></label>
+      <label>Look in <select name="scope"><option value="">All my circles, including future ones</option>${options}</select></label>
+      <div class="row"><button class="primary">Save for 30 days</button>
+        ${p && !p.expired?button(p.paused?'resume':'pause',p.paused?'Resume':'Pause'):''}</div>
+    </form>
+    <p class="body"><small>Saving renews discovery for 30 days. Paused settings stay paused. Topics remain saved after expiry until you forget them.</small></p>
+    ${p?`<div class="row">${button('forget','Forget topics')}${hidden?button('restore','Restore hidden ('+hidden+')'):''}</div>`:''}
+    </article><div><h2>People to meet</h2>
+      ${matches.map(m=>`<article>
+        <span class="tag">${esc(m.kind)} · ${esc(m.title)}</span>
+        <p class="body"><strong>@${esc(m.author)} · ${esc(m.topic)}</strong></p>
+        <p class="body">${esc(m.body)}</p>
+        <p><small>${m.kind==='Offer'?'Matches what you need':'Matches what you offer'} · ${esc(m.reasons.join(', '))}</small></p>
+        <div class="row">${button('introduce','Request introduction',m.id,'primary')}${button('hide','Hide post',m.id)}</div>
+      </article>`).join('') || `<article>${empty}</article>`}
+      <small>Up to five people from recent posts. Matches use keywords. Only a request you send will appear in someone else’s inbox.</small>
+    </div></div>`
+}
+
 function inbox() {
   const partner = i=>esc(i.author===home.name?i.guest:i.author)
   const current = home.intros.find(i=>i.id===thread)
@@ -124,6 +159,15 @@ async function submit(form) {
       circle=await api('circles',data)
       code=''; tab='Canvas'
       break
+    case 'preferences': {
+      const split = raw => raw.split(',').map(x=>x.trim()).filter(Boolean)
+      const seeking = split(data.seeking), offering = split(data.offering)
+      if (!seeking.length && !offering.length) throw Error('Enter at least one topic.')
+      if ([seeking, offering].some(xs=>xs.length>8 || xs.some(x=>x.length>42)))
+        throw Error('Use up to eight topics per field, each up to 42 characters.')
+      await api('twin',{seeking,offering,scope:data.scope || null},'PUT')
+      break
+    }
     case 'compose': {
       const d=await api('circles/'+circle.id+'/drafts',{...data,assist:!!data.assist})
       dialog.innerHTML=`<h2 id="title">Review for ${esc(circle.title)}</h2>
@@ -149,6 +193,12 @@ async function act(action,id) {
     case 'rotate':
       if (!confirm('Invalidate the old invitation for this circle?')) return
       await api('circles/'+id+'/rotate',{});break
+    case 'pause':case 'resume':case 'restore':await api('twin/'+action,{});break
+    case 'forget':
+      if(!confirm('Remove your private topics and hidden suggestions? Posts and introductions stay unchanged.'))return
+      await api('twin',undefined,'DELETE');break
+    case 'hide':await api('twin/hide/'+id,{});break
+    case 'introduce':await api('posts/'+id+'/connect',{});thread=null;tab='Inbox';break
     case 'connect':await api('posts/'+id+'/connect',{});break
     case 'accept':case 'decline':await api('intros/'+id+'/'+action,{});break
     case 'approve':await api('posts/'+id+'/approve',{});dialog.close();break

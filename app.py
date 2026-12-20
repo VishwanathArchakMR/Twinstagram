@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Annotated, Literal
 
+import discovery
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -264,6 +265,44 @@ def send(iid: str, data: Message, user: User, db: Db):
         db.execute("BEGIN IMMEDIATE")
         participant(db,iid,user)
         db.execute("INSERT INTO messages VALUES(?,?,?,unixepoch())",(iid,user,data.body))
+    return {}
+
+
+@app.get("/api/twin")
+def twin(user: User, db: Db):
+    return discovery.discover(db, user)
+
+
+@app.put("/api/twin")
+def preferences(data: discovery.Preferences, user: User, db: Db):
+    return discovery.save(db, user, data)
+
+
+@app.delete("/api/twin")
+def forget(user: User, db: Db):
+    with db:
+        db.execute("DELETE FROM twin_preferences WHERE owner=?", (user,))
+    return {}
+
+
+@app.post("/api/twin/{action}")
+def control(action: Literal["pause", "resume", "restore"], user: User, db: Db):
+    with db:
+        if action == "restore":
+            db.execute("DELETE FROM twin_hidden WHERE owner=?", (user,))
+        else:
+            require(db.execute("UPDATE twin_preferences SET paused=? WHERE owner=?",
+                               (action == "pause", user)).rowcount)
+    return {}
+
+
+@app.post("/api/twin/hide/{pid}")
+def dismiss(pid: str, user: User, db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if not any(m["id"] == pid for m in discovery.discover(db, user)["matches"]):
+            raise HTTPException(404, "Match unavailable")
+        db.execute("INSERT INTO twin_hidden VALUES(?,?)", (user, pid))
     return {}
 
 

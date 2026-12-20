@@ -30,10 +30,19 @@ Open [Twinstagram](http://127.0.0.1:8000) in a browser. No frontend build or clo
 4. Publish an Offer with the same topic. The matching request gets a badge. Request an introduction from that card.
 5. In the first window, open Inbox and accept the request. Open chat and send a message. Refresh Inbox in the second window to read it.
 
+## Twin discovery
+
+Open **Twin** after joining a circle. Enter topics under “I’m looking for” to see offers, and “I can offer” to see requests. For the example above, enter Kannada under “I can offer” in the second account. Choose a single circle or all current and future circles. Save, then request an introduction from a suggestion. The author still has to accept before chat opens.
+
+- Discovery reads up to 500 recent eligible posts from the past 30 days on opening or refreshing Twin. It skips unpublished posts, your posts, hidden posts and introductions you have already requested. It does not send messages automatically.
+- Unicode-normalized keyword and phrase matching checks topics and post text. Exact topic matches rank first, followed by more matching terms and recency. Results show one post per person and up to five people. No embedding service, chat access or model key is needed. Similar meanings in different words or languages may be missed.
+- Your topics and hidden post IDs are stored in SQLite and scoped to your account. Hide dismisses one post. Restore brings all hidden posts back into consideration. Pausing persists through edits. Discovery stops 30 days after saving. Forget removes the preferences and hidden list. Expiry alone leaves the settings available to renew.
+- Existing databases get the two new tables when the server starts.
+
 ## How it works
 
 - Semantic HTML, responsive CSS and browser JavaScript modules use same-origin JSON endpoints served by FastAPI. SQLite holds accounts, hashed sessions, memberships, posts, introductions and messages. See [schema.sql](schema.sql).
-- Matching uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
+- The separate Canvas badge uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
 - Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the post type and text to the local generation endpoint. No chat context is included.
 - The invite is a reusable bearer link until its owner rotates it. Future members see previous posts. Removing a post also removes its dependent introductions and chats.
 - Canvas shows the latest 20 posts per circle. Chat loads the last 100 messages on demand. Refresh manually for changes.
