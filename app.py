@@ -153,7 +153,7 @@ def home(user: User, db: Db):
     intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
         FROM intros i JOIN posts p ON i.post=p.id
         WHERE ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,))
-    return {"name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+    return {"unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
 class Post(Input):
@@ -199,8 +199,12 @@ def propose(cid: str, data: Post, user: User, db: Db):
 @app.post("/api/posts/{pid}/approve")
 def publish(pid: str, user: User, db: Db):
     with db:
-        require(db.execute("""UPDATE posts SET published=coalesce(published,unixepoch())
-            WHERE id=? AND author=?""",(pid,user)).rowcount)
+        db.execute("BEGIN IMMEDIATE")
+        post = require(db.execute("SELECT published FROM posts WHERE id=? AND author=?",
+                                  (pid, user)).fetchone())
+        if post["published"] is None:
+            db.execute("UPDATE posts SET published=unixepoch() WHERE id=?", (pid,))
+            discovery.on_publish(db, pid)
     return {}
 
 
@@ -270,6 +274,7 @@ def send(iid: str, data: Message, user: User, db: Db):
 
 @app.get("/api/twin")
 def twin(user: User, db: Db):
+    db.execute("BEGIN")
     return discovery.discover(db, user)
 
 
@@ -286,9 +291,16 @@ def forget(user: User, db: Db):
 
 
 @app.post("/api/twin/{action}")
-def control(action: Literal["pause", "resume", "restore"], user: User, db: Db):
+def control(action: Literal["pause", "resume", "restore", "watch", "stop"], user: User, db: Db):
     with db:
-        if action == "restore":
+        if action == "watch":
+            db.execute("BEGIN IMMEDIATE")
+            require(db.execute("SELECT 1 FROM twin_preferences WHERE owner=? AND expires>unixepoch()",
+                               (user,)).fetchone())
+            db.execute("INSERT OR IGNORE INTO twin_watch VALUES(?)", (user,))
+        elif action == "stop":
+            db.execute("DELETE FROM twin_watch WHERE owner=?", (user,))
+        elif action == "restore":
             db.execute("DELETE FROM twin_hidden WHERE owner=?", (user,))
         else:
             require(db.execute("UPDATE twin_preferences SET paused=? WHERE owner=?",
@@ -300,9 +312,18 @@ def control(action: Literal["pause", "resume", "restore"], user: User, db: Db):
 def dismiss(pid: str, user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        if not any(m["id"] == pid for m in discovery.discover(db, user)["matches"]):
+        current = discovery.discover(db, user)
+        if not any(m["id"] == pid for m in current["matches"] + current.get("alerts", [])):
             raise HTTPException(404, "Match unavailable")
+        db.execute("DELETE FROM twin_alerts WHERE owner=? AND post=?", (user, pid))
         db.execute("INSERT INTO twin_hidden VALUES(?,?)", (user, pid))
+    return {}
+
+
+@app.post("/api/twin/seen/{pid}")
+def seen(pid: str, user: User, db: Db):
+    with db:
+        db.execute("DELETE FROM twin_alerts WHERE owner=? AND post=?", (user, pid))
     return {}
 
 

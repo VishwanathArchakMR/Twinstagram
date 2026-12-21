@@ -30,3 +30,11 @@ CREATE TABLE IF NOT EXISTS twin_hidden(
  post TEXT REFERENCES posts ON DELETE CASCADE,
  PRIMARY KEY(owner,post));
 CREATE INDEX IF NOT EXISTS intro_guest ON intros(guest,post);
+
+CREATE TABLE IF NOT EXISTS twin_watch(
+ owner TEXT PRIMARY KEY REFERENCES twin_preferences(owner) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS twin_alerts(
+ owner TEXT NOT NULL REFERENCES twin_watch(owner) ON DELETE CASCADE,
+ post TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+ PRIMARY KEY(owner,post));
+CREATE INDEX IF NOT EXISTS alerts_by_post ON twin_alerts(post);

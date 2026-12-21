@@ -37,7 +37,15 @@ Open **Twin** after joining a circle. Enter topics under “I’m looking for”
 - Discovery reads up to 500 recent eligible posts from the past 30 days on opening or refreshing Twin. It skips unpublished posts, your posts, hidden posts and introductions you have already requested. It does not send messages automatically.
 - Unicode-normalized keyword and phrase matching checks topics and post text. Exact topic matches rank first, followed by more matching terms and recency. Results show one post per person and up to five people. No embedding service, chat access or model key is needed. Similar meanings in different words or languages may be missed.
 - Your topics and hidden post IDs are stored in SQLite and scoped to your account. Hide dismisses one post. Restore brings all hidden posts back into consideration. Pausing persists through edits. Discovery stops 30 days after saving. Forget removes the preferences and hidden list. Expiry alone leaves the settings available to renew.
-- Existing databases get the two new tables when the server starts.
+- Existing databases get the new tables when the server starts.
+
+### Optional match alerts
+
+Save your topics and choose **Enable alerts** on Twin. When another member approves a new matching post, the server records its ID for you even if your browser is closed. Reopen the app or refresh to see the unread badge. The five most recent unread posts appear first. **Mark seen** removes an alert while keeping the post eligible for regular discovery.
+
+Alerts are in-app only. They do not send email, push notifications or introductions. Pause suspends new alerts and hides existing ones. Turning alerts off or saving topics clears unread alerts. Forgetting your topics also removes the subscription. The server checks circle membership, scope, expiry, hidden posts and requested introductions before displaying alerts. Only the last 30 days are shown.
+
+Matching runs inside the publication transaction for this local build. Measure write latency and move matching into a durable worker before enabling large circles.
 
 ## How it works
 

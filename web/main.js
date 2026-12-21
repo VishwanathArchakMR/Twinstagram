@@ -59,7 +59,8 @@ function render() {
   $('user').innerHTML = '@'+esc(home.name)+button('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
-  app.innerHTML = `<nav>${['Canvas','Twin','Circles','Inbox'].map(t=>button('tab',t+(t==='Inbox' && count?' · '+count:''),t,t===tab?'active':'')).join('')}
+  const badges = {Inbox:count, Twin:home.unread}
+  app.innerHTML = `<nav>${['Canvas','Twin','Circles','Inbox'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${button('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
     ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():inbox()}`
@@ -97,7 +98,9 @@ function canvas() {
       <small>Up to 20 recent posts · You’re caught up.</small></div></div>`
 }
 function twinView() {
-  const {profile:p, matches, hidden} = twin
+  const {profile:p, matches, hidden, alerts=[]} = twin
+  const recent = new Set(alerts.map(m=>m.id))
+  const suggestions = matches.filter(m=>!recent.has(m.id))
   const status = !p ? 'Set up discovery' : p.expired ? 'Expired' : p.paused ? 'Paused' : 'Active'
   const options = home.circles.map(c =>
     `<option value="${c.id}" ${p?.scope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')
@@ -116,18 +119,28 @@ function twinView() {
       <div class="row"><button class="primary">Save for 30 days</button>
         ${p && !p.expired?button(p.paused?'resume':'pause',p.paused?'Resume':'Pause'):''}</div>
     </form>
-    <p class="body"><small>Saving renews discovery for 30 days. Paused settings stay paused. Topics remain saved after expiry until you forget them.</small></p>
+    <p class="body"><small>Saving renews discovery for 30 days and clears unread alerts. Paused settings stay paused. Topics remain saved after expiry until you forget them.</small></p>
     ${p?`<div class="row">${button('forget','Forget topics')}${hidden?button('restore','Restore hidden ('+hidden+')'):''}</div>`:''}
-    </article><div><h2>People to meet</h2>
-      ${matches.map(m=>`<article>
+    ${p?`<hr><h2>Match alerts</h2>
+      <p><small>Get a private badge for new matching posts while you’re away. Pausing stops new alerts. Turning alerts off clears the badge and unread list.</small></p>
+      ${p.watching?button('stop','Turn off alerts'):p.expired?'Renew topics to enable alerts.':button('watch','Enable alerts','','primary')}`:''}
+    </article><div>
+    ${alerts.length?`<h2>New matches · ${home.unread}</h2>${alerts.map(matchCard).join('')}
+    ${home.unread>5?'<p>Mark posts seen to reveal earlier alerts.</p>':''}`:''}
+    <h2>People to meet</h2>
+      ${suggestions.map(matchCard).join('') || `<article>${alerts.length?'No additional suggestions.':empty}</article>`}
+      <small>Up to five people from recent posts. Matches use keywords. Only a request you send will appear in someone else’s inbox.</small>
+    </div></div>`
+}
+
+function matchCard(m) {
+  return `<article>
         <span class="tag">${esc(m.kind)} · ${esc(m.title)}</span>
         <p class="body"><strong>@${esc(m.author)} · ${esc(m.topic)}</strong></p>
         <p class="body">${esc(m.body)}</p>
         <p><small>${m.kind==='Offer'?'Matches what you need':'Matches what you offer'} · ${esc(m.reasons.join(', '))}</small></p>
-        <div class="row">${button('introduce','Request introduction',m.id,'primary')}${button('hide','Hide post',m.id)}</div>
-      </article>`).join('') || `<article>${empty}</article>`}
-      <small>Up to five people from recent posts. Matches use keywords. Only a request you send will appear in someone else’s inbox.</small>
-    </div></div>`
+        <div class="row">${button('introduce','Request introduction',m.id,'primary')}${m.unread?button('seen','Mark seen',m.id):''}${button('hide','Hide post',m.id)}</div>
+      </article>`
 }
 
 function inbox() {
@@ -193,6 +206,8 @@ async function act(action,id) {
     case 'rotate':
       if (!confirm('Invalidate the old invitation for this circle?')) return
       await api('circles/'+id+'/rotate',{});break
+    case 'seen':await api('twin/seen/'+id,{});break
+    case 'watch':case 'stop':
     case 'pause':case 'resume':case 'restore':await api('twin/'+action,{});break
     case 'forget':
       if(!confirm('Remove your private topics and hidden suggestions? Posts and introductions stay unchanged.'))return

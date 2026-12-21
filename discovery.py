@@ -57,6 +57,7 @@ def save(db, user, data):
             "SELECT 1 FROM members WHERE name=? AND circle=?", (user, data.scope)
         ).fetchone():
             raise HTTPException(404, "Circle unavailable")
+        db.execute("DELETE FROM twin_alerts WHERE owner=?", (user,))
         db.execute("""INSERT INTO twin_preferences(owner,seeking,offering,scope,expires)
             VALUES(?,?,?,?,unixepoch()+2592000)
             ON CONFLICT(owner) DO UPDATE SET seeking=excluded.seeking,
@@ -75,12 +76,15 @@ def discover(db, user):
     del prefs["owner"]
     for field in ("seeking", "offering"):
         prefs[field] = json.loads(prefs[field])
+    prefs["watching"] = bool(db.execute(
+        "SELECT 1 FROM twin_watch WHERE owner=?", (user,)).fetchone())
     result["profile"] = prefs
     result["hidden"] = db.execute(
         "SELECT count(*) FROM twin_hidden WHERE owner=?", (user,)).fetchone()[0]
     if prefs["paused"] or prefs["expired"]:
         return result
 
+    result["alerts"] = list(alerts(db, user, prefs))
     rows = db.execute("""SELECT p.id,p.author,p.kind,p.topic,p.body,p.published,c.title
         FROM members m JOIN posts p ON m.circle=p.circle JOIN circles c ON c.id=p.circle
         WHERE m.name=:user AND p.author!=:user AND p.kind IN ('Offer','Request')
@@ -94,7 +98,7 @@ def discover(db, user):
     for row in rows:
         terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
         topic, body = normalize(row["topic"]), normalize(row["body"])
-        hits = [t for t in terms if contains(topic, normalize(t)) or contains(body, normalize(t))]
+        hits = matching_terms(terms, topic, body)
         if not hits:
             continue
         rank = (any(normalize(t) == topic for t in hits), len(hits), row["published"])
@@ -103,3 +107,55 @@ def discover(db, user):
             best[author] = rank, dict(row, reasons=hits)
     result["matches"] = [item for _, item in sorted(best.values(), key=lambda x: x[0], reverse=True)[:5]]
     return result
+
+
+def matching_terms(terms, topic, body):
+    return [term for term in terms if contains(topic, normalize(term))
+            or contains(body, normalize(term))]
+
+
+def on_publish(db, pid):
+    """Record references only, in the transaction publishing this post."""
+    post = db.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone()
+    if post["kind"] not in ("Request", "Offer"):
+        return
+    field = "seeking" if post["kind"] == "Offer" else "offering"
+    topic, body = normalize(post["topic"]), normalize(post["body"])
+    subscribers = db.execute("""
+        SELECT t.owner,t.seeking,t.offering FROM twin_watch w
+        JOIN twin_preferences t ON t.owner=w.owner
+        JOIN members m ON m.name=w.owner AND m.circle=:circle
+        WHERE w.owner!=:author AND t.paused=0 AND t.expires>unixepoch()
+          AND (t.scope IS NULL OR t.scope=:circle)
+    """, dict(post))
+    for row in subscribers:
+        if matching_terms(json.loads(row[field]), topic, body):
+            db.execute("INSERT OR IGNORE INTO twin_alerts VALUES(?,?)", (row["owner"], pid))
+
+
+# Recheck access and suppression whenever the badge or the list is read.
+VISIBLE = """
+    FROM twin_alerts a JOIN posts p ON p.id=a.post
+    JOIN twin_preferences t ON t.owner=a.owner
+    JOIN members m ON m.name=a.owner AND m.circle=p.circle
+    JOIN circles c ON c.id=p.circle
+    WHERE a.owner=? AND t.paused=0 AND t.expires>unixepoch()
+      AND (t.scope IS NULL OR t.scope=p.circle)
+      AND p.published>=unixepoch()-2592000
+      AND NOT EXISTS (SELECT 1 FROM intros WHERE guest=a.owner AND post=p.id)
+      AND NOT EXISTS (SELECT 1 FROM twin_hidden WHERE owner=a.owner AND post=p.id)
+"""
+
+
+def unread(db, user):
+    return db.execute("SELECT count(*) " + VISIBLE, (user,)).fetchone()[0]
+
+
+def alerts(db, user, prefs):
+    rows = db.execute("""SELECT p.id,p.topic,p.author,p.body,p.kind,c.title """
+                      + VISIBLE + " ORDER BY p.published DESC,p.rowid DESC LIMIT 5", (user,))
+    for row in rows:
+        terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
+        hits = matching_terms(terms, normalize(row["topic"]), normalize(row["body"]))
+        if hits:
+            yield dict(row, reasons=hits, unread=True)
