@@ -1,4 +1,5 @@
-"""Private, on-demand Twin recommendations. No model calls or side effects."""
+"""Circle-scoped discovery and opt-in match alerts."""
+import related
 import json
 import unicodedata
 
@@ -66,7 +67,7 @@ def save(db, user, data):
     return {}
 
 
-def discover(db, user):
+def discover(db, user, *, semantic=False, eligible=None):
     profile = db.execute("""SELECT *, expires<=unixepoch() AS expired
         FROM twin_preferences WHERE owner=?""", (user,)).fetchone()
     result = {"profile": None, "matches": [], "hidden": 0}
@@ -84,6 +85,7 @@ def discover(db, user):
     if prefs["paused"] or prefs["expired"]:
         return result
 
+    result["model_available"] = bool(related.model_name())
     result["alerts"] = list(alerts(db, user, prefs))
     rows = db.execute("""SELECT p.id,p.author,p.kind,p.topic,p.body,p.published,c.title
         FROM members m JOIN posts p ON m.circle=p.circle JOIN circles c ON c.id=p.circle
@@ -95,23 +97,62 @@ def discover(db, user):
         ORDER BY p.published DESC,p.rowid DESC LIMIT 500""",
         {"user": user, "scope": prefs["scope"]})
     best = {}
+    candidates = []
     for row in rows:
         terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
-        topic, body = normalize(row["topic"]), normalize(row["body"])
-        hits = matching_terms(terms, topic, body)
-        if not hits:
+        if not terms:
             continue
-        rank = (any(normalize(t) == topic for t in hits), len(hits), row["published"])
+        if eligible is not None:
+            eligible.add(row["id"])
+        topic, body = normalize(row["topic"]), normalize(row["body"])
+        hits, aliases = evidence(terms, topic, body)
+        if not hits:
+            if semantic and len(candidates) < 64:
+                candidates.append((row, terms))
+            continue
+        direct = len(hits) - len(aliases)
+        rank = (any(normalize(t) == topic for t in hits), direct, len(hits), row["published"])
         author = row["author"]
         if author not in best or rank > best[author][0]:
-            best[author] = rank, dict(row, reasons=hits)
+            best[author] = rank, dict(row, reasons=hits, aliases=aliases)
     result["matches"] = [item for _, item in sorted(best.values(), key=lambda x: x[0], reverse=True)[:5]]
+    if semantic and result["model_available"]:
+        candidates = [(row, terms) for row, terms in candidates if row["author"] not in best]
+        try:
+            scores = related.search(candidates)
+        except related.MODEL_ERRORS:
+            result["model_error"] = True
+            return result
+        extras = {}
+        for row, _ in candidates:
+            if row["id"] not in scores:
+                continue
+            score, term = scores[row["id"]]
+            author = row["author"]
+            if author not in extras or score > extras[author][0]:
+                extras[author] = score, dict(row, reasons=[term], semantic=True)
+        result["related"] = [item for _, item in sorted(
+            extras.values(), key=lambda x: x[0], reverse=True)[:3]]
     return result
 
 
-def matching_terms(terms, topic, body):
-    return [term for term in terms if contains(topic, normalize(term))
+def evidence(terms, topic, body):
+    hits = [term for term in terms if contains(topic, normalize(term))
             or contains(body, normalize(term))]
+    covered = {normalize(term) for term in hits}
+    aliases = []
+    for term in terms:
+        key = normalize(term)
+        variants = related.ALIASES.get(key, ())
+        if key in covered or covered.intersection(variants):
+            continue
+        for alias in variants:
+            if contains(topic, alias) or contains(body, alias):
+                hits.append(term)
+                covered.add(key)
+                aliases.append({"term": term, "found": alias})
+                break
+    return hits, aliases
 
 
 def on_publish(db, pid):
@@ -129,7 +170,7 @@ def on_publish(db, pid):
           AND (t.scope IS NULL OR t.scope=:circle)
     """, dict(post))
     for row in subscribers:
-        if matching_terms(json.loads(row[field]), topic, body):
+        if evidence(json.loads(row[field]), topic, body)[0]:
             db.execute("INSERT OR IGNORE INTO twin_alerts VALUES(?,?)", (row["owner"], pid))
 
 
@@ -156,6 +197,6 @@ def alerts(db, user, prefs):
                       + VISIBLE + " ORDER BY p.published DESC,p.rowid DESC LIMIT 5", (user,))
     for row in rows:
         terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
-        hits = matching_terms(terms, normalize(row["topic"]), normalize(row["body"]))
+        hits, aliases = evidence(terms, normalize(row["topic"]), normalize(row["body"]))
         if hits:
-            yield dict(row, reasons=hits, unread=True)
+            yield dict(row, reasons=hits, aliases=aliases, unread=True)

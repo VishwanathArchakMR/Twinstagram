@@ -35,9 +35,17 @@ Open [Twinstagram](http://127.0.0.1:8000) in a browser. No frontend build or clo
 Open **Twin** after joining a circle. Enter topics under “I’m looking for” to see offers, and “I can offer” to see requests. For the example above, enter Kannada under “I can offer” in the second account. Choose a single circle or all current and future circles. Save, then request an introduction from a suggestion. The author still has to accept before chat opens.
 
 - Discovery reads up to 500 recent eligible posts from the past 30 days on opening or refreshing Twin. It skips unpublished posts, your posts, hidden posts and introductions you have already requested. It does not send messages automatically.
-- Unicode-normalized keyword and phrase matching checks topics and post text. Exact topic matches rank first, followed by more matching terms and recency. Results show one post per person and up to five people. No embedding service, chat access or model key is needed. Similar meanings in different words or languages may be missed.
+- Unicode-normalized matching checks topics and post text. Exact topics rank first, then direct matches, total matches and recency. Results show one post per person and up to five people. Regular results and alerts use a small shared vocabulary in related.py. For example, “machine learning” can match “ML” and “Kannada” can match “ಕನ್ನಡ”. Cards show the alternate wording. Abbreviations may be ambiguous and language coverage is limited.
 - Your topics and hidden post IDs are stored in SQLite and scoped to your account. Hide dismisses one post. Restore brings all hidden posts back into consideration. Pausing persists through edits. Discovery stops 30 days after saving. Forget removes the preferences and hidden list. Expiry alone leaves the settings available to renew.
 - Existing databases get the new tables when the server starts.
+
+### Optional semantic search
+
+For the local development server, install a local embedding model in Ollama. For example, run `ollama pull embeddinggemma` and set `$env:TWIN_EMBED_MODEL="embeddinggemma"` in PowerShell or `export TWIN_EMBED_MODEL=embeddinggemma` in a POSIX shell before starting the API. This setting is separate from TWIN_MODEL. Use only a locally served model.
+
+Save topics and choose **Find related topics** on Twin. This sends saved preference labels and eligible post topics to the server’s loopback [Ollama embedding API](https://docs.ollama.com/api/embed). No post bodies, messages or user handles are included in the embedding request. Vectors are discarded after the request.
+
+Each search considers up to 64 recent unmatched posts within the regular 500-post window. It compares requests with skills you offer and offers with topics you seek. Up to three additional authors appear separately. The initial cosine cutoff of 0.78 is heuristic and needs evaluation on the selected model. Treat suggestions as possibilities. Failed or malformed model responses leave regular results available. Model search never runs automatically during publication or alert generation. The automated suite uses synthetic embedding responses.
 
 ### Optional match alerts
 

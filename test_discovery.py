@@ -150,3 +150,58 @@ class DiscoveryTests(unittest.TestCase):
         self.reader.delete("/api/twin")
         self.reader.put("/api/twin",json=self.prefs)
         self.assertFalse(self.view()["profile"]["watching"])
+
+    def test_aliases_alerts_and_boundaries(self):
+        from discovery import evidence
+        self.reader.put("/api/twin",json=dict(self.prefs,seeking=["Kannada"]))
+        self.reader.post("/api/twin/watch")
+        self.publish(self.writer,"Offer","ಕನ್ನಡ")
+        result = self.view()
+        for group in ["alerts","matches"]:
+            self.assertEqual(result[group][0]["aliases"],[{"term":"Kannada","found":"ಕನ್ನಡ"}])
+        self.assertEqual(evidence(["Java"],"javascript","")[0],[])
+        self.assertEqual(evidence(["machine learning"],"मशीन लर्निंग","")[0],["machine learning"])
+        self.assertEqual(evidence(["AI"],"email","")[0],[])
+
+    def test_model_search(self):
+        from unittest.mock import patch
+        self.reader.put("/api/twin",json=dict(self.prefs,seeking=["Sound design"],offering=[]))
+        other = self.shared("Other")
+        self.publish(self.writer,"Offer","Outside",other)
+        self.publish(self.writer,"Offer","Unpublished",draft=True)
+        self.publish(self.writer,"Request","Wrong intent")
+        self.publish(self.writer,"Offer","Unrelated")
+        pid = self.publish(self.writer,"Offer","Audio production")
+        with patch.dict("os.environ",{"TWIN_EMBED_MODEL":"local-test"}), patch("related.httpx.post") as model:
+            self.view()
+            model.assert_not_called()
+            def response(*args, **kwargs):
+                labels=kwargs["json"]["input"]
+                self.assertEqual(set(labels),{"Sound design","Unrelated","Audio production"})
+                from httpx import Request, Response
+                return Response(200,request=Request("POST",args[0]),json={
+                    "embeddings":[[0,1] if x=="Unrelated" else [2,0] for x in labels]})
+            model.side_effect=response
+            result=self.reader.post("/api/twin/related/search").json()
+            self.assertEqual([x["id"] for x in result["related"]],[pid])
+            self.assertEqual(self.reader.post("/api/twin/hide/"+pid).status_code,200)
+            self.reader.post("/api/twin/pause")
+            model.reset_mock()
+            self.assertEqual(self.reader.post("/api/twin/related/search").json()["related"],[])
+            model.assert_not_called()
+
+    def test_model_failure_preserves_regular_results(self):
+        from unittest.mock import patch
+        self.reader.put("/api/twin",json=self.prefs)
+        self.publish(self.writer,"Offer","Kannada")
+        self.publish(self.reader,"Offer","Private")
+        self.other.post("/api/join",json={"code":next(
+            c["invite"] for c in self.writer.get("/api/home").json()["circles"]
+            if c["id"]==self.circle)})
+        self.publish(self.other,"Offer","Translation")
+        with patch.dict("os.environ",{"TWIN_EMBED_MODEL":"local-test"}), patch("related.httpx.post") as model:
+            for bad in [[],[[0,0]]*3, [[1,0],[1,0],[1,0,0]], [[float("nan"),0]]*3]:
+                model.return_value.json.return_value={"embeddings":bad}
+                result=self.reader.post("/api/twin/related/search").json()
+                self.assertTrue(result["model_error"])
+                self.assertEqual(result["matches"][0]["topic"],"Kannada")

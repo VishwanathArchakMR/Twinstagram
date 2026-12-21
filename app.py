@@ -278,6 +278,23 @@ def twin(user: User, db: Db):
     return discovery.discover(db, user)
 
 
+@app.post("/api/twin/related/search")
+def find_related(user: User, db: Db):
+    db.execute("BEGIN")
+    result = discovery.discover(db, user, semantic=True)
+    # A model may take several seconds. Recheck permissions, preferences and
+    # visibility on a fresh snapshot before returning any results.
+    db.rollback()
+    db.execute("BEGIN")
+    eligible = set()
+    current = discovery.discover(db, user, eligible=eligible)
+    if result["profile"] != current["profile"]:
+        raise HTTPException(409, "Twin settings changed. Refresh and try again.")
+    current["related"] = [row for row in result.get("related", []) if row["id"] in eligible]
+    current["model_error"] = result.get("model_error", False)
+    return current
+
+
 @app.put("/api/twin")
 def preferences(data: discovery.Preferences, user: User, db: Db):
     return discovery.save(db, user, data)
@@ -312,8 +329,9 @@ def control(action: Literal["pause", "resume", "restore", "watch", "stop"], user
 def dismiss(pid: str, user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        current = discovery.discover(db, user)
-        if not any(m["id"] == pid for m in current["matches"] + current.get("alerts", [])):
+        eligible = set()
+        current = discovery.discover(db, user, eligible=eligible)
+        if pid not in eligible and not any(m["id"] == pid for m in current.get("alerts", [])):
             raise HTTPException(404, "Match unavailable")
         db.execute("DELETE FROM twin_alerts WHERE owner=? AND post=?", (user, pid))
         db.execute("INSERT INTO twin_hidden VALUES(?,?)", (user, pid))

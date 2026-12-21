@@ -127,9 +127,15 @@ function twinView() {
     </article><div>
     ${alerts.length?`<h2>New matches · ${home.unread}</h2>${alerts.map(matchCard).join('')}
     ${home.unread>5?'<p>Mark posts seen to reveal earlier alerts.</p>':''}`:''}
+    ${twin.model_available?`<article><h2>Explore related topics</h2>
+      <p><small>Compare saved topics with up to 64 recent post titles using the server’s Ollama model. Suggestions may be imperfect.</small></p>
+      ${button('related','Find related topics','','primary')}
+      <p role="status" id="searchStatus">${twin.model_error?'Model unavailable. Regular matches are still available.':
+        twin.related?.length===0?'No additional suggestions found.':''}</p></article>
+      ${(twin.related || []).map(matchCard).join('')}`:''}
     <h2>People to meet</h2>
       ${suggestions.map(matchCard).join('') || `<article>${alerts.length?'No additional suggestions.':empty}</article>`}
-      <small>Up to five people from recent posts. Matches use keywords. Only a request you send will appear in someone else’s inbox.</small>
+      <small>Up to five people from recent posts. Matches include keywords and common alternative names. Only a request you send will appear in someone else’s inbox.</small>
     </div></div>`
 }
 
@@ -138,7 +144,9 @@ function matchCard(m) {
         <span class="tag">${esc(m.kind)} · ${esc(m.title)}</span>
         <p class="body"><strong>@${esc(m.author)} · ${esc(m.topic)}</strong></p>
         <p class="body">${esc(m.body)}</p>
+        ${m.semantic?'<p class="tag">Possible match · Model suggestion</p>':''}
         <p><small>${m.kind==='Offer'?'Matches what you need':'Matches what you offer'} · ${esc(m.reasons.join(', '))}</small></p>
+        ${(m.aliases || []).map(a=>`<p><small>“${esc(a.found)}” is another name for “${esc(a.term)}”</small></p>`).join('')}
         <div class="row">${button('introduce','Request introduction',m.id,'primary')}${m.unread?button('seen','Mark seen',m.id):''}${button('hide','Hide post',m.id)}</div>
       </article>`
 }
@@ -206,6 +214,21 @@ async function act(action,id) {
     case 'rotate':
       if (!confirm('Invalidate the old invitation for this circle?')) return
       await api('circles/'+id+'/rotate',{});break
+    case 'related': {
+      const form = $('preferences')
+      if (Array.from(form.elements).some(el=>el.tagName==='INPUT' && el.value!==el.defaultValue)
+          || form.elements.scope.value!==(twin.profile.scope || '')) {
+        throw Error('Save your edited topics before searching.')
+      }
+      $('searchStatus').textContent='Comparing topics…'
+      try {
+        twin=await api('twin/related/search',{})
+        render()
+      } finally {
+        if ($('searchStatus')?.textContent==='Comparing topics…') $('searchStatus').textContent=''
+      }
+      return
+    }
     case 'seen':await api('twin/seen/'+id,{});break
     case 'watch':case 'stop':
     case 'pause':case 'resume':case 'restore':await api('twin/'+action,{});break
