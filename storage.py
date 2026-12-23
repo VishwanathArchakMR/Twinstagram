@@ -1,0 +1,61 @@
+"""Schema upgrades and non-overwriting SQLite backups for the local server."""
+import argparse
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+MIGRATIONS = [ROOT / "migrations/001_memory.sql"]
+
+
+def initialize(path):
+    with closing(sqlite3.connect(path, timeout=15)) as db:
+        if db.execute("PRAGMA user_version").fetchone()[0] > len(MIGRATIONS):
+            raise RuntimeError("Database requires a newer server")
+        db.executescript((ROOT / "schema.sql").read_text(encoding="utf8"))
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            for number, file in enumerate(MIGRATIONS, 1):
+                if number <= version:
+                    continue
+                sql = ""
+                for line in file.read_text(encoding="utf8").splitlines(True):
+                    sql += line
+                    if sqlite3.complete_statement(sql):
+                        db.execute(sql)
+                        sql = ""
+                if sql.strip():
+                    raise RuntimeError("Incomplete migration")
+                db.execute(f"PRAGMA user_version={number}")
+
+
+def snapshot(source, destination):
+    """For backup or restore, always write a new file and verify it."""
+    src, dest = Path(source).resolve(), Path(destination).absolute()
+    with closing(sqlite3.connect(src.as_uri()+"?mode=ro", uri=True)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
+            raise ValueError("Unknown database")
+        os.close(os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        try:
+            with closing(sqlite3.connect(dest)) as copy:
+                db.backup(copy)
+                if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)] or copy.execute(
+                        "PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("Snapshot failed verification")
+                # Restored sessions must never reauthenticate a previous device.
+                with copy:
+                    copy.execute("DELETE FROM sessions")
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=snapshot.__doc__)
+    parser.add_argument("source")
+    parser.add_argument("destination")
+    args = parser.parse_args()
+    snapshot(args.source, args.destination)

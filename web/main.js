@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+let journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -26,9 +26,10 @@ function button(action,title,id='',style='') {
   return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`
 }
 function login(register=false) {
-  twin = home = circle = thread = null
+  journal = editing = twin = home = circle = thread = null
   posts = messages = []
   dialog.close()
+  dialog.innerHTML=''
   $('user').replaceChildren()
   app.innerHTML = `<div class="grid">
     <div class="hero"><small>Twinstagram · Early access</small>
@@ -46,7 +47,9 @@ function login(register=false) {
 async function refresh() {
   home = await api('home')
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
-  if (code || !circle) tab = 'Circles'
+  if ((code || !circle) && tab!=='Memory') tab = 'Circles'
+  if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
+  if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if (tab === 'Twin') twin = await api('twin')
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
@@ -60,10 +63,10 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav>${['Canvas','Twin','Circles','Inbox'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav>${['Canvas','Twin','Memory','Circles','Inbox'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${button('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():inbox()}`
+    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():inbox()}`
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
 function circles() {
@@ -78,6 +81,54 @@ function circles() {
     <article><h2>Start a circle</h2><form id="create"><label>Circle name<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">Create circle</button></form></article>
     </div></div>`
 }
+function memoryView() {
+  const selected = journal.cards.find(c=>c.id===editing)
+  const options = (values,active) => values.map(v=>
+    `<option ${v===active?'selected':''}>${esc(v)}</option>`).join('')
+  const circleName = id => home.circles.find(c=>c.id===id)?.title || 'All circles'
+  return `<div class="hero"><small>Private memory · ${journal.paused?'Paused':'Available'} · ${journal.cards.length}/24</small>
+    <h1>What should Twin remember?</h1>
+    <p>Save what matters. Choose exactly which details to share in each post.</p></div>
+    <div class="grid"><div>
+    <article><h2>${selected?'Edit memory':'New memory'}</h2>
+      <form id="card">
+      <label>Category <select name="kind">${options(['Goal','Skill','Project'],selected?.kind)}</select></label>
+      <label>Detail<textarea required name="detail" maxlength="180" rows="2" placeholder="Review Kannada captions for my prototype">${esc(selected?.detail || '')}</textarea></label>
+      <label>Available for drafts in <select name="scope"><option value="">All circles</option>
+      ${home.circles.map(c=>`<option value="${c.id}" ${selected?.scope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
+      <label>Keep from today <select name="days">${[7,30,90].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} days</option>`).join('')}</select></label>
+      <div class="row"><button class="primary">${selected?'Save changes':'Remember this'}</button>
+      ${selected?button('cancelEdit','Cancel'):''}</div></form>
+      <p class="body"><small>Editing or forgetting removes pending drafts using this memory. Published posts remain visible. Use sample data on this local server.</small></p>
+    </article>
+    <article><h2>Writing preferences</h2><form id="tone">
+      <label>Assisted drafts <select name="tone">${options(['Neutral','Warm','Direct','Professional'],journal.tone)}</select></label>
+      <label><input type="checkbox" name="paused" ${journal.paused?'checked':''}> Pause memory and tone</label>
+      <p><small>Pausing removes pending drafts that include memory details. Discovery has its own controls.</small></p>
+      <button>Save preferences</button></form></article>
+    </div><div>
+      <h2>Saved details</h2>
+      ${journal.cards.map(c=>`<article><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
+        <p class="body">${esc(c.detail)}</p>
+        <p><small>Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
+        <div class="row">${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
+        '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
+      <article><details><summary>Recent memory activity</summary>
+        ${journal.events.map(e=>`<p>${esc(e.action)}<br><small>${new Date(e.created*1000).toLocaleString()}</small></p>`).join('') || 'No activity yet.'}
+        </details><div class="row"><a href="/api/memory" download="twinstagram-memory.json">Export memory</a>
+        ${button('clearCards','Clear memory')}</div></article>
+    </div></div>`
+}
+
+function memoryOptions() {
+  if(journal.paused) return '<small>Memory is paused.</small>'
+  const cards=journal.cards.filter(c=>!c.scope || c.scope===circle.id)
+  return `<details><summary>Include saved details · ${esc(journal.tone)} tone</summary>
+    <small>Check Twin assistance above. Selected details appear word for word in the post. Choose up to three.</small>
+    ${cards.map(c=>`<label><input type="checkbox" name="memory" value="${c.id}"> ${esc(c.kind)} · ${esc(c.detail)}</label>`).join('') ||
+      '<p>Save a detail in Memory to use it here.</p>'}</details>`
+}
+
 function canvas() {
   return `<div class="hero"><small>Connection canvas · ${circle.size} members</small>
     <h1>${esc(circle.title)}</h1><p>What could you help someone with today?</p></div>
@@ -86,6 +137,7 @@ function canvas() {
     <label>Topic<input name="topic" required maxlength="42" placeholder="Kannada"></label>
     <label>Message<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
     <label><input name="assist" type="checkbox"> Help me phrase it with Twin</label>
+    ${memoryOptions()}
     <button class="primary">Preview for ${esc(circle.title)}</button></form></article>
     <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
     <div>${posts.map(p=>`<article><div class="row"><span class="tag">${p.kind}</span>
@@ -165,7 +217,8 @@ function inbox() {
     <small>Refresh for new replies · Last 100 messages</small></article>`:''}</div>`
 }
 async function submit(form) {
-  const data = Object.fromEntries(new FormData(form))
+  const entries = [...new FormData(form)]
+  const data = Object.fromEntries(entries)
   switch(form.id){
     case 'register': case 'login':
       await api('auth/'+form.id,data)
@@ -189,10 +242,26 @@ async function submit(form) {
       await api('twin',{seeking,offering,scope:data.scope || null},'PUT')
       break
     }
+    case 'card':
+      data.scope=data.scope || null
+      data.days=Number(data.days)
+      if(editing) await api('memory/'+editing,data,'PUT')
+      else await api('memory',data)
+      editing=null
+      break
+    case 'tone':
+      await api('memory/settings',{tone:data.tone,paused:!!data.paused},'PUT')
+      break
     case 'compose': {
+      data.memory_ids=entries.filter(([k])=>k==='memory').map(([,v])=>v)
+      delete data.memory
+      if(data.memory_ids.length>3) throw Error('Choose up to three memories.')
+      if(data.memory_ids.length && !data.assist) throw Error('Check Twin assistance to include selected memories.')
       const d=await api('circles/'+circle.id+'/drafts',{...data,assist:!!data.assist})
       dialog.innerHTML=`<h2 id="title">Review for ${esc(circle.title)}</h2>
         <small>${d.engine} · ${esc(data.topic)} · ${data.kind}</small>
+        ${data.assist?`<p><small>Tone · ${esc(d.tone)}</small></p>`:''}
+        ${d.sources.length?`<p class="alert">This post shares saved details · ${esc(d.sources.join(', '))}</p>`:''}
         <p class="body">${esc(d.body)}</p><p>Visible to current and future circle members after approval.</p>
         <div class="row">${button('approve','Approve & publish',d.id,'primary')}${button('discard','Discard & revise',d.id)}</div>
         <p id="dialogError" role="alert"></p>`
@@ -209,7 +278,15 @@ async function act(action,id) {
     case 'signin':return login()
     case 'logout':await api('logout',{}); code=''; return login()
     case 'open':circle={id};tab='Canvas';break
-    case 'tab':tab=id;thread=null;break
+    case 'tab':tab=id;thread=null;editing=null;break
+    case 'editCard':editing=id;render();$('card').scrollIntoView({block:'nearest'});return
+    case 'cancelEdit':editing=null;render();return
+    case 'forgetCard':
+      if(!confirm('Forget this memory and remove pending drafts using it?')) return
+      await api('memory/'+id,undefined,'DELETE');break
+    case 'clearCards':
+      if(!confirm('Clear all memories, tone, activity and linked pending drafts? Published posts will stay.'))return
+      await api('memory',undefined,'DELETE');editing=null;break
     case 'chat':thread=id;break
     case 'rotate':
       if (!confirm('Invalidate the old invitation for this circle?')) return
@@ -240,7 +317,10 @@ async function act(action,id) {
     case 'connect':await api('posts/'+id+'/connect',{});break
     case 'accept':case 'decline':await api('intros/'+id+'/'+action,{});break
     case 'approve':await api('posts/'+id+'/approve',{});dialog.close();break
-    case 'discard':await api('posts/'+id,undefined,'DELETE');dialog.close();return
+    case 'discard':
+      try {await api('posts/'+id,undefined,'DELETE')}
+      finally {dialog.close();dialog.innerHTML=''}
+      return
     case 'delete':
       if (!confirm('Delete the post and all conversations tied to it?')) return
       await api('posts/'+id,undefined,'DELETE');break

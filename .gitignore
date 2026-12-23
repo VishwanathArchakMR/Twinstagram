@@ -7,3 +7,6 @@ __pycache__/
 *.db*
 .coverage
 .DS_Store
+*.backup
+backups/
+twinstagram-memory*.json

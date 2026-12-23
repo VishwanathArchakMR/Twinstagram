@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import discovery
+import memory
+import storage
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -18,8 +20,7 @@ ROOT = Path(__file__).parent
 DB = os.getenv("TWIN_DB", "twinstagram.sqlite")
 app = FastAPI()
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-with closing(sqlite3.connect(DB)) as conn:
-    conn.executescript((ROOT / "schema.sql").read_text())
+storage.initialize(DB)
 
 
 @app.middleware("http")
@@ -81,7 +82,20 @@ class Credentials(Input):
 
 
 @app.post("/api/auth/{action}")
-def auth(action: Literal["register", "login"], data: Credentials, response: Response, db: Db):
+def auth(request: Request, action: Literal["register", "login"], data: Credentials, response: Response, db: Db):
+    # Bound expensive password derivations across clients on the local server.
+    address = request.client.host if request.client else "unknown"
+    bucket = digest("auth/" + address)
+    with db:
+        db.execute("DELETE FROM request_limits WHERE expires<=unixepoch()")
+        db.execute("""INSERT INTO request_limits VALUES(?,1,unixepoch()+60)
+            ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1""", (bucket,))
+        attempts, remaining = db.execute(
+            "SELECT attempts,expires-unixepoch() FROM request_limits WHERE bucket=?", (bucket,)
+        ).fetchone()
+    if attempts > 30:
+        raise HTTPException(429,"Too many sign-in attempts. Try again shortly.",
+                            headers={"Retry-After":str(max(1,remaining))})
     row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
     salt = row["salt"] if row else secrets.token_bytes(16)
     hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
@@ -156,25 +170,69 @@ def home(user: User, db: Db):
     return {"unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
+@app.get("/api/memory")
+def memory_dashboard(user: User, db: Db):
+    return memory.dashboard(db,user)
+
+
+@app.post("/api/memory")
+def add_memory(data: memory.Card, user: User, db: Db):
+    return memory.save(db,user,data)
+
+
+@app.put("/api/memory/settings")
+def set_memory(data: memory.Settings, user: User, db: Db):
+    return memory.configure(db,user,data)
+
+
+@app.put("/api/memory/{mid}")
+def edit_memory(mid: str, data: memory.Card, user: User, db: Db):
+    return memory.save(db,user,data,mid)
+
+
+@app.delete("/api/memory/{mid}")
+def forget_memory(mid: str, user: User, db: Db):
+    with db:
+        memory.remove(db,user,mid)
+        memory.log(db,user,"Forgot a memory")
+    return {}
+
+
+@app.delete("/api/memory")
+def clear_memory(user: User, db: Db):
+    with db:
+        for table in ("memories", "memory_settings", "memory_events"):
+            db.execute(f"DELETE FROM {table} WHERE owner=?", (user,))
+    return {}
+
+
 class Post(Input):
     kind: Literal["Request", "Offer", "Update"]
     topic: Short
     body: Text
     assist: bool = False
+    memory_ids: list[Short] = Field(default_factory=list, max_length=3)
 
 
-def draft(data):
+def draft(data, tone):
     model = os.getenv("TWIN_MODEL")
     if not data.assist:
         return data.body, "Original"
     if not model:
         suffix = {"Request":"Could you help with this?", "Offer":"Let me know if you’d like help.",
                   "Update":"What do you think?"}[data.kind]
+        endings = {
+            "Warm": ("I’d really appreciate a hand with this.", "I’d love to help!", "I’d love to hear your thoughts."),
+            "Direct": ("Can you help?", "Interested?", "Thoughts?"),
+            "Professional": ("Please let me know if you can assist.", "Please reach out if interested.", "Feedback is welcome."),
+        }
+        if tone in endings:
+            suffix = endings[tone][("Request","Offer","Update").index(data.kind)]
         return data.body + "\n\n" + suffix, "Template"
     try:
         result = httpx.post("http://127.0.0.1:11434/api/generate", trust_env=False, timeout=45,
             json={"model":model, "stream":False, "prompt":data.kind + "\n" + data.body,
-                  "system":"Rewrite concisely in the original language. Preserve all facts. Output only the post."})
+                  "system":f"Use a {tone.lower()} tone. Rewrite concisely in the original language. Preserve all facts. Output only the post."})
         result.raise_for_status()
         payload = result.json()
         text = payload["response"].strip()
@@ -188,21 +246,40 @@ def draft(data):
 @app.post("/api/circles/{cid}/drafts")
 def propose(cid: str, data: Post, user: User, db: Db):
     member(db,cid,user)
-    body, engine = draft(data)
+    tone, cards = memory.resolve(db,user,cid,data)
+    body, engine = draft(data,tone)
+    body = memory.append_context(body,cards)
     pid = key()
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        member(db,cid,user)
+        if (tone,cards) != memory.resolve(db,user,cid,data):
+            raise HTTPException(409,"Your settings changed. Preview again.")
         db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,?,NULL)",
                    (pid,cid,user,data.kind,data.topic,body,engine))
-    return {"id":pid,"body":body,"engine":engine}
+        if cards:
+            db.executemany("INSERT INTO draft_context VALUES(?,?)", [(pid,c["id"]) for c in cards])
+            memory.log(db,user,"Previewed a draft with selected memories")
+    return {"id":pid,"body":body,"engine":engine,"tone":tone,"sources":[c["kind"] for c in cards]}
 
 
 @app.post("/api/posts/{pid}/approve")
 def publish(pid: str, user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        post = require(db.execute("SELECT published FROM posts WHERE id=? AND author=?",
+        post = require(db.execute("SELECT published,circle FROM posts WHERE id=? AND author=?",
                                   (pid, user)).fetchone())
         if post["published"] is None:
+            member(db,post["circle"],user)
+            linked = db.execute("""SELECT m.expires>unixepoch() AND m.owner=?
+                AND (m.scope IS NULL OR m.scope=?) AS valid
+                FROM draft_context d JOIN memories m ON m.id=d.memory WHERE d.post=?""",
+                (user,post["circle"],pid)).fetchall()
+            if linked:
+                if memory.settings(db,user)["paused"] or not all(row["valid"] for row in linked):
+                    raise HTTPException(409,"Memory expired or paused. Create a new draft.")
+                memory.log(db,user,"Approved a post with selected memories")
+                db.execute("DELETE FROM draft_context WHERE post=?", (pid,))
             db.execute("UPDATE posts SET published=unixepoch() WHERE id=?", (pid,))
             discovery.on_publish(db, pid)
     return {}

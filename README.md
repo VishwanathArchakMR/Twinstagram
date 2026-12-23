@@ -2,6 +2,34 @@
 
 A mobile-first social web app for finding collaborators in private circles. Share a request, match it to an offer, and open a conversation when both people agree.
 
+[Full 10-phase roadmap](ROADMAP.md) · Phase 1 is implemented for local use.
+
+## Phase 1 — Private memory
+
+1. Open **Memory**. Save a goal, skill or project for 7, 30 or 90 days. Limit it to one circle if needed. Up to 24 details can be saved per account.
+2. Pick Neutral, Warm, Direct or Professional in **Writing preferences**. Template drafting works without a model. The optional local drafting model gets the tone, intent and text you type. The server appends selected details after generation. The saved memory store is never sent to the model.
+3. On **Canvas**, check Twin assistance and expand **Include saved details**. Choose up to three. By default none are selected. Read the preview before approving. Current and future members of that circle can see the included details after publication.
+4. Edit or forget a memory to remove linked pending drafts. Pausing disables tone and memory use and removes pending drafts containing selected details. It leaves discovery settings alone. Editing restarts the selected retention period. Expiry blocks use immediately. Expired rows are purged when the memory dashboard loads or a card is saved.
+5. Export your dashboard as JSON or clear memories, tone and memory history. History contains action names and times for up to 25 actions over 30 days. Published posts and previously exported copies or backups are separate. Remove a published post using Canvas if needed.
+
+Memory is explicit. The app does not learn a style or extract personal facts from chat. SQLite files and exports contain plaintext. Keep them private, use test data, and do not commit them. Login and registration share a local limit of 30 attempts per client IP per minute. Other endpoints still need production limits.
+
+### Upgrade and recovery
+
+The server initializes the original schema and applies numbered migrations automatically. Before upgrading an existing local database, stop the server and create a backup. For example, from the repository root with the virtual environment active, run
+
+```sh
+python storage.py twinstagram.sqlite before-upgrade.sqlite
+```
+
+To restore into a fresh database, run
+
+```sh
+python storage.py before-upgrade.sqlite recovered.sqlite
+```
+
+The utility refuses to overwrite files, checks database integrity and foreign keys, and removes active sessions from the copy. Set `TWIN_DB` to the recovered file before restarting the server. For PowerShell use `$env:TWIN_DB="recovered.sqlite"`. Verify the restored data before retiring the original. Snapshots contain private records and require separate secure storage and retention controls.
+
 ## Run on your computer
 
 Use Python 3.12. From the repository root in Windows PowerShell, run
@@ -59,7 +87,7 @@ Matching runs inside the publication transaction for this local build. Measure w
 
 - Semantic HTML, responsive CSS and browser JavaScript modules use same-origin JSON endpoints served by FastAPI. SQLite holds accounts, hashed sessions, memberships, posts, introductions and messages. See [schema.sql](schema.sql).
 - The separate Canvas badge uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
-- Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the post type and text to the local generation endpoint. No chat context is included.
+- Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the preferred tone, post type and typed text to the local generation endpoint. No chat context is included.
 - The invite is a reusable bearer link until its owner rotates it. Future members see previous posts. Removing a post also removes its dependent introductions and chats.
 - Canvas shows the latest 20 posts per circle. Chat loads the last 100 messages on demand. Refresh manually for changes.
 
