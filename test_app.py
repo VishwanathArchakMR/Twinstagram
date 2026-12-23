@@ -4,6 +4,9 @@ import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 
+for variable in list(os.environ):
+    if variable.startswith("TWIN_"):
+        del os.environ[variable]
 folder = tempfile.TemporaryDirectory()
 os.environ["TWIN_DB"] = folder.name + "/test.sqlite"
 os.environ.pop("TWIN_MODEL", None)

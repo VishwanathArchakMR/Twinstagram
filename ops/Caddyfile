@@ -1,0 +1,12 @@
+{$TWIN_HOSTS} {
+    request_body {
+        max_size 64KB
+    }
+    reverse_proxy api:8000 api2:8000 {
+        health_uri /healthz
+        health_headers {
+            Host {$TWIN_HOSTS}
+        }
+        health_interval 10s
+    }
+}

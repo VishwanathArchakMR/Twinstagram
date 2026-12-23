@@ -134,4 +134,4 @@ class Storage(unittest.TestCase):
             with closing(sqlite3.connect(restored)) as db:
                 self.assertEqual(db.execute("SELECT detail FROM memories").fetchone()[0],"SQL")
                 self.assertEqual(db.execute("SELECT count(*) FROM sessions").fetchone()[0],0)
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],1)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],len(storage.MIGRATIONS))

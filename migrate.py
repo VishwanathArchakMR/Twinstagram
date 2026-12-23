@@ -1,0 +1,78 @@
+"""Copy a frozen SQLite database into an empty PostgreSQL database."""
+import argparse
+import os
+import sqlite3
+from collections import Counter
+from contextlib import closing
+from pathlib import Path
+
+import psycopg
+from psycopg import sql
+
+import database
+
+TABLES = ("users","circles","members","posts","intros","messages","twin_preferences",
+          "twin_hidden","twin_watch","twin_alerts","memory_settings","memories",
+          "draft_context","memory_events","alert_jobs","uploads")
+ORDERED = {"posts","intros","messages","memories","memory_events"}
+
+
+def transfer(source, target, commit=False):
+    report = {}
+    with closing(sqlite3.connect(Path(source).resolve().as_uri()+"?mode=ro",uri=True)) as src:
+        src.execute("BEGIN")
+        if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
+                "PRAGMA foreign_key_check").fetchone():
+            raise ValueError("SQLite integrity checks failed")
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2):
+            raise ValueError("Upgrade a snapshot using storage.initialize first")
+        tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables - set(TABLES) - {"request_limits","sessions"}:
+            raise ValueError("Unknown source tables")
+        with psycopg.connect(target,autocommit=True) as pg:
+            with pg.transaction(force_rollback=not commit):
+                database.migrate(pg)
+                for name in (*TABLES,"sessions","request_limits"):
+                    table = sql.Identifier(name)
+                    pg.execute(sql.SQL("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE").format(table))
+                    if pg.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(table)).fetchone():
+                        raise ValueError("Target must be empty")
+                    if name in ("sessions","request_limits"):
+                        continue
+                    if name not in tables:
+                        if name in ("alert_jobs","uploads"):
+                            continue
+                        raise ValueError("Missing source table")
+                    fields = [r[1] for r in src.execute(f"PRAGMA table_info({name})")]
+                    if name in ORDERED:
+                        fields.append("rowid")
+                    names = sql.SQL(",").join(map(sql.Identifier,fields))
+                    query = f'SELECT {names.as_string(pg)} FROM "{name}"'
+                    expected = Counter()
+                    with pg.cursor() as cur, cur.copy(sql.SQL("COPY {} ({}) FROM STDIN").format(table,names)) as stream:
+                        for row in src.execute(query):
+                            stream.write_row(row)
+                            expected[row] += 1
+                    report[name] = expected.total()
+                    with pg.cursor(name="verify") as check:
+                        check.execute(sql.SQL("SELECT {} FROM {}").format(names,table))
+                        for row in check:
+                            if expected[row] <= 0:
+                                raise ValueError("Data mismatch in "+name)
+                            expected[row] -= 1
+                    if any(expected.values()):
+                        raise ValueError("Missing rows in "+name)
+                    if name in ORDERED:
+                        next_id=pg.execute(sql.SQL("SELECT coalesce(max(rowid),0)+1 FROM {}").format(table)).fetchone()[0]
+                        pg.execute(sql.SQL("ALTER TABLE {} ALTER COLUMN rowid RESTART WITH {}").format(
+                            table,sql.Literal(next_id)))
+    return report
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source")
+    parser.add_argument("--commit",action="store_true",help="Default rehearses and rolls back")
+    args = parser.parse_args()
+    print(transfer(args.source,os.environ["TWIN_DATABASE_URL"],args.commit))
+    print("Committed" if args.commit else "Rehearsal rolled back")

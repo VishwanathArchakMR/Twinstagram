@@ -10,3 +10,7 @@ __pycache__/
 *.backup
 backups/
 twinstagram-memory*.json
+*.pem
+*.key
+*.cms
+*.dump

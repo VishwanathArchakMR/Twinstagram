@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql"]
 
 
 def initialize(path):

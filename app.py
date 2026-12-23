@@ -1,15 +1,20 @@
-"""Twinstagram. Same-origin, single-node development server."""
+"""Twinstagram same-origin API and web client."""
 import hashlib
 import os
 import secrets
 import sqlite3
-from contextlib import closing
+
 from pathlib import Path
 from typing import Annotated, Literal
 
 import discovery
 import memory
-import storage
+import media
+import database as backend
+import runtime
+import worker
+import time
+import json
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -18,9 +23,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 ROOT = Path(__file__).parent
 DB = os.getenv("TWIN_DB", "twinstagram.sqlite")
-app = FastAPI()
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-storage.initialize(DB)
+app = FastAPI(docs_url=None if runtime.PRODUCTION else "/docs", redoc_url=None if runtime.PRODUCTION else "/redoc")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=runtime.HOSTS)
+backend.initialize(DB)
 
 
 @app.middleware("http")
@@ -28,7 +33,12 @@ async def protect(request: Request, call_next):
     if request.method not in {"GET", "HEAD"}:
         if request.headers.get("x-twin") != "web" or request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/"):
             return Response(status_code=403)
+    started = time.monotonic()
     response = await call_next(request)
+    if runtime.PRODUCTION:
+        print(json.dumps({"event":"request","route":getattr(request.scope.get("route"),"path","static"),
+                          "status":response.status_code,"ms":round(1000*(time.monotonic()-started))}),flush=True)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -36,10 +46,17 @@ async def protect(request: Request, call_next):
 
 
 def database():
-    with closing(sqlite3.connect(DB, check_same_thread=False)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
+    with backend.connect(DB) as db:
         yield db
+
+
+@app.get("/healthz")
+def health():
+    with backend.connect(DB) as db:
+        db.execute("SELECT 1").fetchone()
+    if runtime.SHARED:
+        runtime.cache().ping()
+    return {"ready":True}
 
 
 Db = Annotated[sqlite3.Connection, Depends(database)]
@@ -61,6 +78,12 @@ def require(row):
 
 def identity(request: Request, db: Db):
     token = digest(request.cookies.get("sid", ""))
+    if runtime.SHARED:
+        name = runtime.cache().get(runtime.session(token))
+        if not name:
+            raise HTTPException(401, "Please sign in")
+        runtime.limit("api/"+name,240)
+        return name
     row = db.execute("SELECT name FROM sessions WHERE token=? AND expires>unixepoch()", (token,)).fetchone()
     if not row:
         raise HTTPException(401, "Please sign in")
@@ -86,16 +109,19 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
     # Bound expensive password derivations across clients on the local server.
     address = request.client.host if request.client else "unknown"
     bucket = digest("auth/" + address)
-    with db:
-        db.execute("DELETE FROM request_limits WHERE expires<=unixepoch()")
-        db.execute("""INSERT INTO request_limits VALUES(?,1,unixepoch()+60)
-            ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1""", (bucket,))
-        attempts, remaining = db.execute(
-            "SELECT attempts,expires-unixepoch() FROM request_limits WHERE bucket=?", (bucket,)
-        ).fetchone()
-    if attempts > 30:
-        raise HTTPException(429,"Too many sign-in attempts. Try again shortly.",
-                            headers={"Retry-After":str(max(1,remaining))})
+    if runtime.SHARED:
+        runtime.limit(bucket,30)
+    else:
+        with db:
+            db.execute("DELETE FROM request_limits WHERE expires<=unixepoch()")
+            db.execute("""INSERT INTO request_limits VALUES(?,1,unixepoch()+60)
+                ON CONFLICT(bucket) DO UPDATE SET attempts=request_limits.attempts+1""", (bucket,))
+            attempts, remaining = db.execute(
+                "SELECT attempts,expires-unixepoch() FROM request_limits WHERE bucket=?", (bucket,)
+            ).fetchone()
+        if attempts > 30:
+            raise HTTPException(429,"Too many sign-in attempts. Try again shortly.",
+                                headers={"Retry-After":str(max(1,remaining))})
     row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
     salt = row["salt"] if row else secrets.token_bytes(16)
     hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
@@ -108,9 +134,12 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
                 raise HTTPException(409, "Handle already taken")
         elif not row or not secrets.compare_digest(hashed, row["digest"]):
             raise HTTPException(401, "Check your handle and password")
-        db.execute("DELETE FROM sessions WHERE expires<=unixepoch()")
-        db.execute("INSERT INTO sessions VALUES(?,?,unixepoch()+86400)", (digest(token), data.name))
-    response.set_cookie("sid", token, httponly=True, samesite="strict", max_age=86400)
+        if not runtime.SHARED:
+            db.execute("DELETE FROM sessions WHERE expires<=unixepoch()")
+            db.execute("INSERT INTO sessions VALUES(?,?,unixepoch()+86400)", (digest(token), data.name))
+    if runtime.SHARED:
+        runtime.cache().set(runtime.session(digest(token)),data.name,ex=86400)
+    response.set_cookie("sid", token, secure=runtime.PRODUCTION, httponly=True, samesite="strict", max_age=86400)
     return {"name": data.name}
 
 
@@ -118,7 +147,9 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
 def logout(request: Request, response: Response, db: Db):
     with db:
         db.execute("DELETE FROM sessions WHERE token=?", (digest(request.cookies.get("sid", "")),))
-    response.delete_cookie("sid")
+    if runtime.SHARED:
+        runtime.cache().delete(runtime.session(digest(request.cookies.get("sid",""))))
+    response.delete_cookie("sid",secure=runtime.PRODUCTION)
     return {}
 
 
@@ -281,7 +312,10 @@ def publish(pid: str, user: User, db: Db):
                 memory.log(db,user,"Approved a post with selected memories")
                 db.execute("DELETE FROM draft_context WHERE post=?", (pid,))
             db.execute("UPDATE posts SET published=unixepoch() WHERE id=?", (pid,))
-            discovery.on_publish(db, pid)
+            if runtime.ASYNC:
+                worker.enqueue(db,pid)
+            else:
+                discovery.on_publish(db, pid)
     return {}
 
 
@@ -295,7 +329,7 @@ def delete(pid: str, user: User, db: Db):
 @app.get("/api/circles/{cid}")
 def canvas(cid: str, user: User, db: Db):
     member(db,cid,user)
-    return [dict(row) for row in db.execute("""SELECT p.*,i.state,
+    return [dict(row) for row in db.execute("""SELECT p.id,p.author,p.circle,p.body,p.kind,p.topic,p.engine,p.published,i.state,
         EXISTS(SELECT 1 FROM posts mine WHERE mine.circle=p.circle AND mine.author=?
             AND mine.published IS NOT NULL AND lower(mine.topic)=lower(p.topic)
             AND (mine.kind,p.kind) IN (('Request','Offer'),('Offer','Request'))
@@ -336,7 +370,7 @@ def participant(db,iid,user):
 @app.get("/api/chat/{iid}")
 def chat(iid: str, user: User, db: Db):
     participant(db,iid,user)
-    rows = db.execute("SELECT * FROM messages WHERE intro=? ORDER BY rowid DESC LIMIT 100",(iid,))
+    rows = db.execute("SELECT intro,author,body,created FROM messages WHERE intro=? ORDER BY rowid DESC LIMIT 100",(iid,))
     return list(reversed(list(map(dict,rows))))
 
 
@@ -397,6 +431,8 @@ def control(action: Literal["pause", "resume", "restore", "watch", "stop"], user
         elif action == "restore":
             db.execute("DELETE FROM twin_hidden WHERE owner=?", (user,))
         else:
+            if action=="pause":
+                db.execute("DELETE FROM alert_jobs WHERE owner=?", (user,))
             require(db.execute("UPDATE twin_preferences SET paused=? WHERE owner=?",
                                (action == "pause", user)).rowcount)
     return {}
@@ -420,6 +456,21 @@ def seen(pid: str, user: User, db: Db):
     with db:
         db.execute("DELETE FROM twin_alerts WHERE owner=? AND post=?", (user, pid))
     return {}
+
+
+@app.post("/api/uploads")
+def reserve_upload(data: media.Upload, user: User, db: Db):
+    return media.reserve(db,user,key(),data)
+
+
+@app.post("/api/uploads/{uid}/finish")
+def finish_upload(uid: str, user: User, db: Db):
+    return media.finish(db,user,uid)
+
+
+@app.get("/api/uploads/{uid}")
+def download_upload(uid: str, user: User, db: Db):
+    return media.download(db,user,uid)
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

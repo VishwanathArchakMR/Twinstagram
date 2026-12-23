@@ -1,0 +1,81 @@
+name: twinstagram
+x-app: &app
+  build: .
+  image: twinstagram:${TWIN_RELEASE:-local}
+  restart: unless-stopped
+
+  environment:
+    TWIN_ENV: staging
+    TWIN_DATABASE_URL: postgresql://twin:${TWIN_APP_PASSWORD}@db:5432/twin
+    TWIN_REDIS_URL: redis://:${REDIS_PASSWORD}@cache:6379/0
+    TWIN_HOSTS: ${TWIN_HOSTS}
+    TWIN_BUCKET: ${TWIN_BUCKET:-}
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-south-1}
+    TWIN_ASYNC: "1"
+    FORWARDED_ALLOW_IPS: "172.29.93.10"
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  depends_on:
+    db: {condition: service_healthy}
+    cache: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD","python","-c","import urllib.request,os; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/healthz',headers={'Host':os.environ['TWIN_HOSTS']}),timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing password}
+      POSTGRES_DB: twin
+      TWIN_APP_PASSWORD: ${TWIN_APP_PASSWORD:?missing app password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./ops/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-d","twin"]
+      interval: 5s
+      retries: 12
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?missing redis password}
+    command: ["sh","-ec","exec redis-server --appendonly no --save '' --requirepass \"$$REDIS_PASSWORD\""]
+    healthcheck:
+      test: ["CMD-SHELL","REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      retries: 10
+  api: *app
+  api2: *app
+  worker:
+    <<: *app
+    command: ["python","worker.py"]
+    healthcheck: {disable: true}
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80","443:443"]
+    networks:
+      default:
+        ipv4_address: 172.29.93.10
+    environment:
+      TWIN_HOSTS: ${TWIN_HOSTS:?missing staging hostname}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on:
+      api: {condition: service_healthy}
+      api2: {condition: service_healthy}
+volumes:
+  pgdata: {}
+  tls: {}
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.93.0/24

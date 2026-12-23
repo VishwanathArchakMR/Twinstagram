@@ -8,6 +8,9 @@ import urllib.request
 from pathlib import Path
 
 os.chdir(Path(__file__).parent)
+for variable in list(os.environ):
+    if variable.startswith("TWIN_"):
+        del os.environ[variable]
 subprocess.run([sys.executable, "-m", "unittest", "-v"], check=True)
 subprocess.run(["node", "--check", "web/main.js"], check=True)
 with tempfile.TemporaryDirectory() as temp:

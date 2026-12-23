@@ -58,6 +58,7 @@ def save(db, user, data):
             "SELECT 1 FROM members WHERE name=? AND circle=?", (user, data.scope)
         ).fetchone():
             raise HTTPException(404, "Circle unavailable")
+        db.execute("DELETE FROM alert_jobs WHERE owner=?", (user,))
         db.execute("DELETE FROM twin_alerts WHERE owner=?", (user,))
         db.execute("""INSERT INTO twin_preferences(owner,seeking,offering,scope,expires)
             VALUES(?,?,?,?,unixepoch()+2592000)
@@ -90,7 +91,7 @@ def discover(db, user, *, semantic=False, eligible=None):
     rows = db.execute("""SELECT p.id,p.author,p.kind,p.topic,p.body,p.published,c.title
         FROM members m JOIN posts p ON m.circle=p.circle JOIN circles c ON c.id=p.circle
         WHERE m.name=:user AND p.author!=:user AND p.kind IN ('Offer','Request')
-        AND (:scope IS NULL OR p.circle=:scope)
+        AND (CAST(:scope AS TEXT) IS NULL OR p.circle=:scope)
         AND p.published>=unixepoch()-2592000
         AND NOT EXISTS (SELECT 1 FROM intros WHERE post=p.id AND guest=:user)
         AND NOT EXISTS (SELECT 1 FROM twin_hidden WHERE post=p.id AND owner=:user)
@@ -155,10 +156,10 @@ def evidence(terms, topic, body):
     return hits, aliases
 
 
-def on_publish(db, pid):
+def on_publish(db, pid, recipient=None):
     """Record references only, in the transaction publishing this post."""
     post = db.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone()
-    if post["kind"] not in ("Request", "Offer"):
+    if not post or post["kind"] not in ("Request", "Offer"):
         return
     field = "seeking" if post["kind"] == "Offer" else "offering"
     topic, body = normalize(post["topic"]), normalize(post["body"])
@@ -166,9 +167,9 @@ def on_publish(db, pid):
         SELECT t.owner,t.seeking,t.offering FROM twin_watch w
         JOIN twin_preferences t ON t.owner=w.owner
         JOIN members m ON m.name=w.owner AND m.circle=:circle
-        WHERE w.owner!=:author AND t.paused=0 AND t.expires>unixepoch()
+        WHERE w.owner!=:author AND (CAST(:recipient AS TEXT) IS NULL OR w.owner=:recipient) AND t.paused=0 AND t.expires>unixepoch()
           AND (t.scope IS NULL OR t.scope=:circle)
-    """, dict(post))
+    """, dict(post,recipient=recipient))
     for row in subscribers:
         if evidence(json.loads(row[field]), topic, body)[0]:
             db.execute("INSERT OR IGNORE INTO twin_alerts VALUES(?,?)", (row["owner"], pid))

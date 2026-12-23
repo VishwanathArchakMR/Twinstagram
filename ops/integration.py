@@ -1,0 +1,120 @@
+"""Use a NEW, empty integration database. Runs an actual two-server rehearsal."""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+import psycopg
+
+root = Path(__file__).resolve().parents[1]
+os.chdir(root)
+sys.path.insert(0,str(root))
+import database
+import migrate
+import worker
+import runtime
+
+target = os.environ["TWIN_DATABASE_URL"]
+headers = {"X-Twin":"web"}
+
+
+@contextmanager
+def server(port, env):
+    origin = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--port",str(port),
+                             "--log-level","warning"],env=env)
+    try:
+        with httpx.Client(base_url=origin,headers=headers,trust_env=False) as client:
+            for _ in range(100):
+                if proc.poll() is not None:
+                    raise RuntimeError("API failed to start")
+                try:
+                    if client.get("/healthz").is_success:
+                        break
+                except httpx.ConnectError:
+                    time.sleep(.1)
+            else:
+                raise RuntimeError("Readiness timeout")
+            yield client
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def login(client, name):
+    client.post("/api/auth/login",json={"name":name,"password":"local test password"}).raise_for_status()
+
+
+def run():
+    with tempfile.TemporaryDirectory() as folder:
+        source = str(Path(folder)/"source.sqlite")
+        env = {k:v for k,v in os.environ.items() if not k.startswith("TWIN_")}
+        env.update(TWIN_DB=source,TEST_ORIGIN="http://127.0.0.1:8220")
+        with server(8220,env):
+            subprocess.run(["node","test_flow.cjs"],env=env,check=True)
+        before = migrate.transfer(source,target)
+        with psycopg.connect(target) as pg:
+            assert not pg.execute("SELECT to_regclass('public.users')").fetchone()[0]
+        assert migrate.transfer(source,target,True)==before
+        print("Rehearsal rolled back and migration reconciled",before)
+        try:
+            migrate.transfer(source,target,True)
+        except ValueError as e:
+            assert "empty" in str(e)
+        else:
+            raise AssertionError("Nonempty target accepted")
+
+    env.update(TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
+    with ExitStack() as stack:
+        a,b = [stack.enter_context(server(port,env)) for port in (8221,8222)]
+        login(a,"artist")
+        sid = a.cookies.get("sid")
+        b.cookies.set("sid",sid)
+        assert b.get("/api/home").json()["name"]=="artist"
+        a.post("/api/logout").raise_for_status()
+        assert b.get("/api/home").status_code==401
+        b.cookies.clear()
+        login(a,"artist")
+        login(b,"builder")
+        print("Two API instances agreed on login and revocation")
+        assert a.get("/api/memory").json()["cards"]
+        cid = a.get("/api/home").json()["circles"][0]["id"]
+        b.put("/api/twin",json={"seeking":["Rust"],"offering":[]}).raise_for_status()
+        b.post("/api/twin/watch").raise_for_status()
+        post=a.post(f"/api/circles/{cid}/drafts",json={"kind":"Offer","topic":"Rust","body":"Let's pair"})
+        post.raise_for_status()
+        for _ in range(2):
+            a.post("/api/posts/"+post.json()["id"]+"/approve").raise_for_status()
+        assert b.get("/api/home").json()["unread"]==0
+        with database.connect(None) as db:
+            original = worker.discovery.on_publish
+            def interrupted(*args):
+                original(*args)
+                raise RuntimeError("Synthetic interruption before acknowledgement")
+            with patch("worker.discovery.on_publish",side_effect=interrupted):
+                assert worker.process(db)
+            assert db.execute("SELECT count(*) FROM twin_alerts").fetchone()[0]==0
+            assert db.execute("SELECT attempts FROM alert_jobs").fetchone()[0]==1
+            with db:
+                db.execute("UPDATE alert_jobs SET due=0")
+            assert worker.process(db)
+            assert not worker.process(db)
+        assert b.get("/api/home").json()["unread"]==1
+        print("Failed job replayed exactly once")
+        cache=runtime.cache()
+        cache.set("twin:rate:api/artist",239,ex=60)
+        b.cookies.clear()
+        b.cookies.set("sid",a.cookies.get("sid"))
+        assert a.get("/api/home").status_code==200
+        assert b.get("/api/home").status_code==429
+        cache.delete("twin:rate:api/artist")
+        print("Shared throttling passed")
+
+
+if __name__=="__main__":
+    run()

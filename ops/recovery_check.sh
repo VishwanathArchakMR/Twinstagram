@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+: "${PGDATABASE:?set disposable database}"
+work=$(mktemp -d)
+export BACKUP_DIR="$work" BACKUP_CERT="$work/cert" BACKUP_KEY="$work/key"
+export RESTORE_DB="rehearsal_$(openssl rand -hex 8)"
+trap 'rm -rf "$work"' EXIT
+openssl req -new -x509 -newkey rsa:3072 -nodes -subj /CN=rehearsal -keyout "$BACKUP_KEY" -out "$BACKUP_CERT" -days 1 2>/dev/null
+psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE $RESTORE_DB"
+trap 'psql -X -c "DROP DATABASE $RESTORE_DB"; rm -rf "$work"' EXIT
+backup=$(bash ops/backup.sh)
+bash ops/restore.sh "$backup"
+for table in users messages posts memories; do
+  test "$(psql -XAt -c "SELECT count(*) FROM $table")" = "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")"
+done
+test "$(psql -XAt -d "$RESTORE_DB" -c 'SELECT count(*) FROM sessions')" = 0
+echo "Restored table counts verified"

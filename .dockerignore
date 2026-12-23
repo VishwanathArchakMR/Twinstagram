@@ -1,0 +1,10 @@
+**
+!*.py
+!requirements*.txt
+!schema.sql
+!web/
+!web/**
+!migrations/
+!migrations/**
+test*.py
+check.py

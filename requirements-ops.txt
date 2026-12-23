@@ -1,0 +1,5 @@
+psycopg[binary,pool]==3.2.13
+redis==6.4.0
+boto3==1.40.50
+cryptography==46.0.5
+Pillow==12.2.0
