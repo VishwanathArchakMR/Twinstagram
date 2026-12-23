@@ -1,0 +1,81 @@
+name: Twinstagram verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the tested main commit to the configured staging host
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-test
+          POSTGRES_DB: trial
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=4s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install -r requirements.txt -r requirements-ops.txt 'moto[s3]==5.2.7'
+      - run: python check.py
+      - run: python ops/media_check.py
+      - run: python ops/integration.py
+        env:
+          TWIN_DATABASE_URL: postgresql://postgres:disposable-test@127.0.0.1:5432/trial
+          TWIN_REDIS_URL: redis://127.0.0.1:6379/0
+      - name: Encrypted recovery drill
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: trial
+          PGPASSWORD: disposable-test
+        run: bash ops/recovery_check.sh
+      - name: Build and check staging containers
+        env:
+          POSTGRES_PASSWORD: test-db-only
+          TWIN_APP_PASSWORD: test-app-only
+          REDIS_PASSWORD: test-cache-only
+          TWIN_HOSTS: localhost
+        run: |
+          docker compose config --quiet
+          docker compose build api
+          docker compose up --wait --wait-timeout 150 --no-build api api2 worker
+          docker compose down -v
+  stage:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy exact verified revision
+        env:
+          HOST: ${{ secrets.STAGING_SSH_TARGET }}
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$HOST" && test -n "$KEY" && test -n "$KNOWN"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN" > "$RUNNER_TEMP/hosts"
+          ssh -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/hosts" "$HOST" "cd /opt/twinstagram && git fetch origin main && git checkout --detach $GITHUB_SHA && bash ops/deploy.sh"
