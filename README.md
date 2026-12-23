@@ -2,7 +2,9 @@
 
 A mobile-first social web app for finding collaborators in private circles. Share a request, match it to an offer, and open a conversation when both people agree.
 
-[Full 10-phase roadmap](ROADMAP.md) · Phase 1 is implemented for local use.
+[Full 10-phase roadmap](ROADMAP.md) · [Phase 2 operations and recovery](ops/README.md)
+
+Use SQLite for local development or PostgreSQL, Redis and the alert worker for staging. The staging configuration requires external infrastructure.
 
 ## Phase 1 — Private memory
 
@@ -12,7 +14,7 @@ A mobile-first social web app for finding collaborators in private circles. Shar
 4. Edit or forget a memory to remove linked pending drafts. Pausing disables tone and memory use and removes pending drafts containing selected details. It leaves discovery settings alone. Editing restarts the selected retention period. Expiry blocks use immediately. Expired rows are purged when the memory dashboard loads or a card is saved.
 5. Export your dashboard as JSON or clear memories, tone and memory history. History contains action names and times for up to 25 actions over 30 days. Published posts and previously exported copies or backups are separate. Remove a published post using Canvas if needed.
 
-Memory is explicit. The app does not learn a style or extract personal facts from chat. SQLite files and exports contain plaintext. Keep them private, use test data, and do not commit them. Login and registration share a local limit of 30 attempts per client IP per minute. Other endpoints still need production limits.
+Memory is explicit. The app does not learn a style or extract personal facts from chat. SQLite files and exports contain plaintext. Keep them private, use test data, and do not commit them. Login and registration share a local limit of 30 attempts per client IP per minute. Shared Redis mode also limits authenticated API requests.
 
 ### Upgrade and recovery
 
@@ -81,7 +83,7 @@ Save your topics and choose **Enable alerts** on Twin. When another member appro
 
 Alerts are in-app only. They do not send email, push notifications or introductions. Pause suspends new alerts and hides existing ones. Turning alerts off or saving topics clears unread alerts. Forgetting your topics also removes the subscription. The server checks circle membership, scope, expiry, hidden posts and requested introductions before displaying alerts. Only the last 30 days are shown.
 
-Matching runs inside the publication transaction for this local build. Measure write latency and move matching into a durable worker before enabling large circles.
+Local mode matches immediately. Staging queues alert jobs in the publication transaction and processes them with a separate worker.
 
 ## How it works
 
@@ -97,4 +99,4 @@ Install Node 22+ for frontend checks. Run `python check.py` inside the virtual e
 
 ## Scope
 
-Local development only. Use sample data. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. No account recovery, member removal, report or block controls, production rate limiting, or end-to-end encryption yet. Before public hosting, add those safeguards, configure HTTPS with secure cookies and trusted hosts, review authorization and storage retention, and migrate to managed PostgreSQL with versioned migrations and restore tests.
+Use sample data for local and staging checks. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. No account recovery, member removal, report or block controls, or end-to-end encryption yet. Before public hosting, add those safeguards, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.

@@ -12,7 +12,9 @@ Each phase has an acceptance check. Later work can reuse the existing prototype.
 
 **Acceptance** — A second account cannot read or use another member’s memories. Expired or revoked details cannot be published from a linked pending draft. The original approval flow still works. Upgrade an existing database twice, restore its contents and invalidate previous sessions. Run `python check.py` to reproduce the automated checks. See [the user guide](README.md#phase-1--private-memory).
 
-## 2 · Production backend and operations
+## 2 · Production backend and operations — implemented, external staging pending
+
+[Operations guide](ops/README.md) · Disposable PostgreSQL and Redis checks passed for migration rehearsal, data reconciliation, two-instance revocation, rate limits, failed-job retry and encrypted recovery. Image storage was tested with Moto. Live S3, CloudFront, TLS and scheduled backups require configured infrastructure. The public beta remains in phase 9.
 
 - Migrate SQLite accounts and content to PostgreSQL with versioned migrations, reconciliation, rollback, connection pooling and recovery drills. Add Redis caching, shared sessions, revocation and distributed API rate limits.
 - Add asynchronous workers with retries, idempotency and a transactional outbox. Move alert processing off the publication transaction. Add object storage, quarantine, signed uploads and a CDN.
