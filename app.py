@@ -332,7 +332,8 @@ def publish(pid: str, user: User, db: Db):
                 raise HTTPException(429,"Please wait before posting again")
             if db.execute("""SELECT count(*) FROM posts existing JOIN posts draft ON draft.id=?
                 WHERE existing.author=? AND existing.body=draft.body
-                AND existing.published>unixepoch()-60""",(pid,user)).fetchone()[0]>=20:
+                AND existing.circle=draft.circle AND existing.topic=draft.topic AND existing.kind=draft.kind
+                AND existing.published>unixepoch()-60""",(pid,user)).fetchone()[0]>=6:
                 raise HTTPException(429,"Too many duplicate posts")
             trust.audit(db,user,"Approved post")
             db.execute("UPDATE posts SET published=unixepoch() WHERE id=?", (pid,))

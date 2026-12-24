@@ -114,3 +114,12 @@ class Trust(unittest.TestCase):
             if not d["current"]:
                 self.b.delete("/api/devices/"+d["id"]).raise_for_status()
         self.assertEqual(guest.get("/api/home").status_code,401)
+
+    def test_duplicate_limit(self):
+        for _ in range(5):
+            d=post(self.a,self.cid).json()
+            self.a.post("/api/posts/"+d["id"]+"/approve").raise_for_status()
+        d=post(self.a,self.cid).json()
+        self.assertEqual(self.a.post("/api/posts/"+d["id"]+"/approve").status_code,429)
+        other=post(self.a,self.cid,"Request").json()
+        self.a.post("/api/posts/"+other["id"]+"/approve").raise_for_status()

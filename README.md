@@ -50,7 +50,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Open [Twinstagram](http://127.0.0.1:8000) in a browser. No frontend build or cloud keys are required. Use local test credentials. The SQLite database persists across restarts.
+Open [Twinstagram](http://localhost:8000) in a browser. No frontend build or cloud keys are required. Use local test credentials. The SQLite database persists across restarts.
 
 ## Try the full flow
 

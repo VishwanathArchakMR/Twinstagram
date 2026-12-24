@@ -22,6 +22,8 @@ def keys(provider):
 
 
 def begin(db,request,response,provider,user=None):
+    if provider=="passkey" and request.url.hostname=="127.0.0.1":
+        raise HTTPException(400,"Open the app on localhost and sign in there to use passkeys.")
     ensure(provider=="passkey" or provider in enabled(),503)
     nonce=secrets.token_urlsafe(32)
     role="link" if user else "login"
