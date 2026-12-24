@@ -41,7 +41,9 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 **Acceptance** — Complete onboarding through a shared event on desktop and mobile browsers. Verify story expiry, audience changes, accessibility, language switching and the ability to follow a chronological feed.
 
-## 5 · Live conversations and notifications
+## 5 · Live conversations and notifications — private test build
+
+[Live chat guide](README.md#phase-5--live-conversations) · Shared-key direct text is experimental. Independent protocol review, verified device identities, protected group and file delivery, real push and relay validation remain open.
 
 - Add authenticated WebSockets, reconnect and catch-up, group chats, typing indicators, optional read receipts, documents, media, voice notes and push delivery.
 - Introduce reviewed end-to-end encryption, device verification and recovery. Add audio and video calls. Offer opt-in conversation summaries and intelligent reply suggestions with a documented on-device privacy boundary.

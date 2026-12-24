@@ -58,7 +58,7 @@ Open [Twinstagram](http://localhost:8000) in a browser. No frontend build or clo
 2. Check Twin assistance, preview the exact text and approve it. Go to Circles and copy the invitation.
 3. Open that link in a private browser window on the same machine. Register a different account and join the circle.
 4. Publish an Offer with the same topic. The matching request gets a badge. Request an introduction from that card.
-5. In the first window, open Inbox and accept the request. Open chat and send a message. Refresh Inbox in the second window to read it.
+5. In the first window, open Inbox and accept the request. Open chat and send a message. Open the accepted chat in the second window. New messages appear while the conversation is open.
 
 ## Twin discovery
 
@@ -91,7 +91,7 @@ Local mode matches immediately. Staging queues alert jobs in the publication tra
 - The separate Canvas badge uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
 - Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the preferred tone, post type and typed text to the local generation endpoint. No chat context is included.
 - The invite is a reusable bearer link until its owner rotates it. Future members see previous posts. Removing a post also removes its dependent introductions and chats.
-- Canvas shows the latest 20 posts per circle. Chat loads the last 100 messages on demand. Refresh manually for changes.
+- Canvas shows the latest 20 posts per circle. Chat opens with the last 100 messages and streams updates over a WebSocket.
 
 ## Verify
 
@@ -103,7 +103,7 @@ Open **Safety** to manage authenticator codes, passkeys, linked sign-ins, device
 
 ## Scope
 
-Use sample data for local and staging checks. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. Account recovery requires a previously saved recovery code. End-to-end encryption remains pending. Before public hosting, complete the independent assessment, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.
+Use sample data for local and staging checks. Invitations point back to the current origin. Standard messages and attachments are readable on the server. Abandoned drafts remain in the database. Account recovery requires a previously saved recovery code. Reviewed end-to-end encryption remains pending. Before public hosting, complete the independent assessment, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.
 
 ## Phase 4 · Social feed and community events
 
@@ -115,3 +115,26 @@ Use sample data for local and staging checks. Invitations point back to the curr
 6. Select the language and theme in the header. Navigation, social controls and key onboarding fields support English, Kannada and Hindi. Some older screens, prompts and server errors remain in English. Theme and language preferences stay in the current browser.
 
 Run `python check.py` locally. With Playwright installed, run `CHROMIUM=/path/to/chrome python ops/social_check.py` for a desktop and emulated 360px mobile Chromium flow. Test real iOS and Android devices and assistive technologies before public rollout.
+
+## Phase 5 · Live conversations
+
+Open **Inbox** in two signed-in windows. Choose a shared circle for group chat or accept an introduction for direct chat. Membership grants access to earlier group messages. Removing a member deletes that person's group messages and prevents subsequent access. Deleting the source post removes its direct thread. Copies already downloaded to a device remain there.
+
+- The active room uses an authenticated, same-origin WebSocket. The server reads committed changes about once a second and checks the session and audience on each pass. Reconnect requests use the last displayed sequence number and fetch batches of 100. Repeating a send with the same client ID returns the original sequence. Reloading the whole page starts a new visit with the latest 100 items.
+- A typing indication expires after four seconds. Read receipts are optional for each visit. The latest shared position remains until cleared. A receipt requires the conversation to be focused and scrolled to the end.
+- Attach a PNG, JPEG, PDF, plain text, WebM, MP4 or Ogg file up to 2 MiB. Voice recording stops after one minute. Attachments are stored in the database and checked against room access on download. They are unscanned. Use trusted test files until scanning and storage quotas are deployed.
+- **On-device help** uses up to 20 recent messages for a recap or the latest incoming text for a reply draft. If a compatible browser model is already available, the browser runs it locally. Otherwise the tab selects excerpts or suggests a template. No chat text goes to a remote AI API. Review each suggestion before sending.
+
+### Private text preview
+
+In a direct chat, open **Private text**, create a random recovery key and save it privately. Give your partner the key through a separate trusted channel. Both devices must paste it, unlock and compare fingerprints independently before use. To recover protected messages on a new device, reopen the conversation and unlock with the same key. Losing the only copy loses access. Never paste the key into a message.
+
+The browser uses Web Crypto AES-GCM with a random IV per text and binds the conversation, author and client message ID. The key stays in tab memory while unlocked. Standard messages, files, calls, group messages, sender and timing metadata are outside this protection. Anyone holding the shared key can impersonate a participant. The fingerprint identifies the shared secret. Device identity remains unverified. This experiment lacks independent review, device identity verification, automatic rotation and forward secrecy. Use sample data only.
+
+### Calls and notifications
+
+Both participants must have the direct conversation open. Choose **Audio call** or **Video call**. The recipient must answer before granting microphone or camera access. Closing the chat stops capture. WebRTC uses direct connectivity by default. For calls across restrictive networks, set TWIN_ICE_SERVERS to a JSON array of browser ICE server settings. These settings are visible to participants. Use short-lived relay credentials. Signaling is stored for delivery with a 40-second lifetime and expired rows are purged on subsequent signaling.
+
+Web Push is opt-in and requires HTTPS or localhost. Configure TWIN_VAPID_PUBLIC (base64url), TWIN_VAPID_PRIVATE (server-only VAPID key) and TWIN_VAPID_CONTACT (mailto URI) before enabling it in Inbox. Supported push hosts are listed in live.py. The service worker shows only “New activity”. Delivery is best effort and subscriptions expire with the session. SQLite to PostgreSQL transfer excludes temporary signaling and push endpoints.
+
+Run `python check.py` and `CHROMIUM=/path/to/chrome python ops/live_check.py` with Playwright installed. The latter uses disposable accounts, virtual media devices and a network interface that permits WebRTC. Verify real push delivery, relay connectivity and cross-device media on staging before rollout.
