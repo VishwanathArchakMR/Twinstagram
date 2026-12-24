@@ -32,6 +32,10 @@ function mount(room,me,initial,api){
   })
   if(!box)return {stop(){closed=true}}
   const input=el('message').elements.body
+  const preference='protected:'+me+':'+room
+  if(sessionStorage.getItem(preference)){
+    el('privacy').textContent='Protected text locked. Enter your recovery key, or choose Lock to return to standard messages.'
+  }
   const post=(action,value='')=>api(path+'/'+action,value,'POST')
   function receipt(){
     if(!closed && el('receipts').checked && !document.hidden && document.hasFocus() && cursor>read && log.scrollHeight-log.scrollTop-log.clientHeight<25){
@@ -129,6 +133,8 @@ function mount(room,me,initial,api){
   }
   connect()
   function setKey(next,print=''){
+    if(next)sessionStorage.setItem(preference,'yes')
+    else sessionStorage.removeItem(preference)
     key=next
     el('secret').value=''
     el('fingerprint').textContent=print
@@ -149,7 +155,7 @@ function mount(room,me,initial,api){
     const print=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).slice(0,22)
     if(!closed)setKey(k,'Fingerprint '+print)
   })
-  bind('lock',()=>setKey(null))
+  bind('lock',()=>{if(confirm('Switch to standard messages readable by the server?'))setKey(null)})
   bind('record',async()=>{
     if(recording){recording.stop();return}
     const stream=await navigator.mediaDevices.getUserMedia({audio:true})
@@ -172,6 +178,7 @@ function mount(room,me,initial,api){
   })
   el('file').onchange=()=>{clip=null;el('recorded').textContent=''}
   async function send(){
+    if(!key && sessionStorage.getItem(preference))throw Error('Unlock private text before sending.')
     if(recording)throw Error('Stop recording before sending.')
     const file=clip||el('file').files[0],text=input.value.trim(),current=key
     if(!text&&!file)throw Error('Write a message or attach a file.')
@@ -203,14 +210,30 @@ function mount(room,me,initial,api){
     el('chatError').textContent='';log.scrollTop=log.scrollHeight
   }
   const recent=()=>nodes.slice(-20).filter(n=>!n.message.body.startsWith(protect)||key)
-  bind('recap',()=>{
+  async function localModel(provider,task){
+    if(!provider || await provider.availability()!=='available')return ''
+    const session=await provider.create()
+    try{return await task(session)}
+    finally{session.destroy()}
+  }
+  bind('recap',async()=>{
     const list=recent()
+    const source=list.map(n=>n.message.author+' '+n.span.textContent).join('\n').slice(-5000)
+    const activeKey=key
+    const result=source && await localModel(globalThis.Summarizer,m=>m.summarize(source)).catch(()=>'')
+    if(closed||key!==activeKey)return
+    if(result){el('summary').textContent=result;return}
     const important=list.filter(n=>/[?]|\b(meet|will|plan|tomorrow|today|deadline)\b/i.test(n.span.textContent))
     el('summary').textContent=(important.length?important:list).slice(-4).map(n=>'@'+n.message.author+' · '+n.span.textContent.slice(0,140)).join('\n')||'No text yet.'
   })
-  bind('suggest',()=>{
+  bind('suggest',async()=>{
     const text=recent().reverse().find(n=>n.message.author!==me)?.span.textContent||''
-    const reply=/when|meet|time/i.test(text)?'What time works for you?':/\?/.test(text)?'Let me check and get back to you.':'Thanks for sharing!'
+    const activeKey=key
+    const result=text && await localModel(globalThis.LanguageModel,m=>m.prompt(
+      'Draft one brief reply for human review. Do not assume commitments. Incoming message '+JSON.stringify(text.slice(0,1200))
+    )).catch(()=>'')
+    if(closed||key!==activeKey)return
+    const reply=result?result.slice(0,1200):/when|meet|time/i.test(text)?'What time works for you?':/\?/.test(text)?'Let me check and get back to you.':'Thanks for sharing!'
     if(!input.value)input.value=reply
     else el('summary').textContent=reply
   })
@@ -232,6 +255,11 @@ function mount(room,me,initial,api){
     if(pc||closed)return
     if(!offer)callId=crypto.randomUUID()
     const id=callId, connection=pc=new RTCPeerConnection()
+    try{
+      const config=await api(path+'/ice')
+      if(connection!==pc)return
+      connection.setConfiguration(config)
+    }catch(e){end(false);throw e}
     connection.onicecandidateerror=()=>{if(connection===pc)el('calling').textContent='Checking network…'}
     el('calling').textContent='Connecting…'
     el('hang').hidden=false
@@ -281,6 +309,7 @@ function mount(room,me,initial,api){
   bind('answer',()=>call(!!invite.video,{type:'offer',sdp:invite.sdp}))
   bind('hang',()=>end(true))
   function stop(){
+    if(closed)return
     closed=true
     clearTimeout(timer)
     socket?.close()

@@ -472,7 +472,7 @@ function inbox() {
       <label>Photo, video, audio, PDF or text · 2 MiB<input type="file" id="file" accept="image/jpeg,image/png,audio/webm,audio/ogg,audio/mp4,video/mp4,video/webm,application/pdf,text/plain"></label>
       <small id="recorded"></small></form>
       <label><input type="checkbox" id="receipts"> Share read receipts for this visit</label>
-      <details><summary>On-device help</summary><p>Uses recent visible text in this tab. Nothing is sent to an AI service.</p>
+      <details><summary>On-device help</summary><p>Uses recent visible text and an available browser model on this device. Falls back to excerpts and suggested phrases. Review before sending.</p>
       <button id="recap">Summarize</button> <button id="suggest">Suggest a reply</button><p id="summary"></p></details>
       <p id="chatError" role="alert"></p>
     </article>`:'<article>Choose a conversation to start.</article>'}</div>`

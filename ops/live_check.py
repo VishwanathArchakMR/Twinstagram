@@ -32,7 +32,10 @@ def send(page,body):
 def exercise(browser):
     a,b=[browser.new_page(viewport={"width":w,"height":840}) for w in (1100,390)]
     for page,name in ((a,"caller"),(b,"receiver")):
-        page.set_default_timeout(12000)
+        page.set_default_timeout(15000)
+        page.add_init_script("""window.WebSocket=class extends WebSocket{
+          constructor(...args){super(...args);window.testSocket=this}
+        }""")
         page.on("pageerror",lambda e:(print(e,flush=True),errors.append(str(e))))
         request(page,"auth/register",dict(name=name,password="only testing 4545"))
     cid=request(a,"circles",{"title":"Chat group"})["id"]
@@ -47,6 +50,12 @@ def exercise(browser):
         open_chat(page,"g."+cid)
     send(a,"Hello circle")
     b.locator("#thread").get_by_text("Hello circle").wait_for()
+    b.evaluate("window.testSocket.close()")
+    b.get_by_text("Reconnecting…",exact=True).wait_for()
+    request(a,"chat/g."+cid,dict(body="While away",nonce="reconnect_test"))
+    b.get_by_text("Live",exact=True).wait_for()
+    b.get_by_text("While away",exact=True).wait_for()
+    assert b.locator("#thread p").count()==2
     b.check("#receipts")
     b.fill("#message textarea","draft")
     a.get_by_text("@receiver is typing…").wait_for()
@@ -78,6 +87,11 @@ def exercise(browser):
     unlock(b)
     b.get_by_text("🔒 Secret meeting").wait_for()
     assert a.inner_text("#fingerprint")==b.inner_text("#fingerprint")
+    open_chat(b,iid)
+    b.get_by_text("🔒 Locked text").wait_for()
+    b.get_by_text("Private text · experimental").click()
+    unlock(b)
+    b.get_by_text("🔒 Secret meeting").wait_for()
     for kind in ("voice","video"):
         print("Checking",kind,flush=True)
         a.click("#"+kind+"Call")

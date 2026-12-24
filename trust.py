@@ -29,8 +29,9 @@ def otp(db,user,code,enroll=False):
     row=db.execute("SELECT * FROM factors WHERE owner=?",(user,)).fetchone()
     if not enroll and (not row or not row["active"]):
         return
-    step=int(time.time())//30
-    ensure(row and row["secret"] and pyotp.TOTP(row["secret"]).verify(code),403)
+    now=int(time.time())
+    step=now//30
+    ensure(row and row["secret"] and pyotp.TOTP(row["secret"]).verify(code,for_time=now),403)
     ensure(db.execute("UPDATE factors SET active=1,last_step=? WHERE owner=? AND last_step<?",
                       (step,user,step)).rowcount,403)
 

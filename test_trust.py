@@ -57,8 +57,12 @@ class Trust(unittest.TestCase):
         c=account("recoverable")
         proof={"password":"example only 321"}
         secret=c.post("/api/security/setup",json=proof).json()["secret"]
-        code=pyotp.TOTP(secret).now()
-        recovery=c.post("/api/security/activate",json=dict(proof,code=code)).json()["recovery"]
+        from unittest.mock import patch
+        # Freeze enrollment to one OTP interval even on slow CI machines.
+        with patch("trust.time") as clock:
+            clock.time.return_value=1800000010
+            code=pyotp.TOTP(secret).at(clock.time.return_value)
+            recovery=c.post("/api/security/activate",json=dict(proof,code=code)).raise_for_status().json()["recovery"]
         data=dict(name="recoverable",recovery=recovery,password="new password 77")
         c.post("/api/recover",json=data).raise_for_status()
         self.assertEqual(c.get("/api/home").status_code,401)

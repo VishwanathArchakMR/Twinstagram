@@ -12,7 +12,8 @@ for variable in list(os.environ):
     if variable.startswith("TWIN_"):
         del os.environ[variable]
 subprocess.run([sys.executable, "-m", "unittest", "-v"], check=True)
-subprocess.run(["node", "--check", "web/main.js"], check=True)
+for script in Path("web").glob("*.js"):
+    subprocess.run(["node", "--check", str(script)], check=True)
 with tempfile.TemporaryDirectory() as temp:
     origin = "http://127.0.0.1:8123"
     env = dict(os.environ, TWIN_DB=str(Path(temp)/"test.sqlite"), TWIN_MODEL="", TEST_ORIGIN=origin)

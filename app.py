@@ -402,6 +402,13 @@ def presence(iid: str,action: Literal["typing","seen","off","signal"],user: User
     return live.update(db,iid,user,action,value)
 
 
+@app.get("/api/chat/{iid}/ice")
+def ice(iid: str,user: User,db: Db):
+    trust.ensure(not iid.startswith("g."))
+    live.audience(db,iid,user)
+    return {"iceServers":json.loads(os.getenv("TWIN_ICE_SERVERS") or "[]")}
+
+
 @app.get("/api/chat/{iid}/files/{seq}")
 def attachment(iid: str,seq: int,user: User,db: Db):
     import base64
