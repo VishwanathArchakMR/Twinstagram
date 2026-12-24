@@ -69,6 +69,10 @@ def run():
         else:
             raise AssertionError("Nonempty target accepted")
 
+    with server(8220,dict(env,TWIN_DATABASE_URL=target)) as standalone:
+        login(standalone,"artist")
+        assert standalone.get("/api/home").json()["name"]=="artist"
+        standalone.post("/api/logout").raise_for_status()
     env.update(TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
     with ExitStack() as stack:
         a,b = [stack.enter_context(server(port,env)) for port in (8221,8222)]

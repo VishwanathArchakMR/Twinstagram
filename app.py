@@ -125,9 +125,10 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
             db.execute("DELETE FROM request_limits WHERE expires<=unixepoch()")
             db.execute("""INSERT INTO request_limits VALUES(?,1,unixepoch()+60)
                 ON CONFLICT(bucket) DO UPDATE SET attempts=request_limits.attempts+1""", (bucket,))
-            attempts, remaining = db.execute(
-                "SELECT attempts,expires-unixepoch() FROM request_limits WHERE bucket=?", (bucket,)
+            limits = db.execute(
+                "SELECT attempts,expires-unixepoch() AS remaining FROM request_limits WHERE bucket=?", (bucket,)
             ).fetchone()
+        attempts, remaining = limits["attempts"], limits["remaining"]
         if attempts > 30:
             raise HTTPException(429,"Too many sign-in attempts. Try again shortly.",
                                 headers={"Retry-After":str(max(1,remaining))})
