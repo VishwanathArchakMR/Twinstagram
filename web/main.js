@@ -8,6 +8,70 @@ if (invite) history.replaceState(null,'',location.pathname)
 let socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
 let lang='en'
 const words={
+  "Newest posts first.":["ಇತ್ತೀಚಿನ ಪೋಸ್ಟ್‌ಗಳು ಮೊದಲು.", "सबसे नई पोस्ट पहले।"],
+  "Friends first, then people you follow.":["ಮೊದಲು ಸ್ನೇಹಿತರು, ನಂತರ ನೀವು ಅನುಸರಿಸುವವರು.", "पहले दोस्त, फिर वे लोग जिन्हें आप फ़ॉलो करते हैं।"],
+  "Add a topic to find a collaborator.":["ಸಹಯೋಗಿಯನ್ನು ಹುಡುಕಲು ವಿಷಯ ಸೇರಿಸಿ.", "सहयोगी खोजने के लिए विषय जोड़ें।"],
+  "Active":["ಸಕ್ರಿಯ", "सक्रिय"],
+  "Paused":["ವಿರಾಮ", "रुका हुआ"],
+  "Expired":["ಅವಧಿ ಮುಗಿದಿದೆ", "समय समाप्त"],
+  "Set up discovery":["ಹುಡುಕಾಟ ಪ್ರಾರಂಭಿಸಿ", "खोज शुरू करें"],
+  "Your Twin":["ನಿಮ್ಮ ಟ್ವಿನ್", "आपका ट्विन"],
+  "Account recovery":["ಖಾತೆ ಮರುಪಡೆಯಿರಿ", "खाता बहाल करें"],
+  "Use passkey":["ಪಾಸ್‌ಕೀ ಬಳಸಿ", "पासकी इस्तेमाल करें"],
+  "Sign in instead":["ಲಾಗಿನ್ ಮಾಡಿ", "साइन इन करें"],
+  "Remove member":["ಸದಸ್ಯರನ್ನು ತೆಗೆದುಹಾಕಿ", "सदस्य हटाएँ"],
+  "Replace link":["ಲಿಂಕ್ ಬದಲಿಸಿ", "लिंक बदलें"],
+  "View canvas":["ಕ್ಯಾನ್ವಾಸ್ ನೋಡಿ", "कैनवस देखें"],
+  "Export memory":["ನೆನಪುಗಳನ್ನು ರಫ್ತು ಮಾಡಿ", "यादें निर्यात करें"],
+  "Recent memory activity":["ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆಗಳು", "यादों की हाल की गतिविधि"],
+  "Saved details":["ಉಳಿಸಿದ ವಿವರಗಳು", "सहेजे गए विवरण"],
+  "Save preferences":["ಆದ್ಯತೆಗಳನ್ನು ಉಳಿಸಿ", "पसंद सहेजें"],
+  "Writing preferences":["ಬರವಣಿಗೆಯ ಆದ್ಯತೆಗಳು", "लेखन की पसंद"],
+  "Detail":["ವಿವರ", "विवरण"],
+  "Category":["ವರ್ಗ", "श्रेणी"],
+  "Save what matters. Choose exactly which details to share in each post.":["ಮುಖ್ಯವಾದುದನ್ನು ಉಳಿಸಿ. ಪ್ರತಿ ಪೋಸ್ಟ್‌ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳುವ ವಿವರಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.", "ज़रूरी बातें सहेजें। हर पोस्ट में साझा करने के लिए विवरण चुनें।"],
+  "What should Twin remember?":["ಟ್ವಿನ್ ಏನನ್ನು ನೆನಪಿಡಬೇಕು?", "ट्विन क्या याद रखे?"],
+  "Activity":["ಚಟುವಟಿಕೆ", "गतिविधि"],
+  "Moderation decisions":["ನಿಯಂತ್ರಣ ನಿರ್ಧಾರಗಳು", "मॉडरेशन के फ़ैसले"],
+  "Blocked accounts":["ನಿರ್ಬಂಧಿಸಿದ ಖಾತೆಗಳು", "ब्लॉक किए खाते"],
+  "Your data":["ನಿಮ್ಮ ಮಾಹಿತಿ", "आपका डेटा"],
+  "Devices":["ಸಾಧನಗಳು", "डिवाइस"],
+  "Sign-in protection":["ಲಾಗಿನ್ ರಕ್ಷಣೆ", "साइन इन सुरक्षा"],
+  "Safety & privacy":["ಸುರಕ್ಷತೆ ಮತ್ತು ಗೌಪ್ಯತೆ", "सुरक्षा और गोपनीयता"],
+  "Send":["ಕಳುಹಿಸಿ", "भेजें"],
+  "Introductions":["ಪರಿಚಯಗಳು", "परिचय"],
+  "People to meet":["ಭೇಟಿಯಾಗಬಹುದಾದ ಜನರು", "इनसे मिलें"],
+  "Explore related topics":["ಸಂಬಂಧಿತ ವಿಷಯಗಳನ್ನು ನೋಡಿ", "संबंधित विषय देखें"],
+  "Match alerts":["ಹೊಂದಾಣಿಕೆಯ ಸೂಚನೆಗಳು", "मेल की सूचनाएँ"],
+  "Save for 30 days":["30 ದಿನಗಳಿಗೆ ಉಳಿಸಿ", "30 दिनों के लिए सहेजें"],
+  "All my circles, including future ones":["ಭವಿಷ್ಯದ ವಲಯಗಳೂ ಸೇರಿದಂತೆ ನನ್ನ ಎಲ್ಲಾ ವಲಯಗಳು", "मेरे सभी वर्तमान और भावी समूह"],
+  "Look in":["ಹುಡುಕುವ ಸ್ಥಳ", "यहाँ खोजें"],
+  "I can offer":["ನಾನು ನೀಡಬಹುದಾದ ಸಹಾಯ", "मैं मदद कर सकता हूँ"],
+  "I’m looking for":["ನಾನು ಹುಡುಕುತ್ತಿರುವುದು", "मुझे चाहिए"],
+  "Only you see these settings. Enter up to eight topics per field, separated by commas.":["ಈ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ನಿಮಗೆ ಮಾತ್ರ ಕಾಣುತ್ತವೆ. ಪ್ರತಿ ಜಾಗದಲ್ಲಿ ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿದ ಎಂಟು ವಿಷಯಗಳವರೆಗೆ ಬರೆಯಿರಿ.", "ये सेटिंग केवल आपको दिखती हैं। हर खाने में अल्पविराम से अलग करके आठ तक विषय लिखें।"],
+  "Private topics":["ಖಾಸಗಿ ವಿಷಯಗಳು", "निजी विषय"],
+  "Alerts":["ಸೂಚನೆಗಳು", "सूचनाएँ"],
+  "Matches":["ಹೊಂದಾಣಿಕೆಗಳು", "मेल"],
+  "See who can help and who could use your skills.":["ಪರಸ್ಪರ ಸಹಾಯ ಮಾಡಲು ಯಾರಿದ್ದಾರೆ ಎಂದು ನೋಡಿ.", "देखें कौन आपकी मदद कर सकता है और किसे आपके हुनर की ज़रूरत है।"],
+  "Find a collaborator":["ಸಹಯೋಗಿಯನ್ನು ಹುಡುಕಿ", "सहयोगी खोजें"],
+  "Preview for":["ಮುನ್ನೋಟ", "पूर्वावलोकन"],
+  "Help me phrase it with Twin":["ಬರೆಯಲು ಟ್ವಿನ್ ಸಹಾಯ ಪಡೆಯಿರಿ", "लिखने में ट्विन की मदद लें"],
+  "Message":["ಸಂದೇಶ", "संदेश"],
+  "Topic":["ವಿಷಯ", "विषय"],
+  "Update":["ಹೊಸ ಮಾಹಿತಿ", "अपडेट"],
+  "Offer":["ನೆರವು", "पेशकश"],
+  "Request":["ವಿನಂತಿ", "अनुरोध"],
+  "Intent":["ಉದ್ದೇಶ", "उद्देश्य"],
+  "Twin studio":["ಟ್ವಿನ್ ಸ್ಟುಡಿಯೋ", "ट्विन स्टूडियो"],
+  "What could you help someone with today?":["ಇಂದು ನೀವು ಯಾರಿಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?", "आज आप किसी की क्या मदद कर सकते हैं?"],
+  "Start a circle":["ಹೊಸ ವಲಯ ಪ್ರಾರಂಭಿಸಿ", "नया समूह बनाएँ"],
+  "Join a circle":["ವಲಯಕ್ಕೆ ಸೇರಿ", "समूह से जुड़ें"],
+  "Invite link · Share privately":["ಆಹ್ವಾನ ಲಿಂಕ್ · ಖಾಸಗಿಯಾಗಿ ಹಂಚಿಕೊಳ್ಳಿ", "निमंत्रण लिंक · निजी तौर पर साझा करें"],
+  "Everyone who joins can read the circle’s existing posts.":["ಸೇರುವ ಪ್ರತಿಯೊಬ್ಬರೂ ವಲಯದ ಹಿಂದಿನ ಪೋಸ್ಟ್‌ಗಳನ್ನು ಓದಬಹುದು.", "जुड़ने वाले सभी सदस्य समूह की पुरानी पोस्ट पढ़ सकते हैं।"],
+  "Invite only":["ಆಹ್ವಾನ ಅಗತ್ಯ", "केवल निमंत्रण से"],
+  "Create your account":["ನಿಮ್ಮ ಖಾತೆ ತೆರೆಯಿರಿ", "अपना खाता बनाएँ"],
+  "Ask for a hand, share a skill, or start a project with someone in your circle.":["ಸಹಾಯ ಕೇಳಿ, ಕೌಶಲ್ಯ ಹಂಚಿಕೊಳ್ಳಿ ಅಥವಾ ನಿಮ್ಮ ವಲಯದವರೊಂದಿಗೆ ಯೋಜನೆ ಪ್ರಾರಂಭಿಸಿ.", "मदद माँगें, हुनर साझा करें या समूह में किसी के साथ काम शुरू करें।"],
+  "Find your people.":["ನಿಮ್ಮ ಜನರನ್ನು ಹುಡುಕಿ.", "अपने लोगों को खोजें।"],
   Feed:['ಫೀಡ್','फ़ीड'],People:['ಜನರು','लोग'],Canvas:['ಕ್ಯಾನ್ವಾಸ್','कैनवस'],Twin:['ಟ್ವಿನ್','ट्विन'],
   Memory:['ನೆನಪು','यादें'],Circles:['ವಲಯಗಳು','समूह'],Inbox:['ಸಂದೇಶಗಳು','संदेश'],Safety:['ಸುರಕ್ಷತೆ','सुरक्षा'],
   Refresh:['ಮರುಲೋಡ್','रीफ़्रेश'],'Sign out':['ಹೊರಬನ್ನಿ','साइन आउट'],personal:['ನಿಮಗಾಗಿ','आपके लिए'],
@@ -85,7 +149,8 @@ function feedView(){
   const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
     <div class="row">${['personal','latest','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
-    ${!pid?`<form id="search" class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="# …" maxlength="100"><button>${tr('Search')}</button></form>
+    ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
+    ${!pid?`<form id="search"  class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="# …" maxlength="100"><button>${tr('Search')}</button></form>
     ${q?control('tag','Clear'):''}
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
@@ -139,17 +204,17 @@ function login(register=false) {
   $('user').replaceChildren()
   app.innerHTML = `<div class="grid">
     <div class="hero"><small>Twinstagram · Early access</small>
-      <h1>Find your people.</h1>
-      <p>Ask for a hand, share a skill, or start a project with someone in your circle.</p>
+      <h1>${tr('Find your people.')}</h1>
+      <p>${tr('Ask for a hand, share a skill, or start a project with someone in your circle.')}</p>
     </div>
-    <article><h2>${register?'Create your account':tr('Welcome back')}</h2>
+    <article><h2>${register?tr('Create your account'):tr('Welcome back')}</h2>
     ${code?'<p>A circle invitation is waiting.</p>':''}
     <form id="${register?'register':'login'}">
     <label>${tr('Handle')}<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>${tr('Password')}<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
-    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin','Use passkey')+button('recover','Account recovery')}
+    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
     <div class="row"><button class="primary">${register?tr('Create account'):tr('Sign in')}</button>
-    ${register?button('signin','Sign in instead'):control('signup','Create account')}</div></form></article></div>`
+    ${register?button('signin',tr('Sign in instead')):control('signup','Create account')}</div></form></article></div>`
 }
 async function refresh() {
   home = await api('home')
@@ -181,25 +246,25 @@ function render() {
 }
 function safetyView(){
   const s=safety
-  return `<div class="hero"><small>Account · @${esc(home.name)}</small><h1>Safety & privacy</h1>
+  return `<div class="hero"><small>Account · @${esc(home.name)}</small><h1>${tr('Safety & privacy')}</h1>
     <p>Review access, manage blocks and control your data.</p></div>
-    <div class="grid"><div><article><h2>Sign-in protection</h2>
+    <div class="grid"><div><article><h2>${tr('Sign-in protection')}</h2>
     <p>Authenticator ${s.factors[0]?.active?'enabled':'off'}</p>
     <div class="row">${s.factors[0]?.active?button('remove-factor','Disable authenticator'):
     button('setup','Set up authenticator')+button('activate','Confirm code')}
     ${button('passkey','Add passkey')+providerButtons('link')}</div>
     ${s.logins.map(l=>button('unlink','Remove '+l.provider,l.id)).join('')}</article>
-    <article><h2>Devices</h2>${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
-    <article><h2>Your data</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
+    <article><h2>${tr('Devices')}</h2>${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
+    <article><h2>${tr('Your data')}</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
     ${button('export','Download data')}${button('deleteAccount','Delete account')}</article></div>
-    <div><article><h2>Blocked accounts</h2>
+    <div><article><h2>${tr('Blocked accounts')}</h2>
     ${s.blocks.map(b=>button('unblock','Unblock @'+b.target,b.target)).join('')||'No blocked accounts'}</article>
-    <article><h2>Moderation decisions</h2>
+    <article><h2>${tr('Moderation decisions')}</h2>
     ${s.decisions.map(d=>`<p>${esc(d.topic)} · ${esc(d.state)}</p>${d.state==='hidden'?button('appeal','Appeal',d.id):''}`).join('')||'No decisions'}</article>
     ${s.queue.map(r=>`<article><h2>Review · @${esc(r.author)}</h2><p>${esc(r.body)}</p><p>Report · ${esc(r.reason)}</p>
     ${r.state==='open'?button('hideReport','Hide post',r.id)+button('dismiss','Dismiss report',r.id):
     `<p>Appeal · ${esc(r.appeal)}</p>`+button('restoreReport','Restore post',r.id)+button('uphold','Uphold decision',r.id)}</article>`).join('')}
-    <article><h2>Activity</h2>${s.events.map(e=>`<p>${esc(e.action)} · ${new Date(e.created*1000).toLocaleString()}</p>`).join('')}</article></div></div>`
+    <article><h2>${tr('Activity')}</h2>${s.events.map(e=>`<p>${esc(e.action)} · ${new Date(e.created*1000).toLocaleString()}</p>`).join('')}</article></div></div>`
 }
 
 function askSecret(label,autocomplete='current-password'){
@@ -239,15 +304,15 @@ async function passkey(link){
 }
 
 function circles() {
-  return `<div class="grid"><div><div class="hero"><small>Invite only</small><h1>${tr('Your circles')}</h1>
-    <p>Everyone who joins can read the circle’s existing posts.</p></div>
+  return `<div class="grid"><div><div class="hero"><small>${tr('Invite only')}</small><h1>${tr('Your circles')}</h1>
+    <p>${tr('Everyone who joins can read the circle’s existing posts.')}</p></div>
     ${home.circles.map(c=>`<article><h2>${esc(c.title)}</h2><p>${c.size} members · @${esc(c.owner)}</p>
-      <div class="row">${button('open','View canvas',c.id,'primary')}
-      ${c.invite?button('rotate','Replace link',c.id)+button('evict','Remove member',c.id):''}</div>
-      ${c.invite?`<label>Invite link · Share privately<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
+      <div class="row">${button('open',tr('View canvas'),c.id,'primary')}
+      ${c.invite?button('rotate',tr('Replace link'),c.id)+button('evict',tr('Remove member'),c.id):''}</div>
+      ${c.invite?`<label>${tr('Invite link · Share privately')}<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
       </article>`).join('')}</div><div>
-    <article><h2>Join a circle</h2><form id="join"><label>${tr('Invite link or code')}<input name="code" required value="${esc(code)}"></label><button class="primary">${tr('Join circle')}</button></form></article>
-    <article><h2>Start a circle</h2><form id="create"><label>${tr('Circle name')}<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">${tr('Create circle')}</button></form></article>
+    <article><h2>${tr('Join a circle')}</h2><form id="join"><label>${tr('Invite link or code')}<input name="code" required value="${esc(code)}"></label><button class="primary">${tr('Join circle')}</button></form></article>
+    <article><h2>${tr('Start a circle')}</h2><form id="create"><label>${tr('Circle name')}<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">${tr('Create circle')}</button></form></article>
     </div></div>`
 }
 function memoryView() {
@@ -256,13 +321,13 @@ function memoryView() {
     `<option ${v===active?'selected':''}>${esc(v)}</option>`).join('')
   const circleName = id => home.circles.find(c=>c.id===id)?.title || 'All circles'
   return `<div class="hero"><small>Private memory · ${journal.paused?'Paused':'Available'} · ${journal.cards.length}/24</small>
-    <h1>What should Twin remember?</h1>
-    <p>Save what matters. Choose exactly which details to share in each post.</p></div>
+    <h1>${tr('What should Twin remember?')}</h1>
+    <p>${tr('Save what matters. Choose exactly which details to share in each post.')}</p></div>
     <div class="grid"><div>
     <article><h2>${selected?'Edit memory':'New memory'}</h2>
       <form id="card">
-      <label>Category <select name="kind">${options(['Goal','Skill','Project'],selected?.kind)}</select></label>
-      <label>Detail<textarea required name="detail" maxlength="180" rows="2" placeholder="Review Kannada captions for my prototype">${esc(selected?.detail || '')}</textarea></label>
+      <label>${tr('Category')} <select name="kind">${options(['Goal','Skill','Project'],selected?.kind)}</select></label>
+      <label>${tr('Detail')}<textarea required name="detail" maxlength="180" rows="2" placeholder="Review Kannada captions for my prototype">${esc(selected?.detail || '')}</textarea></label>
       <label>Available for drafts in <select name="scope"><option value="">All circles</option>
       ${home.circles.map(c=>`<option value="${c.id}" ${selected?.scope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
       <label>Keep from today <select name="days">${[7,30,90].map(n=>`<option value="${n}" ${n===30?'selected':''}>${n} days</option>`).join('')}</select></label>
@@ -270,21 +335,21 @@ function memoryView() {
       ${selected?button('cancelEdit','Cancel'):''}</div></form>
       <p class="body"><small>Editing or forgetting removes pending drafts using this memory. Published posts remain visible. Use sample data on this local server.</small></p>
     </article>
-    <article><h2>Writing preferences</h2><form id="tone">
+    <article><h2>${tr('Writing preferences')}</h2><form id="tone">
       <label>Assisted drafts <select name="tone">${options(['Neutral','Warm','Direct','Professional'],journal.tone)}</select></label>
       <label><input type="checkbox" name="paused" ${journal.paused?'checked':''}> Pause memory and tone</label>
       <p><small>Pausing removes pending drafts that include memory details. Discovery has its own controls.</small></p>
-      <button>Save preferences</button></form></article>
+      <button>${tr('Save preferences')}</button></form></article>
     </div><div>
-      <h2>Saved details</h2>
+      <h2>${tr('Saved details')}</h2>
       ${journal.cards.map(c=>`<article><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
         <p class="body">${esc(c.detail)}</p>
         <p><small>Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
         <div class="row">${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
         '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
-      <article><details><summary>Recent memory activity</summary>
+      <article><details><summary>${tr('Recent memory activity')}</summary>
         ${journal.events.map(e=>`<p>${esc(e.action)}<br><small>${new Date(e.created*1000).toLocaleString()}</small></p>`).join('') || 'No activity yet.'}
-        </details><div class="row"><a href="/api/memory" download="twinstagram-memory.json">Export memory</a>
+        </details><div class="row"><a href="/api/memory" download="twinstagram-memory.json">${tr('Export memory')}</a>
         ${button('clearCards','Clear memory')}</div></article>
     </div></div>`
 }
@@ -300,14 +365,14 @@ function memoryOptions() {
 
 function canvas() {
   return `<div class="hero"><small>Connection canvas · ${circle.size} members</small>
-    <h1>${esc(circle.title)}</h1><p>What could you help someone with today?</p></div>
-    <div class="grid"><div><article><h2>Twin studio</h2>
-    <form id="compose"><label>Intent <select name="kind"><option>Request</option><option>Offer</option><option>Update</option></select></label>
-    <label>Topic<input name="topic" required maxlength="42" placeholder="Kannada"></label>
-    <label>Message<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
-    <label><input name="assist" type="checkbox"> Help me phrase it with Twin</label>
+    <h1>${esc(circle.title)}</h1><p>${tr('What could you help someone with today?')}</p></div>
+    <div class="grid"><div><article><h2>${tr('Twin studio')}</h2>
+    <form id="compose"><label>${tr('Intent')} <select name="kind"><option value="Request">${tr('Request')}</option><option value="Offer">${tr('Offer')}</option><option value="Update">${tr('Update')}</option></select></label>
+    <label>${tr('Topic')}<input name="topic" required maxlength="42" placeholder="Kannada"></label>
+    <label>${tr('Message')}<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
+    <label><input name="assist" type="checkbox"> ${tr('Help me phrase it with Twin')}</label>
     ${memoryOptions()}
-    <button class="primary">Preview for ${esc(circle.title)}</button></form></article>
+    <button class="primary">${tr('Preview for')} ${esc(circle.title)}</button></form></article>
     <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
     <div>${posts.map(p=>`<article><div class="row"><span class="tag">${p.kind}</span>
       <strong>${esc(p.topic)}</strong></div>
@@ -329,34 +394,34 @@ function twinView() {
     p.expired ? 'Save your topics again to renew discovery.' :
     p.paused ? 'Resume when you want to see suggestions again.' :
     'No matching posts yet. Try a shorter topic or check back after someone posts.'
-  return `<div class="hero"><small>Your Twin · ${status}</small>
-    <h1>Find a collaborator</h1><p>See who can help and who could use your skills.</p></div>
-    <div class="stats"><div><b>${matches.length}</b> Matches</div><div><b>${alerts.length}</b> Alerts</div><div><b>${home.circles.length}</b> ${tr('Circles')}</div></div>
-    <div class="grid"><article><h2>Private topics</h2>
-    <small>Only you see these settings. Enter up to eight topics per field, separated by commas.</small>
+  return `<div class="hero"><small>${tr('Your Twin')} · ${tr(status)}</small>
+    <h1>${tr('Find a collaborator')}</h1><p>${tr('See who can help and who could use your skills.')}</p></div>
+    <div class="stats"><div><b>${matches.length}</b> ${tr('Matches')}</div><div><b>${alerts.length}</b> ${tr('Alerts')}</div><div><b>${home.circles.length}</b> ${tr('Circles')}</div></div>
+    <div class="grid"><article><h2>${tr('Private topics')}</h2>
+    <small>${tr('Only you see these settings. Enter up to eight topics per field, separated by commas.')}</small>
     <form id="preferences">
-      <label>I’m looking for<input name="seeking" maxlength="350" value="${esc(p?.seeking.join(', ') || '')}" placeholder="Kannada, caption review"></label>
-      <label>I can offer<input name="offering" maxlength="350" value="${esc(p?.offering.join(', ') || '')}" placeholder="Python, design"></label>
-      <label>Look in <select name="scope"><option value="">All my circles, including future ones</option>${options}</select></label>
-      <div class="row"><button class="primary">Save for 30 days</button>
+      <label>${tr('I’m looking for')}<input name="seeking" maxlength="350" value="${esc(p?.seeking.join(', ') || '')}" placeholder="Kannada, caption review"></label>
+      <label>${tr('I can offer')}<input name="offering" maxlength="350" value="${esc(p?.offering.join(', ') || '')}" placeholder="Python, design"></label>
+      <label>${tr('Look in')} <select name="scope"><option value="">${tr('All my circles, including future ones')}</option>${options}</select></label>
+      <div class="row"><button class="primary">${tr('Save for 30 days')}</button>
         ${p && !p.expired?button(p.paused?'resume':'pause',p.paused?'Resume':'Pause'):''}</div>
     </form>
     <p class="body"><small>Saving renews discovery for 30 days and clears unread alerts. Paused settings stay paused. Topics remain saved after expiry until you forget them.</small></p>
     ${p?`<div class="row">${button('forget','Forget topics')}${hidden?button('restore','Restore hidden ('+hidden+')'):''}</div>`:''}
-    ${p?`<hr><h2>Match alerts</h2>
+    ${p?`<hr><h2>${tr('Match alerts')}</h2>
       <p><small>Get a private badge for new matching posts while you’re away. Pausing stops new alerts. Turning alerts off clears the badge and unread list.</small></p>
       ${p.watching?button('stop','Turn off alerts'):p.expired?'Renew topics to enable alerts.':button('watch','Enable alerts','','primary')}`:''}
     </article><div>
     ${alerts.length?`<h2>New matches · ${home.unread}</h2>${alerts.map(matchCard).join('')}
     ${home.unread>5?'<p>Mark posts seen to reveal earlier alerts.</p>':''}`:''}
-    ${twin.model_available?`<article><h2>Explore related topics</h2>
+    ${twin.model_available?`<article><h2>${tr('Explore related topics')}</h2>
       <p><small>Compare saved topics with up to 64 recent post titles using the server’s Ollama model. Suggestions may be imperfect.</small></p>
       ${button('related','Find related topics','','primary')}
       <p role="status" id="searchStatus">${twin.model_error?'Model unavailable. Regular matches are still available.':
         twin.related?.length===0?'No additional suggestions found.':''}</p></article>
       ${(twin.related || []).map(matchCard).join('')}`:''}
-    <h2>People to meet</h2>
-      ${suggestions.map(matchCard).join('') || `<article>${alerts.length?'No additional suggestions.':empty}</article>`}
+    <h2>${tr('People to meet')}</h2>
+      ${suggestions.map(matchCard).join('') || `<article>${alerts.length?'No additional suggestions.':tr(empty)}</article>`}
       <small>Up to five people from recent posts. Matches include keywords and common alternative names. Only a request you send will appear in someone else’s inbox.</small>
     </div></div>`
 }
@@ -376,14 +441,14 @@ function matchCard(m) {
 function inbox() {
   const partner = i=>esc(i.author===home.name?i.guest:i.author)
   const current = home.intros.find(i=>i.id===thread)
-  return `<div class="grid"><div><h2>Introductions</h2>
+  return `<div class="grid"><div><h2>${tr('Introductions')}</h2>
     ${home.intros.map(i=>`<article><strong>@${partner(i)} · ${esc(i.topic)}</strong>
       <p><small>${esc(home.circles.find(c=>c.id===i.circle)?.title)}</small></p>
       <div class="row">${i.state==='accepted'?button('chat','Open chat',i.id,'primary'):
         i.author===home.name?button('accept','Accept',i.id,'primary')+button('decline','Decline',i.id):'Waiting for approval'}</div></article>`).join('') || '<p>No introductions yet. Request one from a circle post.</p>'}</div>
     ${current?`<article><h2>@${partner(current)}</h2><small>Stored on this server. Deleting the original post removes this chat.</small>
     <div id="thread">${messages.map(m=>`<p class="${m.author===home.name?'mine':''}"><b>@${esc(m.author)}</b> ${esc(m.body)}</p>`).join('')}</div>
-    <form id="message"><label>Message<textarea name="body" required maxlength="1200"></textarea></label><button class="primary">Send</button></form>
+    <form id="message"><label>${tr('Message')}<textarea name="body" required maxlength="1200"></textarea></label><button class="primary">${tr('Send')}</button></form>
     <small>Refresh for new replies · Last 100 messages</small></article>`:''}</div>`
 }
 async function submit(form) {
