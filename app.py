@@ -9,6 +9,8 @@ from typing import Annotated, Literal
 
 import discovery
 import memory
+import live
+from fastapi import WebSocket, BackgroundTasks
 import social
 import trust
 import federation
@@ -384,28 +386,53 @@ def decide(iid: str, decision: Literal["accept","decline"], user: User, db: Db):
     return {}
 
 
-class Message(Input):
-    body: Text
-
-
-def participant(db,iid,user):
-    require(db.execute("""SELECT 1 FROM intros i JOIN visible_posts p ON p.id=i.post
-        WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND i.id=? AND i.state='accepted' AND ? IN (i.guest,p.author)""",(iid,user)).fetchone())
-
-
 @app.get("/api/chat/{iid}")
-def chat(iid: str, user: User, db: Db):
-    participant(db,iid,user)
-    rows = db.execute("SELECT intro,author,body,created FROM messages WHERE intro=? ORDER BY rowid DESC LIMIT 100",(iid,))
-    return list(reversed(list(map(dict,rows))))
+def chat(iid: str,user: User,db: Db,after: int|None=None):
+    db.execute("BEGIN")
+    return live.history(db,iid,user,after)
 
 
 @app.post("/api/chat/{iid}")
-def send(iid: str, data: Message, user: User, db: Db):
+def send(iid: str,data: live.Entry,user: User,db: Db,background: BackgroundTasks):
+    return live.send(db,iid,user,data,background)
+
+
+@app.post("/api/chat/{iid}/{action}")
+def presence(iid: str,action: Literal["typing","seen","off","signal"],user: User,db: Db,value: str=Body(default="")):
+    return live.update(db,iid,user,action,value)
+
+
+@app.get("/api/chat/{iid}/files/{seq}")
+def attachment(iid: str,seq: int,user: User,db: Db):
+    import base64
+    db.execute("BEGIN")
+    live.audience(db,iid,user)
+    file=require(db.execute("""SELECT mime,payload FROM live_messages WHERE seq=? AND room=? AND payload<>''
+        AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=? AND target=author)""",(seq,iid,user)).fetchone())
+    inline=file[0].startswith(("image/","audio/","video/"))
+    return Response(base64.b64decode(file[1]),media_type=file[0] if inline else "application/octet-stream",
+                    headers={"Content-Disposition":"inline" if inline else "attachment"})
+
+
+@app.websocket("/api/live/{room}")
+async def streaming(socket: WebSocket,room: str,account: str,after: int=0):
+    await live.stream(socket,DB,digest(socket.cookies.get("sid","")),room,after,account)
+
+
+@app.get("/api/push")
+def push_settings(user: User):
+    return {"key":live.push_key()}
+
+
+@app.put("/api/push")
+def enable_push(request: Request,user: User,db: Db,info: dict):
+    return live.subscribe(db,digest(request.cookies["sid"]),info)
+
+
+@app.delete("/api/push")
+def disable_push(request: Request,user: User,db: Db):
     with db:
-        db.execute("BEGIN IMMEDIATE")
-        participant(db,iid,user)
-        db.execute("INSERT INTO messages VALUES(?,?,?,unixepoch())",(iid,user,data.body))
+        db.execute("DELETE FROM push_devices WHERE token=?",(digest(request.cookies["sid"]),))
     return {}
 
 

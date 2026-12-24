@@ -196,6 +196,7 @@ function button(action,title,id='',style='') {
   return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}" ${style==="active"?'aria-pressed="true"':""}>${esc(title)}</button>`
 }
 function login(register=false) {
+  globalThis.liveChat?.stop()
   socialData=null
   safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
@@ -228,12 +229,13 @@ async function refresh() {
   if (tab === 'Twin') twin = await api('twin')
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
-    if (home.intros.some(i => i.id===thread)) messages = await api('chat/'+thread)
+    if (home.intros.some(i => i.id===thread && i.state==="accepted") || home.circles.some(c=>"g."+c.id===thread)) messages = await api('chat/'+thread)
     else thread = null
   }
   render()
 }
 function render() {
+  globalThis.liveChat?.stop()
   $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
@@ -242,6 +244,7 @@ function render() {
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
     ${tab==='Feed'?feedView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+  if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
 function safetyView(){
@@ -441,15 +444,38 @@ function matchCard(m) {
 function inbox() {
   const partner = i=>esc(i.author===home.name?i.guest:i.author)
   const current = home.intros.find(i=>i.id===thread)
-  return `<div class="grid"><div><h2>${tr('Introductions')}</h2>
+  const group = home.circles.find(c=>'g.'+c.id===thread)
+  return `<div class="grid inbox"><div>
+    <article><h2>Circle chats</h2><div class="row">${home.circles.map(c=>button('chat',c.title,'g.'+c.id,group===c?'active':'')).join('')}</div>
+    <small>All circle members can read the group history, including future members.</small></article>
+    <details><summary>Private notifications</summary><p>Alerts only say “New activity”.</p>
+    <button id="pushOn">Enable notifications</button> <button id="pushOff">Turn off</button></details>
+    <h2>${tr('Introductions')}</h2>
     ${home.intros.map(i=>`<article><strong>@${partner(i)} · ${esc(i.topic)}</strong>
       <p><small>${esc(home.circles.find(c=>c.id===i.circle)?.title)}</small></p>
       <div class="row">${i.state==='accepted'?button('chat','Open chat',i.id,'primary'):
         i.author===home.name?button('accept','Accept',i.id,'primary')+button('decline','Decline',i.id):'Waiting for approval'}</div></article>`).join('') || '<p>No introductions yet. Request one from a circle post.</p>'}</div>
-    ${current?`<article><h2>@${partner(current)}</h2><small>Stored on this server. Deleting the original post removes this chat.</small>
-    <div id="thread">${messages.map(m=>`<p class="${m.author===home.name?'mine':''}"><b>@${esc(m.author)}</b> ${esc(m.body)}</p>`).join('')}</div>
-    <form id="message"><label>${tr('Message')}<textarea name="body" required maxlength="1200"></textarea></label><button class="primary">${tr('Send')}</button></form>
-    <small>Refresh for new replies · Last 100 messages</small></article>`:''}</div>`
+    ${current||group?`<article id="conversation"><h2>${group?esc(group.title):'@'+partner(current)}</h2>
+      <small id="connection" role="status">Connecting…</small>
+      ${group?'<p>Group messages are stored on the server.</p>':`<div class="row"><button id="voiceCall">Audio call</button><button id="videoCall">Video call</button><button hidden id="answer">Answer</button><button hidden id="hang">End call</button></div>
+      <p id="calling" role="status"></p><video hidden autoplay playsinline id="remote"></video><video hidden muted autoplay playsinline id="local"></video>
+      <details><summary>Private text · experimental</summary>
+      <p>Create a shared recovery key, send it separately through a trusted channel and compare fingerprints with your partner. Anyone with this key can read protected texts. Keep a safe copy. The server cannot recover it.</p>
+      <button id="generateKey">Create key</button><label>Recovery key<input type="password" autocomplete="off" id="secret"></label>
+      <button id="unlock">Unlock text</button> <button id="lock">Lock</button>
+      <p id="fingerprint"></p></details>`}
+      <p id="privacy">Standard messages are readable by the server.</p>
+      <div id="thread" role="log" aria-label="Messages">${messages.map(m=>`<p class="${m.author===home.name?'mine':''}"><b>@${esc(m.author)}</b> ${esc(m.body)}</p>`).join('')}</div>
+      <small id="presence" role="status"></small>
+      <form id="message"><label>${tr('Message')}<textarea name="body" maxlength="1200"></textarea></label>
+      <div class="row"><button class="primary">${tr('Send')}</button><button type="button" id="record">Record voice</button></div>
+      <label>Photo, video, audio, PDF or text · 2 MiB<input type="file" id="file" accept="image/jpeg,image/png,audio/webm,audio/ogg,audio/mp4,video/mp4,video/webm,application/pdf,text/plain"></label>
+      <small id="recorded"></small></form>
+      <label><input type="checkbox" id="receipts"> Share read receipts for this visit</label>
+      <details><summary>On-device help</summary><p>Uses recent visible text in this tab. Nothing is sent to an AI service.</p>
+      <button id="recap">Summarize</button> <button id="suggest">Suggest a reply</button><p id="summary"></p></details>
+      <p id="chatError" role="alert"></p>
+    </article>`:'<article>Choose a conversation to start.</article>'}</div>`
 }
 async function submit(form) {
   const entries = [...new FormData(form)]
@@ -515,7 +541,7 @@ async function submit(form) {
       dialog.showModal()
       return
     }
-    case 'message': await api('chat/'+thread,data); form.reset(); break
+    case 'message': if(globalThis.liveChat)return globalThis.liveChat.send(); await api('chat/'+thread,data); form.reset(); break
   }
   await refresh()
 }

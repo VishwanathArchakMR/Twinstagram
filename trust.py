@@ -65,6 +65,8 @@ def export(db,user,token):
                          ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
                          ("twin_alerts","owner"),("uploads","owner"),("reports","reporter")):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
+    data["live_messages"]=rows(db,"SELECT * FROM live_messages WHERE author=?",user)
+    data["receipts"]=rows(db,"SELECT room,seen FROM chat_presence WHERE owner=?",user)
     data["friendships"]=rows(db,"SELECT * FROM friendships WHERE sender=? OR recipient=?",user,user)
     data["moments"]=rows(db,"SELECT * FROM moments WHERE post IN (SELECT id FROM posts WHERE author=?)",user)
     data["intros"]=rows(db,"SELECT * FROM intros WHERE guest=? OR post IN (SELECT id FROM posts WHERE author=?)",user,user)
@@ -73,6 +75,7 @@ def export(db,user,token):
 
 
 def evict(db,cid,target):
+    db.execute("DELETE FROM chat_presence WHERE owner=? AND room=?", (target,"g."+cid))
     for table in ("comments","saved","attendance","reactions"):
         db.execute(f"DELETE FROM {table} WHERE owner=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
     db.execute("DELETE FROM posts WHERE circle=? AND author=?",(cid,target))

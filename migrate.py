@@ -13,7 +13,7 @@ import database
 
 TABLES = ("users","circles","members","posts","intros","messages","twin_preferences",
           "twin_hidden","twin_watch","twin_alerts","memory_settings","memories",
-          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance")
+          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence")
 ORDERED = {"posts","intros","messages","memories","memory_events"}
 
 
@@ -24,10 +24,10 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity checks failed")
-        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4):
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if tables - set(TABLES) - {"request_limits","sessions","devices","challenges","moderators"}:
+        if tables - set(TABLES) - {"request_limits","sessions","devices","challenges","moderators","call_signals","push_devices"}:
             raise ValueError("Unknown source tables")
         with psycopg.connect(target,autocommit=True) as pg:
             with pg.transaction(force_rollback=not commit):
@@ -40,7 +40,7 @@ def transfer(source, target, commit=False):
                     if name in ("sessions","request_limits"):
                         continue
                     if name not in tables:
-                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance"):
+                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence"):
                             continue
                         raise ValueError("Missing source table")
                     fields = [r[1] for r in src.execute(f"PRAGMA table_info({name})")]
@@ -62,10 +62,11 @@ def transfer(source, target, commit=False):
                             expected[row] -= 1
                     if any(expected.values()):
                         raise ValueError("Missing rows in "+name)
-                    if name in ORDERED:
-                        next_id=pg.execute(sql.SQL("SELECT coalesce(max(rowid),0)+1 FROM {}").format(table)).fetchone()[0]
-                        pg.execute(sql.SQL("ALTER TABLE {} ALTER COLUMN rowid RESTART WITH {}").format(
-                            table,sql.Literal(next_id)))
+                    if name in ORDERED or name=="live_messages":
+                        field=sql.Identifier("seq" if name=="live_messages" else "rowid")
+                        next_id=pg.execute(sql.SQL("SELECT coalesce(max({}),0)+1 FROM {}").format(field,table)).fetchone()[0]
+                        pg.execute(sql.SQL("ALTER TABLE {} ALTER COLUMN {} RESTART WITH {}").format(
+                            table,field,sql.Literal(next_id)))
     return report
 
 

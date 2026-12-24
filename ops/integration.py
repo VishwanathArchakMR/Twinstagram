@@ -114,6 +114,11 @@ def run():
         b.post("/api/social/"+pid+"/rsvp",json="yes").raise_for_status()
         assert a.get("/api/social",params={"pid":pid}).raise_for_status().json()["posts"][0]["total"]==1
         print("Cross-instance social feed passed")
+        chat="/api/chat/g."+cid
+        sent=a.post(chat,json={"body":"from server one","nonce":"server_one"}).raise_for_status().json()
+        assert b.get(chat).raise_for_status().json()[-1]["seq"]==sent["seq"]
+        assert b.get(chat,params={"after":sent["seq"]}).json()==[]
+        print("Cross-instance chat cursor passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

@@ -1,5 +1,10 @@
 {$TWIN_HOSTS} {
-    request_body {
+    @uploads path_regexp ^/api/chat/[^/]+$
+    @other not path_regexp ^/api/chat/[^/]+$
+    request_body @uploads {
+        max_size 3MB
+    }
+    request_body @other {
         max_size 64KB
     }
     reverse_proxy api:8000 api2:8000 {
