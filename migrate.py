@@ -27,7 +27,7 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if tables - set(TABLES) - {"request_limits","sessions","devices","challenges","moderators","call_signals","push_devices"}:
+        if tables - set(TABLES) - {"sqlite_sequence","request_limits","sessions","devices","challenges","moderators","call_signals","push_devices"}:
             raise ValueError("Unknown source tables")
         with psycopg.connect(target,autocommit=True) as pg:
             with pg.transaction(force_rollback=not commit):
@@ -65,6 +65,11 @@ def transfer(source, target, commit=False):
                     if name in ORDERED or name=="live_messages":
                         field=sql.Identifier("seq" if name=="live_messages" else "rowid")
                         next_id=pg.execute(sql.SQL("SELECT coalesce(max({}),0)+1 FROM {}").format(field,table)).fetchone()[0]
+                        if name=="live_messages":
+                            # Retain the high-water mark even if the newest messages were deleted.
+                            last=src.execute("SELECT seq FROM sqlite_sequence WHERE name='live_messages'").fetchone()
+                            if last:
+                                next_id=max(next_id,last[0]+1)
                         pg.execute(sql.SQL("ALTER TABLE {} ALTER COLUMN {} RESTART WITH {}").format(
                             table,field,sql.Literal(next_id)))
     return report
