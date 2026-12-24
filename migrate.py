@@ -13,7 +13,7 @@ import database
 
 TABLES = ("users","circles","members","posts","intros","messages","twin_preferences",
           "twin_hidden","twin_watch","twin_alerts","memory_settings","memories",
-          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions")
+          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance")
 ORDERED = {"posts","intros","messages","memories","memory_events"}
 
 
@@ -24,7 +24,7 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity checks failed")
-        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3):
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if tables - set(TABLES) - {"request_limits","sessions","devices","challenges","moderators"}:
@@ -40,7 +40,7 @@ def transfer(source, target, commit=False):
                     if name in ("sessions","request_limits"):
                         continue
                     if name not in tables:
-                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions"):
+                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance"):
                             continue
                         raise ValueError("Missing source table")
                     fields = [r[1] for r in src.execute(f"PRAGMA table_info({name})")]

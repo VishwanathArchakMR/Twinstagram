@@ -106,6 +106,14 @@ def run():
             assert not worker.process(db)
         assert b.get("/api/home").json()["unread"]==1
         print("Failed job replayed exactly once")
+        a.put("/api/profile",json={"display":"Studio"}).raise_for_status()
+        b.post("/api/network/artist/follow").raise_for_status()
+        event=a.post("/api/moments/"+cid,json={"kind":"Event","title":"Lunch","body":"#meet","starts":int(time.time())+3600})
+        event.raise_for_status()
+        pid=event.json()["id"]
+        b.post("/api/social/"+pid+"/rsvp",json="yes").raise_for_status()
+        assert a.get("/api/social",params={"pid":pid}).raise_for_status().json()["posts"][0]["total"]==1
+        print("Cross-instance social feed passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

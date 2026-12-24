@@ -32,7 +32,9 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 **Acceptance** — Exercise blocked users across search, chat, recommendations and notifications. Verify account recovery, deletion of derived records, access boundaries and remediation of serious review findings.
 
-## 4 · Social network and redesigned web experience
+## 4 · Social network and redesigned web experience — implemented for private circles
+
+[Social guide](README.md#phase-4--social-feed-and-community-events) · Desktop and emulated mobile Chromium coverage. Full translation of legacy screens, native-speaker review and real-device accessibility validation remain open.
 
 - Build profiles, follows, unfollows, friend requests, personalized finite feeds, comments, reactions, sharing, saved collections, hashtags, search, trends, communities, events and disappearing stories.
 - Redesign the responsive interface and Twin dashboard. Include light and dark themes, accessible navigation, reduced motion, smooth transitions and English, Kannada and Hindi localization.

@@ -5,6 +5,111 @@ const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
 
+let socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
+let lang='en'
+const words={
+  Feed:['ಫೀಡ್','फ़ीड'],People:['ಜನರು','लोग'],Canvas:['ಕ್ಯಾನ್ವಾಸ್','कैनवस'],Twin:['ಟ್ವಿನ್','ट्विन'],
+  Memory:['ನೆನಪು','यादें'],Circles:['ವಲಯಗಳು','समूह'],Inbox:['ಸಂದೇಶಗಳು','संदेश'],Safety:['ಸುರಕ್ಷತೆ','सुरक्षा'],
+  Refresh:['ಮರುಲೋಡ್','रीफ़्रेश'],'Sign out':['ಹೊರಬನ್ನಿ','साइन आउट'],personal:['ನಿಮಗಾಗಿ','आपके लिए'],
+  latest:['ಇತ್ತೀಚಿನ','नवीनतम'],events:['ಕಾರ್ಯಕ್ರಮಗಳು','कार्यक्रम'],saved:['ಉಳಿಸಿದವು','सहेजे गए'],
+  Search:['ಹುಡುಕಿ','खोजें'],Clear:['ತೆರವು','साफ़ करें'],Story:['ಕಥೆ','कहानी'],Event:['ಕಾರ್ಯಕ್ರಮ','कार्यक्रम'],
+  Title:['ಶೀರ್ಷಿಕೆ','शीर्षक'],Details:['ವಿವರಗಳು','विवरण'],Publish:['ಪ್ರಕಟಿಸಿ','प्रकाशित करें'],Starts:['ಆರಂಭ','शुरुआत'],
+  Circle:['ವಲಯ','समूह'],Profile:['ಪ್ರೊಫೈಲ್','प्रोफ़ाइल'],Name:['ಹೆಸರು','नाम'],Bio:['ಪರಿಚಯ','परिचय'],
+  Follow:['ಅನುಸರಿಸಿ','फ़ॉलो करें'],Unfollow:['ಅನುಸರಣೆ ನಿಲ್ಲಿಸಿ','फ़ॉलो हटाएँ'],Accept:['ಒಪ್ಪಿಕೊಳ್ಳಿ','स्वीकार करें'],
+  Decline:['ತಿರಸ್ಕರಿಸಿ','अस्वीकार करें'],Cancel:['ರದ್ದು','रद्द करें'],'Add friend':['ಸ್ನೇಹ ವಿನಂತಿ','दोस्त बनाएँ'],
+  Unfriend:['ಸ್ನೇಹ ಕೊನೆಗೊಳಿಸಿ','दोस्ती हटाएँ'],Friends:['ಸ್ನೇಹಿತರು','दोस्त'],Block:['ನಿರ್ಬಂಧಿಸಿ','ब्लॉक करें'],
+  Save:['ಉಳಿಸಿ','सहेजें'],Remove:['ತೆಗೆದುಹಾಕಿ','हटाएँ'],Report:['ವರದಿ ಮಾಡಿ','रिपोर्ट करें'],Delete:['ಅಳಿಸಿ','मिटाएँ'],
+  Comments:['ಕಾಮೆಂಟ್‌ಗಳು','टिप्पणियाँ'],Comment:['ಕಾಮೆಂಟ್ ಮಾಡಿ','टिप्पणी करें'],Collection:['ಸಂಗ್ರಹ','संग्रह'],
+  Thanks:['ಧನ್ಯವಾದ','धन्यवाद'],Celebrate:['ಸಂಭ್ರಮಿಸಿ','जश्न'],Support:['ಬೆಂಬಲ','समर्थन'],Going:['ಬರುತ್ತೇನೆ','आऊँगा'],
+  'Cancel RSVP':['ಹಾಜರಾತಿ ರದ್ದು','नाम वापस लें'],'Copy link':['ಲಿಂಕ್ ನಕಲಿಸಿ','लिंक कॉपी करें'],
+  'Link copied':['ಲಿಂಕ್ ನಕಲಾಗಿದೆ','लिंक कॉपी हुआ'],Expires:['ಕೊನೆ','समाप्ति'],Trending:['ಜನಪ್ರಿಯ','चर्चा में'],
+  'No posts found':['ಪೋಸ್ಟ್‌ಗಳಿಲ್ಲ','कोई पोस्ट नहीं मिली'],'All collections':['ಎಲ್ಲಾ ಸಂಗ್ರಹಗಳು','सभी संग्रह'],
+  'Your circles':['ನಿಮ್ಮ ವಲಯಗಳು','आपके समूह'],'Join circle':['ವಲಯ ಸೇರಿ','समूह में जुड़ें'],
+  'Create circle':['ವಲಯ ರಚಿಸಿ','समूह बनाएँ'],'Create account':['ಖಾತೆ ತೆರೆಯಿರಿ','खाता बनाएँ'],
+  'Sign in':['ಲಾಗಿನ್','साइन इन'],Handle:['ಬಳಕೆದಾರ ಹೆಸರು','यूज़रनेम'],Password:['ಗುಪ್ತಪದ','पासवर्ड'],
+  'Welcome back':['ಮತ್ತೆ ಸ್ವಾಗತ','वापसी पर स्वागत है'],'Circle name':['ವಲಯದ ಹೆಸರು','समूह का नाम'],
+  'Invite link or code':['ಆಹ್ವಾನ ಲಿಂಕ್ ಅಥವಾ ಕೋಡ್','निमंत्रण लिंक या कोड'],
+  'Shared post':['ಹಂಚಿದ ಪೋಸ್ಟ್','साझा पोस्ट'],'End of feed':['ಫೀಡ್ ಮುಗಿದಿದೆ','फ़ीड समाप्त'],
+  'Circle members only':['ವಲಯದ ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ','केवल समूह सदस्यों के लिए']
+}
+const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',latest:'Latest',events:'Events',saved:'Saved'}[k]||k)
+const control=(action,label,id='',selected=false)=>button(action,tr(label),id,selected?'active':'')
+const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
+function resetFeed(){
+  pid=q=folder=''
+  if(location.hash.startsWith('#post='))history.replaceState(null,'',location.pathname)
+}
+function peopleView(){
+  const {profile,people}=socialData
+  return `<div class="grid"><div><article><h1>${tr('Profile')}</h1><small>${tr('Circle members only')}</small>
+    <form id="profile"><label>${tr('Name')}<input name="display" maxlength="48" required value="${esc(profile.display)}"></label>
+    <label>${tr('Bio')}<textarea name="bio" maxlength="240">${esc(profile.bio)}</textarea></label>
+    <button class="primary">${tr('Save')}</button></form></article></div>
+    <section><h2>${tr('People')} · ${people.length}</h2>${people.map(p=>{
+      const state=p.relation
+      return `<article><h2>${esc(p.display)}</h2><small>@${esc(p.name)} ${state==='friends'?tr('Friends'):''}</small>
+      <p class="body">${esc(p.bio)}</p><div class="row">
+      ${p.followed?control('unfollow','Unfollow',p.name,true):control('follow','Follow',p.name)}
+      ${!state?control('request','Add friend',p.name):state==='incoming'?control('friend','Accept',p.name,true)+control('remove','Decline',p.name):control('remove',state==='sent'?'Cancel':'Unfriend',p.name)}
+      ${control('block','Block',p.name)}</div></article>`
+    }).join('')}</section></div>`
+}
+function momentForm(kind){
+  return `<details><summary>＋ ${tr(kind)} ${kind==='Story'?'· 24 h':''}</summary>
+  <form id="${kind}"><label>${tr('Circle')}<select name="cid">${home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
+  <label>${tr('Title')}<input name="title" required maxlength="42"></label>
+  <label>${tr('Details')}<textarea name="body" required maxlength="500"></textarea></label>
+  ${kind==='Event'?`<label>${tr('Starts')}<input type="datetime-local" name="starts" required></label>`:''}
+  <button class="primary">${tr('Publish')}</button> <small>${tr('Circle members only')}</small></form></details>`
+}
+function feedCard(p){
+  const own=p.author===home.name
+  return `<article class="post" data-expires="${p.expires||''}">
+    <div class="row"><span class="tag">${esc(tr(p.kind))}</span><b>${esc(p.title)}</b><small>${when(p.published)}</small></div>
+    <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}</small>
+    <p class="body">${esc(p.body)}</p>
+    ${p.expires?`<p>${tr('Expires')} · ${when(p.expires)}</p>`:''}
+    ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
+      ${p.starts*1000>Date.now()?control('rsvp',p.going?'Cancel RSVP':'Going',p.id,p.going):''}</div>`:''}
+    <div class="row">${['Thanks','Support','Celebrate'].map(r=>control('react',tr(r)+' '+(p.counts[r]||0),p.id+':'+r,p.mine===r)).join('')}
+    ${control('share','Copy link',p.id)}${own?control('delete','Delete',p.id):control('report','Report',p.id)}</div>
+    ${p.expires?'':`<details><summary>${tr('Collection')} ${esc(p.folder||'')}</summary>
+      <form class="inline" data-post="${p.id}" data-op="save"><input name="value" aria-label="${tr('Collection')}" required maxlength="40" value="${esc(p.folder||'')}">
+      <button>${tr('Save')}</button>${p.folder?control('unsave','Remove',p.id):''}</form></details>`}
+    <details ${pid?'open':''}><summary>${tr('Comments')} · ${p.comments.length}</summary>
+    ${p.comments.map(c=>`<p><b>@${esc(c.owner)}</b> ${esc(c.body)} ${own||c.owner===home.name?control('eraseComment','Delete',c.id):''}</p>`).join('')}
+    <form class="inline" data-post="${p.id}" data-op="comment"><input name="value" required maxlength="500" aria-label="${tr('Comment')}"><button>${tr('Comment')}</button></form></details></article>`
+}
+function feedView(){
+  const {folders,trends}=socialData
+  const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
+  return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
+    <div class="row">${['personal','latest','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
+    ${!pid?`<form id="search" class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="# …" maxlength="100"><button>${tr('Search')}</button></form>
+    ${q?control('tag','Clear'):''}
+    ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
+    ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
+    </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}</article>`:''}</aside>
+    <section>${posts.map(feedCard).join('')}<p class="end">${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
+}
+if(document.documentElement){
+  const root=document.documentElement
+  lang=$('lang').value=localStorage.getItem('lang')||'en'
+  root.lang=lang
+  root.dataset.theme=$('theme').value=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')
+  $('theme').onchange=e=>localStorage.setItem('theme',root.dataset.theme=e.target.value)
+  $('lang').onchange=e=>{
+    localStorage.setItem('lang',root.lang=lang=e.target.value)
+    if(home && !busy)render()
+    else if(busy)return
+    else login(Boolean($('register')))
+  }
+  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#post='))location.reload()})
+  setInterval(()=>document.querySelectorAll('[data-expires]').forEach(el=>{
+    if(el.dataset.expires && Number(el.dataset.expires)*1000<=Date.now())el.remove()
+  }),1000)
+}
+
 function esc(value) {
   return String(value).replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -23,9 +128,10 @@ async function api(path, data, method = data ? 'POST' : 'GET') {
   return result
 }
 function button(action,title,id='',style='') {
-  return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`
+  return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}" ${style==="active"?'aria-pressed="true"':""}>${esc(title)}</button>`
 }
 function login(register=false) {
+  socialData=null
   safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
   dialog.close()
@@ -36,19 +142,21 @@ function login(register=false) {
       <h1>Find your people.</h1>
       <p>Ask for a hand, share a skill, or start a project with someone in your circle.</p>
     </div>
-    <article><h2>${register?'Create your account':'Welcome back'}</h2>
+    <article><h2>${register?'Create your account':tr('Welcome back')}</h2>
     ${code?'<p>A circle invitation is waiting.</p>':''}
     <form id="${register?'register':'login'}">
-    <label>Handle<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
-    <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
+    <label>${tr('Handle')}<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
+    <label>${tr('Password')}<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
     ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin','Use passkey')+button('recover','Account recovery')}
-    <div class="row"><button class="primary">${register?'Create account':'Sign in'}</button>
-    ${register?button('signin','Sign in instead'):button('signup','Create account')}</div></form></article></div>`
+    <div class="row"><button class="primary">${register?tr('Create account'):tr('Sign in')}</button>
+    ${register?button('signin','Sign in instead'):control('signup','Create account')}</div></form></article></div>`
 }
 async function refresh() {
   home = await api('home')
+  if(pid)tab='Feed'
+  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
-  if ((code || !circle) && !['Memory','Safety'].includes(tab)) tab = 'Circles'
+  if ((code || !circle) && !['Memory','Safety','Feed','People'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
@@ -61,14 +169,14 @@ async function refresh() {
   render()
 }
 function render() {
-  $('user').innerHTML = '@'+esc(home.name)+button('logout','Sign out')
+  $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav>${['Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
-    ${button('refresh','Refresh')}
+  app.innerHTML = `<nav>${['Feed','People','Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+    ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+    ${tab==='Feed'?feedView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
 function safetyView(){
@@ -131,15 +239,15 @@ async function passkey(link){
 }
 
 function circles() {
-  return `<div class="grid"><div><div class="hero"><small>Invite only</small><h1>Your circles</h1>
+  return `<div class="grid"><div><div class="hero"><small>Invite only</small><h1>${tr('Your circles')}</h1>
     <p>Everyone who joins can read the circle’s existing posts.</p></div>
     ${home.circles.map(c=>`<article><h2>${esc(c.title)}</h2><p>${c.size} members · @${esc(c.owner)}</p>
       <div class="row">${button('open','View canvas',c.id,'primary')}
       ${c.invite?button('rotate','Replace link',c.id)+button('evict','Remove member',c.id):''}</div>
       ${c.invite?`<label>Invite link · Share privately<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
       </article>`).join('')}</div><div>
-    <article><h2>Join a circle</h2><form id="join"><label>Invite link or code<input name="code" required value="${esc(code)}"></label><button class="primary">Join circle</button></form></article>
-    <article><h2>Start a circle</h2><form id="create"><label>Circle name<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">Create circle</button></form></article>
+    <article><h2>Join a circle</h2><form id="join"><label>${tr('Invite link or code')}<input name="code" required value="${esc(code)}"></label><button class="primary">${tr('Join circle')}</button></form></article>
+    <article><h2>Start a circle</h2><form id="create"><label>${tr('Circle name')}<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">${tr('Create circle')}</button></form></article>
     </div></div>`
 }
 function memoryView() {
@@ -223,6 +331,7 @@ function twinView() {
     'No matching posts yet. Try a shorter topic or check back after someone posts.'
   return `<div class="hero"><small>Your Twin · ${status}</small>
     <h1>Find a collaborator</h1><p>See who can help and who could use your skills.</p></div>
+    <div class="stats"><div><b>${matches.length}</b> Matches</div><div><b>${alerts.length}</b> Alerts</div><div><b>${home.circles.length}</b> ${tr('Circles')}</div></div>
     <div class="grid"><article><h2>Private topics</h2>
     <small>Only you see these settings. Enter up to eight topics per field, separated by commas.</small>
     <form id="preferences">
@@ -280,7 +389,19 @@ function inbox() {
 async function submit(form) {
   const entries = [...new FormData(form)]
   const data = Object.fromEntries(entries)
+  if(form.dataset?.post){
+    await api('social/'+form.dataset.post+'/'+form.dataset.op,data.value,'POST')
+    return refresh()
+  }
   switch(form.id){
+    case 'profile':await api('profile',data,'PUT');break
+    case 'search':q=data.q;break
+    case 'Event':case 'Story':{
+      const {cid,title,body,starts}=data
+      await api('moments/'+cid,{title,body,kind:form.id,starts:starts?new Date(starts).getTime()/1000:null})
+      resetFeed();mode='latest'
+      break
+    }
     case 'register': case 'login':
       await api('auth/'+form.id,data)
       tab='Canvas'
@@ -381,9 +502,28 @@ async function act(action,id) {
     }
     case 'signup':return login(true)
     case 'signin':return login()
-    case 'logout':await api('logout',{}); code=''; return login()
+    case 'mode':resetFeed();mode=id;break
+    case 'tag':q=id;break
+    case 'folder':folder=id;break
+    case 'follow':case 'unfollow':case 'request':case 'remove':case 'friend':
+      await api('network/'+id+'/'+(action==='friend'?'accept':action),{});break
+    case 'eraseComment':await api('comments/'+id,undefined,'DELETE');break
+    case 'share':{
+      const link=location.origin+'/#post='+id
+      try{await navigator.clipboard.writeText(link);$('notice').textContent=tr('Link copied')}
+      catch{prompt(tr('Copy link'),link)}
+      return
+    }
+    case 'unsave':case 'react':case 'rsvp':{
+      const [post,reaction]=id.split(':')
+      const item=socialData.posts.find(p=>p.id===post)
+      const value=action==='rsvp'?(item.going?'no':'yes'):reaction===item.mine?'':reaction||''
+      await api('social/'+post+'/'+(action==='unsave'?'save':action),value,'POST')
+      break
+    }
+    case 'logout':resetFeed();mode='personal';socialData=null;await api('logout',{}); code=''; return login()
     case 'open':circle={id};tab='Canvas';break
-    case 'tab':tab=id;thread=null;editing=null;break
+    case 'tab':resetFeed();tab=id;thread=null;editing=null;break
     case 'editCard':editing=id;render();$('card').scrollIntoView({block:'nearest'});return
     case 'cancelEdit':editing=null;render();return
     case 'forgetCard':
@@ -435,8 +575,9 @@ async function act(action,id) {
 async function run(fn){
   if(busy)return
   busy=true
+  $('notice').textContent=''
   $('error').textContent=''
-  const buttons=document.querySelectorAll('button,#select')
+  const buttons=document.querySelectorAll('button,#select,#lang')
   buttons.forEach(b=>b.disabled=true)
   try{await fn()}catch(e){
     const target=dialog.open?$('dialogError'):$('error')
@@ -446,7 +587,14 @@ async function run(fn){
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-action]')
-  if(b)run(()=>act(b.dataset.action,b.dataset.id))
+  if(b)run(async()=>{
+    const {action,id}=b.dataset
+    await act(action,id)
+    if(!b.isConnected && document.activeElement===document.body){
+      const next=[...document.querySelectorAll('[data-action]')].find(el=>el.dataset.action===action && el.dataset.id===id)
+      ;(next||app).focus({preventScroll:true})
+    }
+  })
 })
 document.addEventListener('submit',e=>{e.preventDefault();run(()=>submit(e.target))})
 document.addEventListener('change',e=>{if(e.target.id==='select')run(()=>act('open',e.target.value))})

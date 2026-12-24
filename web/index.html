@@ -8,10 +8,12 @@
   <script type="module" src="/main.js"></script>
 </head>
 <body>
-  <header><strong><span aria-hidden="true">∞</span> twinstagram</strong><div id="user"></div></header>
+  <a class="skip" href="#app">Skip to content</a>
+  <header><strong><span aria-hidden="true">∞</span> twinstagram</strong><div class="row"><select id="lang" aria-label="Language"><option value="en">English</option><option value="kn">ಕನ್ನಡ</option><option value="hi">हिन्दी</option></select>
+  <select id="theme" aria-label="Theme"><option value="light">☀ Light</option><option value="dark">☾ Dark</option></select></div><div id="user"></div></header>
   <main>
     <p id="error" role="alert"></p>
-    <section id="app" aria-live="polite">Opening your canvas…</section>
+    <p id="notice" role="status"></p><section id="app" tabindex="-1" aria-live="polite">Opening your canvas…</section>
   </main>
   <dialog id="review" aria-labelledby="title"></dialog>
 </body>

@@ -60,17 +60,21 @@ def status(db,user,token):
 def export(db,user,token):
     data=status(db,user,token)
     data.pop("queue")
-    for table,column in (("posts","author"),("messages","author"),("members","name"),
+    for table,column in (("profiles","owner"),("following","owner"),("saved","owner"),("attendance","owner"),("comments","owner"),("reactions","owner"),("posts","author"),("messages","author"),("members","name"),
                          ("twin_preferences","owner"),("memories","owner"),("memory_settings","owner"),
                          ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
                          ("twin_alerts","owner"),("uploads","owner"),("reports","reporter")):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
+    data["friendships"]=rows(db,"SELECT * FROM friendships WHERE sender=? OR recipient=?",user,user)
+    data["moments"]=rows(db,"SELECT * FROM moments WHERE post IN (SELECT id FROM posts WHERE author=?)",user)
     data["intros"]=rows(db,"SELECT * FROM intros WHERE guest=? OR post IN (SELECT id FROM posts WHERE author=?)",user,user)
     data["circles"]=rows(db,"SELECT id,title FROM circles WHERE owner=?",user)
     return data
 
 
 def evict(db,cid,target):
+    for table in ("comments","saved","attendance","reactions"):
+        db.execute(f"DELETE FROM {table} WHERE owner=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
     db.execute("DELETE FROM posts WHERE circle=? AND author=?",(cid,target))
     db.execute("DELETE FROM intros WHERE guest=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
     db.execute("DELETE FROM members WHERE circle=? AND name=?",(cid,target))

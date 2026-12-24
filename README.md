@@ -104,3 +104,14 @@ Open **Safety** to manage authenticator codes, passkeys, linked sign-ins, device
 ## Scope
 
 Use sample data for local and staging checks. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. Account recovery requires a previously saved recovery code. End-to-end encryption remains pending. Before public hosting, complete the independent assessment, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.
+
+## Phase 4 · Social feed and community events
+
+1. Create an account and a circle. Share its private invitation with a second person. Joining grants access to prior circle posts.
+2. Open **People** to edit your display name and bio, follow a member or request friendship. These relationships only affect ranking. Each person must still belong to the audience circle.
+3. In **Feed**, choose **Event**, pick the audience and enter a future time in your local time zone. Publish and use **Copy link**. Members can RSVP until the start time. A post link never grants membership.
+4. **For you** puts friends before followed accounts, then everyone else. **Latest** orders by publication time. Each view shows up to 15 results from 300 recent eligible posts. Search names, circles, text or an exact hashtag. Trends count posts over seven days in that view.
+5. Use **Collection** to file a post in one private collection at a time. Stories are text only. They expire after 24 hours, cannot be saved and are purged on the next social feed request. Existing screenshots and database backups can outlast expiry.
+6. Select the language and theme in the header. Navigation, social controls and key onboarding fields support English, Kannada and Hindi. Some older screens, prompts and server errors remain in English. Theme and language preferences stay in the current browser.
+
+Run `python check.py` locally. With Playwright installed, run `CHROMIUM=/path/to/chrome python ops/social_check.py` for a desktop and emulated 360px mobile Chromium flow. Test real iOS and Android devices and assistive technologies before public rollout.

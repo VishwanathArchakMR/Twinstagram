@@ -1,0 +1,184 @@
+"""Social graph and circle-authorized feeds."""
+import secrets
+import time
+import unicodedata
+from collections import Counter
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from trust import ensure, rows
+
+
+class Form(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Profile(Form):
+    display: str = Field(min_length=1,max_length=48)
+    bio: str = Field(default="",max_length=240)
+
+
+class Moment(Form):
+    kind: Literal["Story","Event"]
+    title: str = Field(min_length=1,max_length=42)
+    body: str = Field(min_length=1,max_length=500)
+    starts: int | None = Field(None,ge=0,le=4102444800)
+
+
+def people(db,user):
+    return rows(db,"""SELECT DISTINCT a.name,coalesce(p.display,a.name) AS display,coalesce(p.bio,'') AS bio,
+        EXISTS(SELECT 1 FROM following f WHERE f.owner=? AND f.target=a.name) AS followed,
+        (SELECT CASE WHEN status='friends' THEN status WHEN sender=a.name THEN 'incoming' ELSE 'sent' END
+         FROM friendships WHERE (sender=a.name AND recipient=?) OR (recipient=a.name AND sender=?) LIMIT 1) AS relation
+        FROM members a JOIN members b ON a.circle=b.circle LEFT JOIN profiles p ON p.owner=a.name
+        WHERE b.name=? AND a.name<>? AND NOT EXISTS(SELECT 1 FROM excluded WHERE owner=? AND target=a.name)
+        ORDER BY a.name""",user,user,user,user,user,user)
+
+
+def relation(db,user,target,action):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        peer=next((p for p in people(db,user) if p["name"]==target),None)
+        ensure(peer)
+        if action=="follow":
+            db.execute("INSERT OR IGNORE INTO following VALUES(?,?)",(user,target))
+        elif action=="unfollow":
+            db.execute("DELETE FROM following WHERE owner=? AND target=?",(user,target))
+        elif action=="request":
+            ensure(not peer["relation"],409)
+            db.execute("INSERT INTO friendships VALUES(?,?,'pending')",(user,target))
+        elif action=="accept":
+            ensure(db.execute("""UPDATE friendships SET status='friends'
+                WHERE sender=? AND recipient=? AND status='pending'""",(target,user)).rowcount,409)
+        else:
+            db.execute("DELETE FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)",
+                       (user,target,target,user))
+    return {}
+
+
+def publish(db,user,cid,data):
+    now=int(time.time())
+    event=data.kind=="Event"
+    ensure((event and data.starts and data.starts>now) or (not event and data.starts is None),422)
+    pid=secrets.token_urlsafe(18)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        ensure(db.execute("SELECT 1 FROM members WHERE circle=? AND name=?",(cid,user)).fetchone())
+        ensure(db.execute("SELECT count(*) FROM posts WHERE author=? AND published>unixepoch()-60",(user,)).fetchone()[0]<30,429)
+        db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,'Original',?)",(pid,cid,user,data.kind,data.title,data.body,now))
+        db.execute("INSERT INTO moments VALUES(?,?,?)",(pid,data.starts,None if event else now+86400))
+    return {"id":pid}
+
+
+ACCESS = """ FROM visible_posts p JOIN members m ON m.circle=p.circle
+    JOIN circles c ON c.id=p.circle LEFT JOIN moments t ON t.post=p.id
+    LEFT JOIN saved s ON s.post=p.id AND s.owner=m.name
+    WHERE m.name=? AND NOT EXISTS (SELECT 1 FROM excluded x WHERE x.owner=m.name AND x.target=p.author)"""
+
+
+def interact(db,user,pid,action,value):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        item=db.execute("SELECT p.kind,t.starts"+ACCESS+" AND p.id=?",(user,pid)).fetchone()
+        ensure(item)
+        if action=="comment":
+            ensure(value and len(value)<=500,422)
+            ensure(db.execute("SELECT count(*) FROM comments WHERE owner=? AND created>unixepoch()-60",(user,)).fetchone()[0]<20,429)
+            db.execute("INSERT INTO comments VALUES(?,?,?,?,unixepoch())",(secrets.token_urlsafe(18),pid,user,value))
+        elif action=="react":
+            ensure(value in ("","Thanks","Support","Celebrate"),422)
+            db.execute("DELETE FROM reactions WHERE post=? AND owner=?",(pid,user))
+            if value:
+                db.execute("INSERT INTO reactions VALUES(?,?,?)",(pid,user,value))
+        elif action=="save":
+            ensure(item["kind"]!="Story" and len(value)<=40,422)
+            db.execute("DELETE FROM saved WHERE post=? AND owner=?",(pid,user))
+            if value:
+                db.execute("INSERT INTO saved VALUES(?,?,?)",(pid,user,value))
+        else:
+            ensure(item["kind"]=="Event" and item["starts"]>time.time(),409)
+            ensure(value in ("yes","no"),422)
+            db.execute("DELETE FROM attendance WHERE post=? AND owner=?",(pid,user))
+            if value=="yes":
+                db.execute("INSERT INTO attendance VALUES(?,?)",(pid,user))
+    return {}
+
+
+def tags(text):
+    result=set()
+    for part in text.casefold().split():
+        if part.startswith("#"):
+            tag=""
+            for ch in part[1:]:
+                if ch!="_" and not ch.isalnum() and not unicodedata.category(ch).startswith("M"):
+                    break
+                tag+=ch
+            if tag:
+                result.add("#"+tag[:48])
+    return result
+
+
+def feed(db,user,mode,q,folder,pid):
+    peers=people(db,user)
+    me=db.execute("SELECT display,bio FROM profiles WHERE owner=?",(user,)).fetchone()
+    result=dict(profile=dict(me) if me else dict(display=user,bio=""),people=peers)
+    people_map={p["name"]:p for p in peers}
+    sql="SELECT p.id,p.body,p.topic,p.author,p.kind,p.published,p.engine,c.title,t.starts,t.expires,s.folder"+ACCESS
+    args=[user]
+    if pid:
+        sql+=" AND p.id=?"
+        args.append(pid)
+    elif mode=="saved":
+        sql+=" AND s.folder IS NOT NULL"
+    elif mode=="events":
+        sql+=" AND t.starts>unixepoch()"
+    posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
+    trends=Counter()
+    matches=[]
+    q=q.casefold().strip()
+    result["folders"]=sorted({p["folder"] for p in posts if p["folder"]})
+    for p in posts:
+        text=p["topic"]+" "+p["body"]
+        hashtags=tags(text)
+        if p["published"]>=time.time()-604800:
+            trends.update(sorted(hashtags))
+        peer=people_map.get(p["author"],{})
+        p["display"]=peer.get("display",result["profile"]["display"] if p["author"]==user else p["author"])
+        if q.startswith("#"):
+            if q not in hashtags:
+                continue
+        elif q not in (text+" "+p["display"]+" @"+p["author"]+" "+p["title"]).casefold():
+            continue
+        if folder and p["folder"]!=folder:
+            continue
+        p["priority"]=2 if peer.get("relation")=="friends" else int(peer.get("followed",0))
+        matches.append(p)
+    if mode=="personal":
+        matches.sort(key=lambda p:-p["priority"])
+    if mode=="events":
+        matches.sort(key=lambda p:p["starts"])
+    result["posts"]=matches[:15]
+    result["trends"]=trends.most_common(6)
+    by_id={p["id"]:p for p in result["posts"]}
+    for p in by_id.values():
+        p.update(comments=[],counts={},mine="",going=False,total=0)
+    if by_id:
+        marks=",".join("?" for _ in by_id)
+        for table,fields in (("comments","id,body,created"),("reactions","emoji"),("attendance","post AS event")):
+            records=db.execute(f"""SELECT post,owner,{fields} FROM {table} a WHERE post IN ({marks})
+                AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=a.owner)"""
+                + (" ORDER BY created DESC" if table=="comments" else ""),(*by_id,user))
+            for row in records:
+                p=by_id[row["post"]]
+                if table=="comments":
+                    if len(p["comments"])<20:
+                        p["comments"].append(dict(row))
+                elif table=="attendance":
+                    p["total"]+=1
+                    p["going"] |= row["owner"]==user
+                else:
+                    emoji=row["emoji"]
+                    p["counts"][emoji]=p["counts"].get(emoji,0)+1
+                    if row["owner"]==user:
+                        p["mine"]=emoji
+    return result

@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 import discovery
 import memory
+import social
 import trust
 import federation
 import media
@@ -360,7 +361,7 @@ def canvas(cid: str, user: User, db: Db):
             AND (mine.kind,p.kind) IN (('Request','Offer'),('Offer','Request'))
             AND p.author!=mine.author) AS matched
         FROM visible_posts p LEFT JOIN intros i ON i.post=p.id AND i.guest=?
-        WHERE p.circle=? AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=? AND target=p.author)
+        WHERE p.circle=? AND p.kind NOT IN ('Story','Event') AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=? AND target=p.author)
         ORDER BY p.published DESC,p.rowid DESC LIMIT 20""",(user,user,cid,user))]
 
 
@@ -369,7 +370,7 @@ def connect(pid: str, user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
         require(db.execute("""SELECT 1 FROM visible_posts JOIN members USING(circle)
-            WHERE id=? AND published IS NOT NULL AND author!=? AND name=? AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=name AND target=author)""",(pid,user,user)).fetchone())
+            WHERE id=? AND kind!='Story' AND published IS NOT NULL AND author!=? AND name=? AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=name AND target=author)""",(pid,user,user)).fetchone())
         db.execute("INSERT OR IGNORE INTO intros(id,post,guest) VALUES(?,?,?)",(key(),pid,user))
     return {}
 
@@ -578,6 +579,8 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
         db.execute("BEGIN IMMEDIATE")
         if action=="block":
             trust.ensure(target!=user and db.execute("SELECT 1 FROM users WHERE name=?",(target,)).fetchone())
+            for table,a,b in (("friendships","sender","recipient"),("following","owner","target")):
+                db.execute(f"DELETE FROM {table} WHERE ({a}=? AND {b}=?) OR ({a}=? AND {b}=?)",(user,target,target,user))
             db.execute("INSERT OR IGNORE INTO blocks VALUES(?,?)",(user,target))
             db.execute("""UPDATE intros SET state='declined' WHERE
                 (guest=? AND post IN (SELECT id FROM posts WHERE author=?)) OR
@@ -655,6 +658,47 @@ def link_end(provider: Provider,payload: dict,request: Request,user: User,db: Db
 def unlink(cid: str,user: User,db: Db):
     with db:
         require(db.execute("DELETE FROM credentials WHERE owner=? AND id=?",(user,cid)).rowcount)
+    return {}
+
+
+@app.get("/api/social")
+def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved"]="personal",
+                q: str="", folder: str="", pid: str=""):
+    with db:
+        db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
+    db.execute("BEGIN")
+    return social.feed(db,user,mode,q,folder,pid)
+
+
+@app.put("/api/profile")
+def profile(data: social.Profile,user: User,db: Db):
+    with db:
+        db.execute("""INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(owner)
+            DO UPDATE SET display=excluded.display,bio=excluded.bio""",(user,data.display,data.bio))
+    return {}
+
+
+@app.post("/api/network/{target}/{action}")
+def network(target: str,action: Literal["follow","unfollow","request","accept","remove"],user: User,db: Db):
+    return social.relation(db,user,target,action)
+
+
+@app.post("/api/moments/{cid}")
+def moment(cid: str,data: social.Moment,user: User,db: Db):
+    return social.publish(db,user,cid,data)
+
+
+@app.post("/api/social/{pid}/{action}")
+def engagement(pid: str,action: Literal["comment","save","react","rsvp"],user: User,db: Db,
+               value: str=Body(default="",max_length=500)):
+    return social.interact(db,user,pid,action,value.strip())
+
+
+@app.delete("/api/comments/{comment}")
+def remove_comment(comment: str,user: User,db: Db):
+    with db:
+        require(db.execute("""DELETE FROM comments WHERE id=? AND
+            (owner=? OR post IN (SELECT id FROM posts WHERE author=?))""",(comment,user,user)).rowcount)
     return {}
 
 

@@ -38,10 +38,11 @@ jobs:
           node-version: "22"
       - run: python -m pip install -r requirements.txt -r requirements-ops.txt 'moto[s3]==5.2.7'
       - run: python check.py
-      - name: Verify browser passkey registration and login
+      - name: Verify passkeys and desktop-to-mobile event sharing
         run: |
           python -m pip install playwright
           CHROMIUM="$(command -v google-chrome)" python ops/passkey_check.py
+          CHROMIUM="$(command -v google-chrome)" python ops/social_check.py
       - run: python ops/media_check.py
       - run: python ops/integration.py
         env:
