@@ -22,6 +22,7 @@ def keys(provider):
 
 
 def begin(db,request,response,provider,user=None):
+    ensure(provider=="passkey" or provider in enabled(),503)
     nonce=secrets.token_urlsafe(32)
     role="link" if user else "login"
     with db:
@@ -29,7 +30,8 @@ def begin(db,request,response,provider,user=None):
         db.execute("INSERT INTO challenges VALUES(?,?,?,unixepoch()+180)",(nonce,role+provider,user))
     response.set_cookie("challenge",nonce,httponly=True,secure=request.url.scheme=="https",samesite="strict",max_age=180)
     if provider!="passkey":
-        return {"nonce":nonce}
+        ensure(provider in enabled(),503)
+        return {"nonce":nonce,"client":os.environ["TWIN_"+provider.upper()+"_CLIENT_ID"]}
     challenge=wa.base64url_to_bytes(nonce)
     host=request.url.hostname
     if user:
@@ -66,7 +68,7 @@ def finish(db,request,provider,payload,user=None):
         else:
             client=os.getenv("TWIN_"+provider.upper()+"_CLIENT_ID")
             ensure(client,503)
-            token=payload["id_token"]
+            token=exchange(provider,payload["authorization"],request,payload.get("verifier",""))
             public=keys(provider).get_signing_key_from_jwt(token).key
             claims=jwt.decode(token, public, algorithms=["RS256"],issuer=ISSUERS[provider][0],
                               audience=client,options={"require":["iat","exp","sub","nonce"]})
@@ -91,3 +93,23 @@ def finish(db,request,provider,payload,user=None):
         raise
     except Exception as exc:
         raise HTTPException(403,"Identity verification failed") from exc
+
+
+def enabled():
+    return [p for p in ISSUERS if os.getenv("TWIN_"+p.upper()+"_CLIENT_ID")
+            and os.getenv("TWIN_"+p.upper()+"_CLIENT_SECRET")]
+
+
+def exchange(provider,code,request,verifier):
+    import httpx
+    ensure(provider in enabled(),503)
+    endpoint={"google":"https://oauth2.googleapis.com/token",
+              "apple":"https://appleid.apple.com/auth/token"}[provider]
+    prefix="TWIN_"+provider.upper()
+    data=dict(client_id=os.environ[prefix+"_CLIENT_ID"],client_secret=os.environ[prefix+"_CLIENT_SECRET"],
+              grant_type="authorization_code",code=code,redirect_uri=str(request.base_url))
+    if provider=="google":
+        data["code_verifier"]=verifier
+    reply=httpx.post(endpoint,data=data,timeout=8,trust_env=False)
+    reply.raise_for_status()
+    return reply.json()["id_token"]

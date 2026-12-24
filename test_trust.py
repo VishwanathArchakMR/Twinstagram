@@ -77,3 +77,40 @@ class Trust(unittest.TestCase):
     def test_passkey_challenge(self):
         self.assertIn("challenge",self.b.post("/api/login/passkey/begin").json())
         self.assertEqual(self.b.post("/api/login/passkey/finish",json={"id":"unknown"}).status_code,403)
+
+    def test_provider_binding(self):
+        import os
+        import time
+        from unittest.mock import patch
+        import jwt
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from federation import ISSUERS
+        from fastapi.testclient import TestClient
+        from app import app
+        private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        for provider in ("google","apple"):
+            guest=TestClient(app,headers={"X-Twin":"web"})
+            prefix="TWIN_"+provider.upper()
+            with patch.dict(os.environ,{prefix+"_CLIENT_ID":"test",prefix+"_CLIENT_SECRET":"test"}),                  patch("federation.keys") as keys, patch("federation.exchange") as exchange:
+                keys.return_value.get_signing_key_from_jwt.return_value.key=private.public_key()
+                for client,action in [(self.b,"link"),(guest,"login")]:
+                    url=f"/api/{action}/{provider}/"
+                    start=client.post(url+"begin",json={"password":"example only 321"})
+                    nonce=start.json()["nonce"]
+                    claims=dict(nonce=nonce,aud="test",sub="local",iss=ISSUERS[provider][0],
+                                iat=int(time.time()),exp=int(time.time())+60)
+                    exchange.return_value=jwt.encode(claims,private,algorithm="RS256")
+                    client.post(url+"finish",json={"authorization":"mock"}).raise_for_status()
+                    self.assertEqual(client.post(url+"finish",json={"authorization":"mock"}).status_code,403)
+                self.assertEqual(guest.get("/api/home").json()["name"],"peer")
+
+    def test_device_logout(self):
+        from fastapi.testclient import TestClient
+        from app import app
+        guest=TestClient(app,headers={"X-Twin":"web"})
+        guest.post("/api/auth/login",json={"name":"peer","password":"example only 321"}).raise_for_status()
+        devices=self.b.get("/api/security").json()["devices"]
+        for d in devices:
+            if not d["current"]:
+                self.b.delete("/api/devices/"+d["id"]).raise_for_status()
+        self.assertEqual(guest.get("/api/home").status_code,401)

@@ -41,6 +41,7 @@ async def protect(request: Request, call_next):
         print(json.dumps({"event":"request","route":getattr(request.scope.get("route"),"path","static"),
                           "status":response.status_code,"ms":round(1000*(time.monotonic()-started))}),flush=True)
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    response.headers["Referrer-Policy"]="no-referrer"
     response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -127,6 +128,8 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
         if attempts > 30:
             raise HTTPException(429,"Too many sign-in attempts. Try again shortly.",
                                 headers={"Retry-After":str(max(1,remaining))})
+    if runtime.SHARED and action=="register":
+        runtime.limit("registration/"+bucket,5)
     row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
     salt = row["salt"] if row else secrets.token_bytes(16)
     hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
@@ -327,6 +330,10 @@ def publish(pid: str, user: User, db: Db):
                 db.execute("DELETE FROM draft_context WHERE post=?", (pid,))
             if db.execute("SELECT COUNT(*) FROM posts WHERE author=? AND published>unixepoch()-60",(user,)).fetchone()[0]>=30:
                 raise HTTPException(429,"Please wait before posting again")
+            if db.execute("""SELECT count(*) FROM posts existing JOIN posts draft ON draft.id=?
+                WHERE existing.author=? AND existing.body=draft.body
+                AND existing.published>unixepoch()-60""",(pid,user)).fetchone()[0]>=20:
+                raise HTTPException(429,"Too many duplicate posts")
             trust.audit(db,user,"Approved post")
             db.execute("UPDATE posts SET published=unixepoch() WHERE id=?", (pid,))
             if runtime.ASYNC:
@@ -608,14 +615,22 @@ def remove_member(cid: str,target: str,user: User,db: Db):
 Provider = Literal["google","apple","passkey"]
 
 
+@app.get("/api/providers")
+def providers():
+    return federation.enabled()
+
+
 @app.post("/api/login/{provider}/begin")
 def login_start(provider: Provider,request: Request,response: Response,db: Db):
+    if runtime.SHARED:
+        runtime.limit("provider/"+digest(request.client.host),30)
     return federation.begin(db,request,response,provider)
 
 
 @app.post("/api/login/{provider}/finish")
 def login_end(provider: Provider,payload: dict,request: Request,response: Response,db: Db):
     code=payload.pop("code","")
+    trust.ensure(isinstance(code,str) and len(code)<=12,403)
     name=federation.finish(db,request,provider,payload)
     with db:
         trust.otp(db,name,code)

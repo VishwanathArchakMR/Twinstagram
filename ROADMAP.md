@@ -22,7 +22,9 @@ Each phase has an acceptance check. Later work can reuse the existing prototype.
 
 **Acceptance** — Rehearse the migration and rollback with representative data. Verify two instances agree on session revocation. Replay a failed job without duplicate delivery and restore a staging backup.
 
-## 3 · Identity, privacy and trust
+## 3 · Identity, privacy and trust — implementation in place, external checks open
+
+See [trust controls and outstanding review](ops/TRUST.md). Verify real provider callbacks, hardware passkeys, cloud deletion, abuse controls and independent assessment before signing off.
 
 - Add Google and Apple sign-in, passkeys, two-factor authentication, device management and account recovery.
 - Implement blocking, reporting, moderation queues, spam and fake-account controls, member removal, appeals and an administrator dashboard.

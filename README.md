@@ -97,6 +97,10 @@ Local mode matches immediately. Staging queues alert jobs in the publication tra
 
 Install Node 22+ for frontend checks. Run `python check.py` inside the virtual environment with port 8123 free. This runs the API tests, checks JS syntax and exercises two clients against a disposable API using DOM substitutes. It does not test browser rendering. Run `python -m unittest -v` for just the Python tests.
 
+## Phase 3 · Identity and moderation
+
+Open **Safety** to manage authenticator codes, passkeys, linked sign-ins, devices, blocks, appeals and account data. See the [setup and verification guide](ops/TRUST.md) before enabling providers or assigning moderation rights.
+
 ## Scope
 
-Use sample data for local and staging checks. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. No account recovery, member removal, report or block controls, or end-to-end encryption yet. Before public hosting, add those safeguards, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.
+Use sample data for local and staging checks. Invitations point back to the current origin. Messages are stored in plaintext. Abandoned drafts remain in the database. Account recovery requires a previously saved recovery code. End-to-end encryption remains pending. Before public hosting, complete the independent assessment, review authorization and storage retention, and validate HTTPS, backups, scaling and access controls on the target infrastructure.

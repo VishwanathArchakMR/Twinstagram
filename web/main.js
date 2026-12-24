@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let safety, journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+let providers=[], safety, journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -41,7 +41,7 @@ function login(register=false) {
     <form id="${register?'register':'login'}">
     <label>Handle<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
-    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+button('keyLogin','Use passkey')+button('recover','Account recovery')}
+    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin','Use passkey')+button('recover','Account recovery')}
     <div class="row"><button class="primary">${register?'Create account':'Sign in'}</button>
     ${register?button('signin','Sign in instead'):button('signup','Create account')}</div></form></article></div>`
 }
@@ -79,7 +79,7 @@ function safetyView(){
     <p>Authenticator ${s.factors[0]?.active?'enabled':'off'}</p>
     <div class="row">${s.factors[0]?.active?button('remove-factor','Disable authenticator'):
     button('setup','Set up authenticator')+button('activate','Confirm code')}
-    ${button('passkey','Add passkey')}</div>
+    ${button('passkey','Add passkey')+providerButtons('link')}</div>
     ${s.logins.map(l=>button('unlink','Remove '+l.provider,l.id)).join('')}</article>
     <article><h2>Devices</h2>${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
     <article><h2>Your data</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
@@ -335,6 +335,8 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'loginProvider':case 'linkProvider':
+      return startProvider(action==='loginProvider'?'login':'link',id)
     case 'keyLogin':await passkey(false);tab='Canvas';break
     case 'passkey':await passkey(true);break
     case 'recover': {
@@ -449,4 +451,38 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{e.preventDefault();run(()=>submit(e.target))})
 document.addEventListener('change',e=>{if(e.target.id==='select')run(()=>act('open',e.target.value))})
 dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.querySelector('[data-action="discard"]').click()})
-run(async()=>{try{await refresh()}catch(e){if(e.message!=='Please sign in')throw e}})
+function providerButtons(mode){
+  return providers.map(p=>button(mode+'Provider',(mode==='login'?'Sign in with ':'Link ')+(p==='google'?'Google':'Apple'),p)).join('')
+}
+async function startProvider(mode,provider){
+  const base=mode+'/'+provider+'/'
+  const {client,nonce}=await api(base+'begin',mode==='link'?await proof():{})
+  const state=crypto.randomUUID()
+  const verifier=crypto.randomUUID()+crypto.randomUUID()
+  sessionStorage.setItem('oauth',JSON.stringify({state,verifier,mode,provider}))
+  const params=new URLSearchParams({state,nonce,redirect_uri:location.origin+'/',response_type:'code',client_id:client})
+  const google=provider==='google'
+  if(google){
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))
+    params.set('code_challenge',btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''))
+    params.set('code_challenge_method','S256')
+    params.set('scope','openid')
+  }
+  const url=google?'https://accounts.google.com/o/oauth2/v2/auth':'https://appleid.apple.com/auth/authorize'
+  location.assign(url+'?'+params)
+}
+run(async()=>{
+  providers=await api('providers')
+  const query=new URLSearchParams(location.search)
+  if(query.has('state')){
+    history.replaceState(null,'',location.pathname)
+    const saved=JSON.parse(sessionStorage.getItem('oauth')||'null')
+    sessionStorage.removeItem('oauth')
+    login()
+    if(!saved||saved.state!==query.get('state')||!query.get('code'))throw Error('Sign-in cancelled or expired.')
+    const code=saved.mode==='login'?prompt('Authenticator code if enabled, otherwise leave blank')||'':''
+    await api(saved.mode+'/'+saved.provider+'/finish',{authorization:query.get('code'),verifier:saved.verifier,code})
+    tab=saved.mode==='link'?'Safety':'Canvas'
+  }
+  try{await refresh()}catch(e){if(e.message!=='Please sign in')throw e}
+})
