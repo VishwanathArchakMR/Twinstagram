@@ -1,0 +1,12 @@
+CREATE TABLE blocks(owner TEXT REFERENCES users ON DELETE CASCADE,target TEXT REFERENCES users ON DELETE CASCADE,PRIMARY KEY(owner,target));
+CREATE VIEW excluded AS SELECT owner,target FROM blocks UNION SELECT target,owner FROM blocks;
+CREATE TABLE reports(id TEXT PRIMARY KEY,post TEXT REFERENCES posts ON DELETE CASCADE,reporter TEXT REFERENCES users ON DELETE CASCADE,reason TEXT, state TEXT DEFAULT 'open',appeal TEXT, UNIQUE(post,reporter));
+CREATE VIEW visible_posts AS SELECT * FROM posts WHERE published IS NOT NULL AND NOT EXISTS
+ (SELECT 1 FROM reports r WHERE r.post=posts.id AND r.state IN ('hidden','appealed','upheld'));
+CREATE TABLE bans(circle TEXT REFERENCES circles ON DELETE CASCADE,target TEXT REFERENCES users ON DELETE CASCADE,PRIMARY KEY(circle,target));
+CREATE TABLE factors(owner TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,secret TEXT,active BIGINT DEFAULT 0,last_step BIGINT DEFAULT 0,recovery TEXT);
+CREATE TABLE devices(token TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,id TEXT UNIQUE,label TEXT);
+CREATE TABLE challenges(id TEXT PRIMARY KEY, purpose TEXT,owner TEXT,expires BIGINT);
+CREATE TABLE credentials(id TEXT PRIMARY KEY,owner TEXT REFERENCES users ON DELETE CASCADE,provider TEXT,material TEXT,counter BIGINT);
+CREATE TABLE actions(owner TEXT REFERENCES users ON DELETE CASCADE, action TEXT,created BIGINT);
+CREATE TABLE moderators(owner TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);

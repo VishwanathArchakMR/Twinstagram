@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+let safety, journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -26,7 +26,7 @@ function button(action,title,id='',style='') {
   return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`
 }
 function login(register=false) {
-  journal = editing = twin = home = circle = thread = null
+  safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
   dialog.close()
   dialog.innerHTML=''
@@ -41,15 +41,17 @@ function login(register=false) {
     <form id="${register?'register':'login'}">
     <label>Handle<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
+    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+button('keyLogin','Use passkey')+button('recover','Account recovery')}
     <div class="row"><button class="primary">${register?'Create account':'Sign in'}</button>
     ${register?button('signin','Sign in instead'):button('signup','Create account')}</div></form></article></div>`
 }
 async function refresh() {
   home = await api('home')
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
-  if ((code || !circle) && tab!=='Memory') tab = 'Circles'
+  if ((code || !circle) && !['Memory','Safety'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
+  if(tab==='Safety') safety=await api('security')
   if (tab === 'Twin') twin = await api('twin')
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
@@ -63,18 +65,77 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav>${['Canvas','Twin','Memory','Circles','Inbox'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav>${['Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',t+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${button('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():inbox()}`
+    ${tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
+function safetyView(){
+  const s=safety
+  return `<div class="hero"><small>Account · @${esc(home.name)}</small><h1>Safety & privacy</h1>
+    <p>Review access, manage blocks and control your data.</p></div>
+    <div class="grid"><div><article><h2>Sign-in protection</h2>
+    <p>Authenticator ${s.factors[0]?.active?'enabled':'off'}</p>
+    <div class="row">${s.factors[0]?.active?button('remove-factor','Disable authenticator'):
+    button('setup','Set up authenticator')+button('activate','Confirm code')}
+    ${button('passkey','Add passkey')}</div>
+    ${s.logins.map(l=>button('unlink','Remove '+l.provider,l.id)).join('')}</article>
+    <article><h2>Devices</h2>${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
+    <article><h2>Your data</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
+    ${button('export','Download data')}${button('deleteAccount','Delete account')}</article></div>
+    <div><article><h2>Blocked accounts</h2>
+    ${s.blocks.map(b=>button('unblock','Unblock @'+b.target,b.target)).join('')||'No blocked accounts'}</article>
+    <article><h2>Moderation decisions</h2>
+    ${s.decisions.map(d=>`<p>${esc(d.topic)} · ${esc(d.state)}</p>${d.state==='hidden'?button('appeal','Appeal',d.id):''}`).join('')||'No decisions'}</article>
+    ${s.queue.map(r=>`<article><h2>Review · @${esc(r.author)}</h2><p>${esc(r.body)}</p><p>Report · ${esc(r.reason)}</p>
+    ${r.state==='open'?button('hideReport','Hide post',r.id)+button('dismiss','Dismiss report',r.id):
+    `<p>Appeal · ${esc(r.appeal)}</p>`+button('restoreReport','Restore post',r.id)+button('uphold','Uphold decision',r.id)}</article>`).join('')}
+    <article><h2>Activity</h2>${s.events.map(e=>`<p>${esc(e.action)} · ${new Date(e.created*1000).toLocaleString()}</p>`).join('')}</article></div></div>`
+}
+
+function askSecret(label,autocomplete='current-password'){
+  return new Promise(resolve=>{
+    const modal=document.createElement('dialog')
+    modal.innerHTML=`<form method="dialog"><label>${esc(label)}<input type="password" autocomplete="${autocomplete}" required></label><button>Continue</button></form>`
+    modal.addEventListener('submit',e=>{
+      e.preventDefault()
+      e.stopPropagation()
+      modal.close('ok')
+    })
+    modal.addEventListener('close',()=>{
+      const value=modal.returnValue==='ok'?modal.querySelector('input').value:null
+      modal.remove()
+      resolve(value)
+    })
+    document.body.append(modal)
+    modal.showModal()
+  })
+}
+async function proof(){
+  const password=await askSecret('Confirm your account password')
+  if(!password)throw Error('Cancelled')
+  return {password,code:prompt('Authenticator code if enabled, otherwise leave blank')||''}
+}
+async function passkey(link){
+  if(!window.PublicKeyCredential || !PublicKeyCredential.parseRequestOptionsFromJSON)
+    throw Error('This browser does not support passkey JSON options.')
+  const base=link?'link/passkey/':'login/passkey/'
+  const options=await api(base+'begin',link?await proof():{})
+  const credential=link?
+    await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):
+    await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)})
+  const result=credential.toJSON()
+  if(!link)result.code=$('login').elements.code.value
+  await api(base+'finish',result)
+}
+
 function circles() {
   return `<div class="grid"><div><div class="hero"><small>Invite only</small><h1>Your circles</h1>
     <p>Everyone who joins can read the circle’s existing posts.</p></div>
     ${home.circles.map(c=>`<article><h2>${esc(c.title)}</h2><p>${c.size} members · @${esc(c.owner)}</p>
       <div class="row">${button('open','View canvas',c.id,'primary')}
-      ${c.invite?button('rotate','Replace link',c.id):''}</div>
+      ${c.invite?button('rotate','Replace link',c.id)+button('evict','Remove member',c.id):''}</div>
       ${c.invite?`<label>Invite link · Share privately<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
       </article>`).join('')}</div><div>
     <article><h2>Join a circle</h2><form id="join"><label>Invite link or code<input name="code" required value="${esc(code)}"></label><button class="primary">Join circle</button></form></article>
@@ -145,7 +206,7 @@ function canvas() {
       <p class="body">${esc(p.body)}</p><p><small>@${esc(p.author)} · ${p.engine}</small></p>
       ${p.matched?'<p class="tag match">Matches your topic and opposite intent</p>':''}
       <div class="row">${p.author===home.name?button('delete','Remove',p.id):
-        p.state?'<small>Introduction '+p.state+'</small>':button('connect','Request introduction',p.id,'primary')}</div></article>`).join('') ||
+        p.state?'<small>Introduction '+p.state+'</small>':button('connect','Request introduction',p.id,'primary')}${p.author===home.name?'':button('block','Block',p.author)+button('report','Report',p.id)}</div></article>`).join('') ||
       '<article><h2>Start the conversation</h2>Post a request or an offer, then invite someone from Circles.</article>'}
       <small>Up to 20 recent posts · You’re caught up.</small></div></div>`
 }
@@ -274,6 +335,48 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'keyLogin':await passkey(false);tab='Canvas';break
+    case 'passkey':await passkey(true);break
+    case 'recover': {
+      const name=prompt('Handle')
+      const recovery=await askSecret('Single-use recovery code','off')
+      const password=await askSecret('New password, at least 12 characters','new-password')
+      if(!name||!recovery||!password)return
+      await api('recover',{name,recovery,password})
+      alert('Password reset. Sign in again and re-enroll your sign-in methods.')
+      return login()
+    }
+    case 'revoke':await api('devices/'+id,undefined,'DELETE');break
+    case 'unlink':await api('credentials/'+encodeURIComponent(id),undefined,'DELETE');break
+    case 'evict': {
+      const name=prompt('Handle to remove. Their posts and associated chats in this circle will be deleted.')
+      if(!name||!confirm('Remove @'+name+' and rotate the invite?'))return
+      await api('circles/'+id+'/members/'+encodeURIComponent(name),undefined,'DELETE')
+      break
+    }
+    case 'block':case 'unblock':case 'report':case 'appeal':case 'hideReport':case 'restoreReport':case 'dismiss':case 'uphold':{
+      if(action==='block'&&!confirm('Block @'+id+' and close all mutual chats?'))return
+      const detail=['report','appeal'].includes(action)?prompt('Reason for review by a moderator'):''
+      if(detail===null)return
+      await api('safety/'+action.replace('Report','')+'/'+id,detail,'POST')
+      if(action==='report')alert('Report submitted.')
+      break
+    }
+    case 'setup':case 'activate':case 'export':case 'deleteAccount':case 'remove-factor':{
+      if(action==='deleteAccount'&&prompt('Type your handle to permanently delete your account')!==home.name)return
+      const data=await api('security/'+(action==='deleteAccount'?'delete':action),await proof())
+      if(action==='deleteAccount')return login()
+      if(data.secret)alert('Add this key to your authenticator, then choose Confirm code. '+data.secret)
+      if(data.recovery)alert('Save this single-use recovery code offline. '+data.recovery)
+      if(action==='export'){
+        const link=document.createElement('a')
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+        link.download='twinstagram-account.json'
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+      }
+      break
+    }
     case 'signup':return login(true)
     case 'signin':return login()
     case 'logout':await api('logout',{}); code=''; return login()

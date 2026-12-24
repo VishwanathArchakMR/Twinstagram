@@ -94,6 +94,9 @@ async function flow(){
   assert.match(b.html(),/&lt;b&gt;Translation/)
   await b.act('tab','Memory')
   assert.doesNotMatch(b.html(),/Translation/)
+  await b.act("tab","Safety")
+  assert.match(b.html(),/Sign-in protection/)
+  assert.match(b.html(),/Current session/)
   console.log('Two-account UI handler flow passed')
 }
 flow().catch(e=>{console.error(e);process.exitCode=1})

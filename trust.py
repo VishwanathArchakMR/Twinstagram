@@ -1,0 +1,99 @@
+"""Account safety and moderation operations."""
+import hashlib
+import secrets
+import time
+import pyotp
+from fastapi import HTTPException
+
+
+def ensure(ok, code=404):
+    if not ok:
+        raise HTTPException(code,"Unavailable or invalid credentials")
+
+
+def audit(db,user,event):
+    db.execute("DELETE FROM actions WHERE created<unixepoch()-2592000")
+    db.execute("INSERT INTO actions VALUES(?,?,unixepoch())",(user,event))
+
+
+def hash_password(password,salt):
+    return hashlib.scrypt(password.encode(),salt=salt,n=2**17,r=8,p=1,maxmem=256*1024**2)
+
+
+def password(db,user,value):
+    row=db.execute("SELECT salt,digest FROM users WHERE name=?",(user,)).fetchone()
+    ensure(row and secrets.compare_digest(hash_password(value,row["salt"]),row["digest"]),403)
+
+
+def otp(db,user,code,enroll=False):
+    row=db.execute("SELECT * FROM factors WHERE owner=?",(user,)).fetchone()
+    if not enroll and (not row or not row["active"]):
+        return
+    step=int(time.time())//30
+    ensure(row and row["secret"] and pyotp.TOTP(row["secret"]).verify(code),403)
+    ensure(db.execute("UPDATE factors SET active=1,last_step=? WHERE owner=? AND last_step<?",
+                      (step,user,step)).rowcount,403)
+
+
+def admin(db,user):
+    return bool(db.execute("SELECT 1 FROM moderators WHERE owner=?",(user,)).fetchone())
+
+
+def rows(db,sql,*args):
+    return [dict(r) for r in db.execute(sql,args)]
+
+
+def status(db,user,token):
+    return dict(
+        devices=rows(db,"""SELECT d.id,d.label,s.expires,s.token=? AS current FROM sessions s
+            JOIN devices d ON s.token=d.token WHERE s.name=? AND s.expires>unixepoch()""",token,user),
+        blocks=rows(db,"SELECT target FROM blocks WHERE owner=?",user),
+        factors=rows(db,"SELECT active FROM factors WHERE owner=?",user),
+        logins=rows(db,"SELECT provider,id FROM credentials WHERE owner=?",user),
+        events=rows(db,"SELECT action,created FROM actions WHERE owner=? AND created>=unixepoch()-2592000 ORDER BY created DESC LIMIT 50",user),
+        decisions=rows(db,"""SELECT r.id,p.topic,r.state FROM reports r JOIN posts p ON r.post=p.id
+                            WHERE p.author=? AND r.state IN ('hidden','appealed','upheld')""",user),
+        queue=rows(db,"""SELECT r.id,r.reason,r.state,r.appeal,p.author,p.body FROM reports r
+                        JOIN posts p ON r.post=p.id WHERE r.state IN ('open','appealed')""") if admin(db,user) else [])
+
+
+def export(db,user,token):
+    data=status(db,user,token)
+    data.pop("queue")
+    for table,column in (("posts","author"),("messages","author"),("members","name"),
+                         ("twin_preferences","owner"),("memories","owner"),("memory_settings","owner"),
+                         ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
+                         ("twin_alerts","owner"),("uploads","owner"),("reports","reporter")):
+        data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
+    data["intros"]=rows(db,"SELECT * FROM intros WHERE guest=? OR post IN (SELECT id FROM posts WHERE author=?)",user,user)
+    data["circles"]=rows(db,"SELECT id,title FROM circles WHERE owner=?",user)
+    return data
+
+
+def evict(db,cid,target):
+    db.execute("DELETE FROM posts WHERE circle=? AND author=?",(cid,target))
+    db.execute("DELETE FROM intros WHERE guest=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
+    db.execute("DELETE FROM members WHERE circle=? AND name=?",(cid,target))
+    db.execute("INSERT OR IGNORE INTO bans VALUES(?,?)",(cid,target))
+    db.execute("UPDATE circles SET invite=? WHERE id=?",(secrets.token_urlsafe(18),cid))
+
+
+def erase(db,user):
+    import media
+    for row in rows(db,"SELECT id FROM uploads WHERE owner=?",user):
+        s3,bucket=media.client()
+        for obj in ["clean/"+row["id"]+".jpg","quarantine/"+row["id"]]:
+            s3.delete_object(Bucket=bucket,Key=obj)
+    db.execute("DELETE FROM sessions WHERE name=?",(user,))
+    db.execute("DELETE FROM challenges WHERE owner=?",(user,))
+    db.execute("DELETE FROM posts WHERE author=?",(user,))
+    db.execute("DELETE FROM intros WHERE guest=?",(user,))
+    db.execute("DELETE FROM members WHERE name=?",(user,))
+    for row in rows(db,"SELECT id FROM circles WHERE owner=?",user):
+        cid=row["id"]
+        next_owner=db.execute("SELECT name FROM members WHERE circle=? ORDER BY name LIMIT 1",(cid,)).fetchone()
+        if next_owner:
+            db.execute("UPDATE circles SET owner=?,invite=? WHERE id=?",(next_owner[0],secrets.token_urlsafe(18),cid))
+        else:
+            db.execute("DELETE FROM circles WHERE id=?",(cid,))
+    db.execute("DELETE FROM users WHERE name=?",(user,))

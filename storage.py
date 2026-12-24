@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql"]
 
 
 def initialize(path):
@@ -47,6 +47,9 @@ def snapshot(source, destination):
                     raise ValueError("Snapshot failed verification")
                 # Restored sessions must never reauthenticate a previous device.
                 with copy:
+                    if copy.execute("SELECT 1 FROM sqlite_master WHERE name='devices'").fetchone():
+                        copy.execute("DELETE FROM devices")
+                        copy.execute("DELETE FROM challenges")
                     copy.execute("DELETE FROM sessions")
         except BaseException:
             dest.unlink(missing_ok=True)

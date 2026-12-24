@@ -5,7 +5,7 @@ umask 077
 mkdir -p "$BACKUP_DIR"
 tmp=$(mktemp "$BACKUP_DIR/.partial.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
-pg_dump --format=custom --no-owner --exclude-table-data=public.sessions --exclude-table-data=public.request_limits |
+pg_dump --format=custom --no-owner --exclude-table-data=public.devices --exclude-table-data=public.challenges --exclude-table-data=public.sessions --exclude-table-data=public.request_limits |
   openssl cms -encrypt -binary -aes-256-gcm -outform DER -stream -out "$tmp" "$BACKUP_CERT"
 dest="$BACKUP_DIR/twin-$(date -u +%Y%m%dT%H%M%SZ)-${tmp##*.}.cms"
 mv "$tmp" "$dest"

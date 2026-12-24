@@ -89,8 +89,8 @@ def discover(db, user, *, semantic=False, eligible=None):
     result["model_available"] = bool(related.model_name())
     result["alerts"] = list(alerts(db, user, prefs))
     rows = db.execute("""SELECT p.id,p.author,p.kind,p.topic,p.body,p.published,c.title
-        FROM members m JOIN posts p ON m.circle=p.circle JOIN circles c ON c.id=p.circle
-        WHERE m.name=:user AND p.author!=:user AND p.kind IN ('Offer','Request')
+        FROM members m JOIN visible_posts p ON m.circle=p.circle JOIN circles c ON c.id=p.circle
+        WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=m.name AND e.target=p.author) AND m.name=:user AND p.author!=:user AND p.kind IN ('Offer','Request')
         AND (CAST(:scope AS TEXT) IS NULL OR p.circle=:scope)
         AND p.published>=unixepoch()-2592000
         AND NOT EXISTS (SELECT 1 FROM intros WHERE post=p.id AND guest=:user)
@@ -158,7 +158,7 @@ def evidence(terms, topic, body):
 
 def on_publish(db, pid, recipient=None):
     """Record references only, in the transaction publishing this post."""
-    post = db.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone()
+    post = db.execute("SELECT * FROM visible_posts WHERE id=?", (pid,)).fetchone()
     if not post or post["kind"] not in ("Request", "Offer"):
         return
     field = "seeking" if post["kind"] == "Offer" else "offering"
@@ -167,7 +167,7 @@ def on_publish(db, pid, recipient=None):
         SELECT t.owner,t.seeking,t.offering FROM twin_watch w
         JOIN twin_preferences t ON t.owner=w.owner
         JOIN members m ON m.name=w.owner AND m.circle=:circle
-        WHERE w.owner!=:author AND (CAST(:recipient AS TEXT) IS NULL OR w.owner=:recipient) AND t.paused=0 AND t.expires>unixepoch()
+        WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=w.owner AND e.target=:author) AND w.owner!=:author AND (CAST(:recipient AS TEXT) IS NULL OR w.owner=:recipient) AND t.paused=0 AND t.expires>unixepoch()
           AND (t.scope IS NULL OR t.scope=:circle)
     """, dict(post,recipient=recipient))
     for row in subscribers:
@@ -177,11 +177,11 @@ def on_publish(db, pid, recipient=None):
 
 # Recheck access and suppression whenever the badge or the list is read.
 VISIBLE = """
-    FROM twin_alerts a JOIN posts p ON p.id=a.post
+    FROM twin_alerts a JOIN visible_posts p ON p.id=a.post
     JOIN twin_preferences t ON t.owner=a.owner
     JOIN members m ON m.name=a.owner AND m.circle=p.circle
     JOIN circles c ON c.id=p.circle
-    WHERE a.owner=? AND t.paused=0 AND t.expires>unixepoch()
+    WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=a.owner AND e.target=p.author) AND a.owner=? AND t.paused=0 AND t.expires>unixepoch()
       AND (t.scope IS NULL OR t.scope=p.circle)
       AND p.published>=unixepoch()-2592000
       AND NOT EXISTS (SELECT 1 FROM intros WHERE guest=a.owner AND post=p.id)
