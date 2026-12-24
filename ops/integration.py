@@ -123,6 +123,17 @@ def run():
         assert b.get(chat).raise_for_status().json()[-1]["seq"]==sent["seq"]
         assert b.get(chat,params={"after":sent["seq"]}).json()==[]
         print("Cross-instance chat cursor passed")
+        intro=next(i["id"] for i in a.get("/api/home").json()["intros"] if i["state"]=="accepted")
+        a.post("/api/intelligence/grants",json={"intro":intro,"mode":"reply","approve":True,
+              "phrase":"Meeting?", "reply":"Tomorrow", "minutes":10}).raise_for_status()
+        b.post("/api/chat/"+intro,json={"body":"Meeting?"}).raise_for_status()
+        with database.connect(None) as db:
+            assert worker.automation.process(db)
+            assert not worker.automation.process(db)
+        assert b.get("/api/chat/"+intro).json()[-1]["body"]=="Tomorrow"
+        assert not a.get("/api/intelligence").raise_for_status().json()["grants"]
+        assert a.post("/api/intelligence/search/"+cid,json={"query":"Translation"}).raise_for_status().json()
+        print("PostgreSQL Twin retrieval and once-only automation passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

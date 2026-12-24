@@ -38,6 +38,7 @@ jobs:
           node-version: "22"
       - run: python -m pip install -r requirements.txt -r requirements-ops.txt 'moto[s3]==5.2.7'
       - run: python check.py
+      - run: python ops/evaluate.py
       - name: Verify passkeys and desktop-to-mobile event sharing
         run: |
           python -m pip install playwright

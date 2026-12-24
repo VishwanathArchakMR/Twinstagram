@@ -75,6 +75,9 @@ def send(db,room,user,data,background):
             VALUES(?,?,?,?,?,?,unixepoch(),?,?,?) RETURNING seq""",
             (room,None if group else room,None if not group else room[2:],user,data.nonce,body,
              data.filename,data.mime,data.payload)).fetchone()[0]
+        if not group and not data.payload and not body.startswith("protected.v1."):
+            from automation import incoming
+            incoming(db,room,peers[0],body,seq)
         db.execute("UPDATE chat_presence SET typing_until=0 WHERE room=? AND owner=?",(room,user))
     if push_key() and peers:
         background.add_task(notify,room,user)

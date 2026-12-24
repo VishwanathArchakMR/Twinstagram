@@ -58,6 +58,7 @@ def save(db, user, data):
             "SELECT 1 FROM members WHERE name=? AND circle=?", (user, data.scope)
         ).fetchone():
             raise HTTPException(404, "Circle unavailable")
+        db.execute("DELETE FROM twin_pairing WHERE owner=?", (user,))
         db.execute("DELETE FROM alert_jobs WHERE owner=?", (user,))
         db.execute("DELETE FROM twin_alerts WHERE owner=?", (user,))
         db.execute("""INSERT INTO twin_preferences(owner,seeking,offering,scope,expires)
@@ -100,7 +101,7 @@ def discover(db, user, *, semantic=False, eligible=None):
     best = {}
     candidates = []
     for row in rows:
-        terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
+        terms = prefs["seeking" if row["kind"] in ("Offer","Event") else "offering"]
         if not terms:
             continue
         if eligible is not None:
@@ -159,9 +160,9 @@ def evidence(terms, topic, body):
 def on_publish(db, pid, recipient=None):
     """Record references only, in the transaction publishing this post."""
     post = db.execute("SELECT * FROM visible_posts WHERE id=?", (pid,)).fetchone()
-    if not post or post["kind"] not in ("Request", "Offer"):
+    if not post or post["kind"] not in ("Request", "Offer", "Event"):
         return
-    field = "seeking" if post["kind"] == "Offer" else "offering"
+    field = "seeking" if post["kind"] in ("Offer","Event") else "offering"
     topic, body = normalize(post["topic"]), normalize(post["body"])
     subscribers = db.execute("""
         SELECT t.owner,t.seeking,t.offering FROM twin_watch w
@@ -181,7 +182,8 @@ VISIBLE = """
     JOIN twin_preferences t ON t.owner=a.owner
     JOIN members m ON m.name=a.owner AND m.circle=p.circle
     JOIN circles c ON c.id=p.circle
-    WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=a.owner AND e.target=p.author) AND a.owner=? AND t.paused=0 AND t.expires>unixepoch()
+    WHERE (p.kind!='Event' OR EXISTS(SELECT 1 FROM moments mo WHERE mo.post=p.id AND mo.starts>unixepoch()))
+      AND NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=a.owner AND e.target=p.author) AND a.owner=? AND t.paused=0 AND t.expires>unixepoch()
       AND (t.scope IS NULL OR t.scope=p.circle)
       AND p.published>=unixepoch()-2592000
       AND NOT EXISTS (SELECT 1 FROM intros WHERE guest=a.owner AND post=p.id)
@@ -197,7 +199,7 @@ def alerts(db, user, prefs):
     rows = db.execute("""SELECT p.id,p.topic,p.author,p.body,p.kind,c.title """
                       + VISIBLE + " ORDER BY p.published DESC,p.rowid DESC LIMIT 5", (user,))
     for row in rows:
-        terms = prefs["seeking" if row["kind"] == "Offer" else "offering"]
+        terms = prefs["seeking" if row["kind"] in ("Offer","Event") else "offering"]
         hits, aliases = evidence(terms, normalize(row["topic"]), normalize(row["body"]))
         if hits:
             yield dict(row, reasons=hits, aliases=aliases, unread=True)

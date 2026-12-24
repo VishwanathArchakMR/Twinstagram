@@ -5,6 +5,7 @@ import time
 
 import database
 import discovery
+import automation
 
 
 def enqueue(db, pid):
@@ -13,7 +14,7 @@ def enqueue(db, pid):
         JOIN members m ON m.circle=p.circle
         JOIN twin_watch w ON w.owner=m.name
         JOIN twin_preferences t ON t.owner=w.owner
-        WHERE p.id=? AND p.kind IN ('Request','Offer') AND p.author<>w.owner
+        WHERE p.id=? AND p.kind IN ('Request','Offer','Event') AND p.author<>w.owner
           AND t.paused=0 AND t.expires>unixepoch() AND (t.scope IS NULL OR t.scope=p.circle)
         ON CONFLICT DO NOTHING""", (pid,))
 
@@ -48,6 +49,7 @@ if __name__ == "__main__":
     database.initialize(path)
     while True:
         with database.connect(path) as conn:
-            worked = process(conn)
+            worked = automation.process(conn)
+            worked = process(conn) or worked
         if not worked:
             time.sleep(1)

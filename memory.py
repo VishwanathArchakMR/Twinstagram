@@ -95,6 +95,10 @@ def resolve(db, user, cid, data):
             raise HTTPException(409,"Selected memory unavailable. Refresh your canvas.")
         cards.append(dict(row))
     tone = prefs["tone"] if data.assist and not prefs["paused"] else "Neutral"
+    if data.assist and not prefs["paused"]:
+        learned=db.execute("SELECT tone FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+        if learned:
+            tone=learned[0]
     return tone, cards
 
 

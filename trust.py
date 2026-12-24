@@ -66,6 +66,8 @@ def export(db,user,token):
                          ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
                          ("twin_alerts","owner"),("uploads","owner"),("reports","reporter")):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
+    for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
+        data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
     data["live_messages"]=rows(db,"SELECT * FROM live_messages WHERE author=?",user)
     data["receipts"]=rows(db,"SELECT room,seen FROM chat_presence WHERE owner=?",user)
     data["friendships"]=rows(db,"SELECT * FROM friendships WHERE sender=? OR recipient=?",user,user)

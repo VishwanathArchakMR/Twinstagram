@@ -226,7 +226,7 @@ async function refresh() {
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
-  if (tab === 'Twin') twin = await api('twin')
+  if (tab === 'Twin') {twin = await api('twin');twin.intelligence=await api('intelligence')}
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
     if (home.intros.some(i => i.id===thread && i.state==="accepted") || home.circles.some(c=>"g."+c.id===thread)) messages = await api('chat/'+thread)
@@ -362,6 +362,7 @@ function memoryOptions() {
   const cards=journal.cards.filter(c=>!c.scope || c.scope===circle.id)
   return `<details><summary>Include saved details · ${esc(journal.tone)} tone</summary>
     <small>Check Twin assistance above. Selected details appear word for word in the post. Choose up to three.</small>
+    ${home.generation?'<label><input type="checkbox" name="ground"> Send only the checked details to the server’s local model for this draft. They will also be appended to the post.</label>':''}
     ${cards.map(c=>`<label><input type="checkbox" name="memory" value="${c.id}"> ${esc(c.kind)} · ${esc(c.detail)}</label>`).join('') ||
       '<p>Save a detail in Memory to use it here.</p>'}</details>`
 }
@@ -375,6 +376,7 @@ function canvas() {
     <label>${tr('Message')}<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
     <label><input name="assist" type="checkbox"> ${tr('Help me phrase it with Twin')}</label>
     ${memoryOptions()}
+    ${journal.cards.length&&!journal.paused?button('retrieve','Suggest relevant memories')+'<div id="retrieved" role="status"></div>':''}
     <button class="primary">${tr('Preview for')} ${esc(circle.title)}</button></form></article>
     <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
     <div>${posts.map(p=>`<article><div class="row"><span class="tag">${p.kind}</span>
@@ -386,6 +388,47 @@ function canvas() {
       '<article><h2>Start the conversation</h2>Post a request or an offer, then invite someone from Circles.</article>'}
       <small>Up to 20 recent posts · You’re caught up.</small></div></div>`
 }
+function controlPanel(){
+  const {style,partners,pairing,grants,receipts}=twin.intelligence
+  const chats=home.intros.filter(i=>i.state==='accepted')
+  const label=i=>'@'+(i.author===home.name?i.guest:i.author)+' · '+i.topic
+  return `<article class="automation">
+    <h2>Twin controls</h2>
+    <div class="row"><span class="tag">${grants.length} active permissions</span>
+    ${grants.length?button('stopGrant','Stop all messages','all')+button('runGrant','Run next due task'):''}</div>
+    ${grants.map(g=>`<section class="permission">
+      <strong>${esc(label(chats.find(i=>i.id===g.intro)||{author:'Unavailable',topic:''}))}</strong>
+      <p>${g.mode==='once'?'One scheduled message':'Reply to “'+esc(g.phrase)+'”'} · ${g.remaining} left · ${g.pending} queued</p>
+      <p class="body">${esc(g.reply)}</p><small>Expires ${when(g.expires)} · ${esc(g.id.slice(0,7))}</small>
+      ${button('stopGrant','Revoke',g.id)}</section>`).join('')}
+    <details><summary>Authorize a message</summary>
+      <p>Only standard direct chats are eligible. Messages are readable by the server. The worker runs approved tasks while you are away.</p>
+      ${chats.length?`<form id="grant">
+      <label>Recipient and conversation<select required name="intro"><option value="">Choose a chat</option>
+      ${chats.map(i=>`<option value="${esc(i.id)}">${esc(label(i))}</option>`).join('')}</select></label>
+      <label>Exact incoming text for automatic replies<input maxlength="80" name="phrase"></label>
+      <small>Leave blank to send one scheduled message. A reply requires an exact match.</small>
+      <label>Exact message to send<textarea name="reply" required maxlength="400"></textarea></label>
+      <label>Delay in minutes for one scheduled message<input type="number" name="delay" required value="0" min="0" max="1439"></label>
+      <label>Maximum sends, 1 for scheduled messages<input type="number" name="limit" required value="1" min="1" max="3"></label>
+      <label>Expires in minutes<input type="number" name="minutes" required min="1" max="1440" value="60"></label>
+      <button class="primary">Review permission</button></form>`:'<p>Accept an introduction in Inbox first.</p>'}
+    </details>
+    <details><summary>Writing style · ${style?esc(style.tone):'Off'}</summary>
+      ${style?`<p>Using ${style.samples} examples until ${when(style.expires)}. This overrides your manual tone on assisted drafts.</p>${button('option','Forget learned tone','forget-style')}`:''}
+      <form id="examples"><label>Paste 2–8 examples of your own writing, one per line<textarea name="samples" required maxlength="4008"></textarea></label>
+      <label><input type="checkbox" name="consent" required> Use these examples to infer my tone for 30 days. Only the tone and example count are retained.</label>
+      <button>Learn my tone</button></form>
+    </details>
+    <details ${pairing?'open':''}><summary>Twin matching · ${pairing?'On':'Off'}</summary>
+      <p>Other opted-in members of shared circles can see your handle and matching interests. Saving new topics disables matching.</p>
+      ${pairing?button('option','Stop sharing matches','unpair'):twin.profile&&!twin.profile.paused&&!twin.profile.expired?button('option','Allow matching for 7 days','pair'):'<small>Save active topics first.</small>'}
+      ${partners.map(p=>`<p><b>@${esc(p.name)}</b> · ${esc(p.circle)} · ${esc(p.topics.join(', '))}</p>`).join('')}
+    </details>
+    <details><summary>Action history</summary>${receipts.map(r=>`<p><small>${when(r.created)} · ${esc(r.permission.slice(0,7))}</small> ${esc(r.action)} ${r.message_seq?'#'+r.message_seq:''}</p>`).join('')||'No actions yet.'}</details>
+  </article>`
+}
+
 function twinView() {
   const {profile:p, matches, hidden, alerts=[]} = twin
   const recent = new Set(alerts.map(m=>m.id))
@@ -412,9 +455,10 @@ function twinView() {
     <p class="body"><small>Saving renews discovery for 30 days and clears unread alerts. Paused settings stay paused. Topics remain saved after expiry until you forget them.</small></p>
     ${p?`<div class="row">${button('forget','Forget topics')}${hidden?button('restore','Restore hidden ('+hidden+')'):''}</div>`:''}
     ${p?`<hr><h2>${tr('Match alerts')}</h2>
-      <p><small>Get a private badge for new matching posts while you’re away. Pausing stops new alerts. Turning alerts off clears the badge and unread list.</small></p>
+      <p><small>Get a private badge for new matching posts and events while you’re away. Pausing stops new alerts. Turning alerts off clears the badge and unread list.</small></p>
       ${p.watching?button('stop','Turn off alerts'):p.expired?'Renew topics to enable alerts.':button('watch','Enable alerts','','primary')}`:''}
     </article><div>
+    ${controlPanel()}
     ${alerts.length?`<h2>New matches · ${home.unread}</h2>${alerts.map(matchCard).join('')}
     ${home.unread>5?'<p>Mark posts seen to reveal earlier alerts.</p>':''}`:''}
     ${twin.model_available?`<article><h2>${tr('Explore related topics')}</h2>
@@ -435,9 +479,9 @@ function matchCard(m) {
         <p class="body"><strong>@${esc(m.author)} · ${esc(m.topic)}</strong></p>
         <p class="body">${esc(m.body)}</p>
         ${m.semantic?'<p class="tag">Possible match · Model suggestion</p>':''}
-        <p><small>${m.kind==='Offer'?'Matches what you need':'Matches what you offer'} · ${esc(m.reasons.join(', '))}</small></p>
+        <p><small>${m.kind==='Event'?'Event matching your interests':m.kind==='Offer'?'Matches what you need':'Matches what you offer'} · ${esc(m.reasons.join(', '))}</small></p>
         ${(m.aliases || []).map(a=>`<p><small>“${esc(a.found)}” is another name for “${esc(a.term)}”</small></p>`).join('')}
-        <div class="row">${button('introduce','Request introduction',m.id,'primary')}${m.unread?button('seen','Mark seen',m.id):''}${button('hide','Hide post',m.id)}</div>
+        <div class="row">${m.kind==='Event'?button('viewEvent','View event',m.id,'primary'):button('introduce','Request introduction',m.id,'primary')}${m.unread?button('seen','Mark seen',m.id):''}${button('hide','Hide post',m.id)}</div>
       </article>`
 }
 
@@ -485,6 +529,17 @@ async function submit(form) {
     return refresh()
   }
   switch(form.id){
+    case 'examples':
+      await api('intelligence/style',{consent:!!data.consent,samples:data.samples.split('\n').map(s=>s.trim()).filter(Boolean)})
+      break
+    case 'grant':{
+      const mode=data.phrase.trim()?'reply':'once'
+      const recipient=form.elements.intro.selectedOptions[0].textContent
+      const scope=mode==='once'?'Send once after '+data.delay+' min':'Reply up to '+data.limit+' times to “'+data.phrase.trim()+'”'
+      if(!confirm([recipient,scope,'Expires in '+data.minutes+' min','Send this exact text?',data.reply.trim()].join('\n')))return
+      await api('intelligence/grants',{...data,mode,approve:true,limit:+data.limit,delay:+data.delay,minutes:+data.minutes})
+      break
+    }
     case 'profile':await api('profile',data,'PUT');break
     case 'search':q=data.q;break
     case 'Event':case 'Story':{
@@ -527,6 +582,7 @@ async function submit(form) {
       break
     case 'compose': {
       data.memory_ids=entries.filter(([k])=>k==='memory').map(([,v])=>v)
+      data.ground=!!data.ground
       delete data.memory
       if(data.memory_ids.length>3) throw Error('Choose up to three memories.')
       if(data.memory_ids.length && !data.assist) throw Error('Check Twin assistance to include selected memories.')
@@ -547,6 +603,26 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'retrieve':{
+      const fields=$('compose').elements
+      const query=[fields.topic.value,fields.body.value].join(' ').trim()
+      if(!query)throw Error('Enter a topic or draft first.')
+      const found=await api('intelligence/search/'+circle.id,{query})
+      $('retrieved').innerHTML=found.length?'<small>Review these before including them.</small>'+found.map(m=>`<p>${esc(m.detail)} ${button('include','Include',m.id)}</p>`).join(''):'No matching memories.'
+      return
+    }
+    case 'include':{
+      const field=Array.from(document.querySelectorAll('#compose [name=memory]')).find(x=>x.value===id)
+      if(!field)throw Error('Refresh the canvas.')
+      field.checked=true
+      field.closest('details').open=true
+      $('compose').elements.assist.checked=true
+      return
+    }
+    case 'option':await api('intelligence/options/'+id,{});break
+    case 'stopGrant':await api('intelligence/grants/'+id,undefined,'DELETE');break
+    case 'runGrant':await api('intelligence/run',{});break
+    case 'viewEvent':resetFeed();pid=id;tab='Feed';break
     case 'loginProvider':case 'linkProvider':
       return startProvider(action==='loginProvider'?'login':'link',id)
     case 'keyLogin':await passkey(false);tab='Canvas';break
@@ -635,7 +711,7 @@ async function act(action,id) {
       }
       $('searchStatus').textContent='Comparing topics…'
       try {
-        twin=await api('twin/related/search',{})
+        twin={...await api('twin/related/search',{}),intelligence:twin.intelligence}
         render()
       } finally {
         if ($('searchStatus')?.textContent==='Comparing topics…') $('searchStatus').textContent=''

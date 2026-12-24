@@ -1,5 +1,6 @@
 """Opt-in similarity search over topic labels, independent of publication."""
 import math
+import time
 import os
 
 import httpx
@@ -44,13 +45,16 @@ def unit(vector):
 
 
 def embed(labels):
+    if len(labels)>80 or sum(len(x) for x in labels)>3360:
+        raise ValueError("Embedding budget exceeded")
+    start=time.monotonic()
     response = httpx.post(
         "http://127.0.0.1:11434/api/embed", trust_env=False, timeout=12,
         json={"model": model_name(), "input": labels, "truncate": False},
     )
     response.raise_for_status()
     vectors = response.json()["embeddings"]
-    if not isinstance(vectors, list) or len(vectors) != len(labels):
+    if time.monotonic()-start>12 or not isinstance(vectors, list) or len(vectors) != len(labels):
         raise ValueError("Incomplete batch")
     vectors = [unit(v) for v in vectors]
     if len({len(v) for v in vectors}) != 1:

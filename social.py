@@ -67,6 +67,12 @@ def publish(db,user,cid,data):
         ensure(db.execute("SELECT count(*) FROM posts WHERE author=? AND published>unixepoch()-60",(user,)).fetchone()[0]<30,429)
         db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,'Original',?)",(pid,cid,user,data.kind,data.title,data.body,now))
         db.execute("INSERT INTO moments VALUES(?,?,?)",(pid,data.starts,None if event else now+86400))
+        if event:
+            import runtime,worker,discovery
+            if runtime.ASYNC:
+                worker.enqueue(db,pid)
+            else:
+                discovery.on_publish(db,pid)
     return {"id":pid}
 
 
