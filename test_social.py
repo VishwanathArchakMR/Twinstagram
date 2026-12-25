@@ -62,3 +62,33 @@ class Social(unittest.TestCase):
         self.assertFalse(self.host.get("/api/social?pid="+first).json()["posts"])
         self.assertEqual(self.peer.post("/api/network/host4/follow").status_code,404)
         self.host.post("/api/safety/unblock/peer4")
+
+    def test_scoped_filters(self):
+        post=self.publish(self.host)
+        def feed(client=self.peer,**filters):
+            return client.get("/api/social",params=dict(scope=self.cid,**filters)).raise_for_status().json()
+        params=dict(q="@host4 #ಮೈಸೂರು CITY",days=1,page=12)
+        data=feed(**params)
+        self.assertEqual((data["matched"],data["page"],data["posts"][0]["id"]),(1,0,post))
+        self.assertFalse(feed(q="@host")["posts"])
+        self.assertFalse(feed(self.other,**params)["trends"])
+        self.assertFalse(feed(mode="attending")["posts"])
+        self.peer.post(f"/api/social/{post}/rsvp",json="yes").raise_for_status()
+        self.assertEqual(feed(mode="attending")["matched"],1)
+        self.peer.post("/api/network/host4/follow").raise_for_status()
+        self.assertEqual(feed(mode="following")["matched"],1)
+        self.peer.post("/api/network/host4/unfollow").raise_for_status()
+        self.assertFalse(feed(mode="following")["posts"])
+        for bad in [dict(days=-1),dict(q="a"*101),dict(folder="x"*41),dict(page=20)]:
+            self.assertEqual(self.peer.get("/api/social",params=bad).status_code,422)
+
+    def test_author_diversity_and_trends(self):
+        for i in range(3):
+            self.publish(self.host)
+        self.publish(self.peer)
+        self.publish(self.peer)
+        params=dict(scope=self.cid)
+        data=self.host.get("/api/social",params=params).json()
+        self.assertEqual(dict(data["trends"])["#city"],5)
+        self.assertEqual([p["author"] for p in data["posts"][:2]],["peer4","host4"])
+        self.assertEqual(self.host.get("/api/social",params=dict(params,mode="latest")).json()["posts"][1]["author"],"peer4")
