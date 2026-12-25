@@ -150,6 +150,25 @@ def run():
             assert not worker.studio.process(db)
         assert b.get(project+"/asset/0").raise_for_status().headers["content-type"]=="image/jpeg"
         print("PostgreSQL studio render and scheduled publication passed")
+        for client in (a,b):
+            client.put("/api/career/profile",json=dict(headline="Engineer",skills=["Python"],
+                       seeking=[],goal="Team",visible=True)).raise_for_status()
+        key=a.post("/api/career/projects",json=dict(circle=cid,peer="builder",title="Demo",
+                   goal="Host a workshop")).raise_for_status().json()["id"]
+        path="/api/career/projects/"+key
+        b.post(path,json=dict(action="accept")).raise_for_status()
+        a.post(path,json=dict(action="add",value="Present")).raise_for_status()
+        task=b.get("/api/career").raise_for_status().json()["projects"][0]["tasks"][0]["id"]
+        b.post(path,json=dict(action="toggle",value=task)).raise_for_status()
+        a.post(path,json=dict(action="propose",value="Presented demo")).raise_for_status()
+        b.post(path,json=dict(action="confirm",value="Presented demo")).raise_for_status()
+        assert key in a.get("/api/career/resume").raise_for_status().text
+        before=b.get("/api/career").raise_for_status().json()
+        a.put("/api/wellbeing",json=dict(consent=True)).raise_for_status()
+        a.post("/api/wellbeing/mood",json=dict(feeling="Okay")).raise_for_status()
+        assert a.get("/api/wellbeing").raise_for_status().json()["moods"]
+        assert before==b.get("/api/career").raise_for_status().json()
+        print("PostgreSQL collaboration, resume and wellbeing isolation passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

@@ -71,6 +71,8 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 ## 8 · Professional networking and wellbeing
 
+[Career and wellbeing guide](README.md#phase-8--career-and-wellbeing) · Private test build with circle listings, two-person projects and manual step imports.
+
 - Add professional profiles and portfolios, skill-based networking, team and co-founder matching, jobs and internships, evidence-backed resume drafting, career recommendations and collaboration workspaces.
 - Add voluntary mood check-ins, user-selected interface adaptations, empathetic response assistance, wellness dashboards, healthy usage suggestions and support communities. Keep optional wearable data separately consented and outside employment matching.
 

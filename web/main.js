@@ -8,6 +8,7 @@ if (invite) history.replaceState(null,'',location.pathname)
 let socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
 let lang='en'
 const words={
+  Career:['ವೃತ್ತಿ','करियर'],Wellbeing:['ಯೋಗಕ್ಷೇಮ','कल्याण'],Studio:['ಸ್ಟುಡಿಯೋ','स्टूडियो'],
   "Newest posts first.":["ಇತ್ತೀಚಿನ ಪೋಸ್ಟ್‌ಗಳು ಮೊದಲು.", "सबसे नई पोस्ट पहले।"],
   "Friends first, then people you follow.":["ಮೊದಲು ಸ್ನೇಹಿತರು, ನಂತರ ನೀವು ಅನುಸರಿಸುವವರು.", "पहले दोस्त, फिर वे लोग जिन्हें आप फ़ॉलो करते हैं।"],
   "Add a topic to find a collaborator.":["ಸಹಯೋಗಿಯನ್ನು ಹುಡುಕಲು ವಿಷಯ ಸೇರಿಸಿ.", "सहयोगी खोजने के लिए विषय जोड़ें।"],
@@ -287,7 +288,9 @@ async function api(path, data, method = data ? 'POST' : 'GET') {
 function button(action,title,id='',style='') {
   return `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${style}" ${style==="active"?'aria-pressed="true"':""}>${esc(title)}</button>`
 }
+const growth=globalThis.createGrowth?.({api,button,esc,when})
 function login(register=false) {
+  growth?.reset()
   globalThis.liveChat?.stop()
   workspace=null
   socialData=null
@@ -315,10 +318,11 @@ async function refresh() {
   if(pid)tab='Feed'
   if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
-  if ((code || !circle) && !['Memory','Safety','Feed','People'].includes(tab)) tab = 'Circles'
+  if ((code || !circle) && !['Memory','Safety','Feed','People','Career','Wellbeing'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
+  if(growth)await growth.load(tab,home)
   if (tab === 'Studio') workspace=await api('studio')
   if (tab === 'Twin') {twin = await api('twin');twin.intelligence=await api('intelligence')}
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
@@ -334,10 +338,10 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+    ${tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
   if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
@@ -618,6 +622,7 @@ function inbox() {
 async function submit(form) {
   const entries = [...new FormData(form)]
   const data = Object.fromEntries(entries)
+  if(form.dataset?.growth){await growth.submit(form,data);return refresh()}
   if(form.id==='studioBrief'){
     const result=await saveBrief(form,data)
     await refresh()
@@ -709,6 +714,12 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'growth':{
+      const result=await growth.act(id)
+      if(result==='stay')return
+      if(result==='resume'){render();$('resumeView').focus();return}
+      break
+    }
     case 'previousSlide':case 'nextSlide':{
       const group=$(id)
       const slides=[...group.querySelectorAll('figure')]

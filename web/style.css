@@ -141,3 +141,26 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 .gallery small{font-weight:700}
 #studioBrief textarea{min-height:125px}
 @media(max-width:760px){.studioGrid{grid-template-columns:minmax(0,1fr)}.gallery .row button{padding:10px 8px}}
+
+.careerHero{background:linear-gradient(115deg,#142f47,#19595a)}
+.restHero{background:linear-gradient(125deg,#30375e,#5a4874)}
+.growth .sections{padding-bottom:18px;gap:8px}
+.growth .directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.growth .entry{border-top:1px solid var(--line);padding:16px 0 8px;margin-top:12px}
+.growth .entry p{margin:5px 0 10px}
+.growth .row,.growth details,.growth h2,.growth form{margin:14px 0}
+.growth select{width:100%;min-width:0;white-space:normal}
+.growth .tag{margin:2px}
+.growth .stats div{min-width:0;overflow-wrap:anywhere}
+.growth #breakTip{background:var(--soft);border-radius:14px;padding:14px}
+.growth [hidden]{display:none}
+.calm *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.calm .hero:before,.calm .hero:after{display:none}
+.calm .hero{background:#2c4845;min-height:0}
+.calm main{line-height:1.72;max-width:1020px}
+.calm article{box-shadow:none}
+@media(max-width:760px){
+ .growth .directory{grid-template-columns:minmax(0,1fr);gap:0}
+ .growth .stats b{font-size:23px}
+ .growth .sections button{padding:10px}
+}

@@ -1,0 +1,112 @@
+"""Check collaboration and separate wellbeing controls in two browser sessions."""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+
+def click(page,label):
+    page.get_by_role("button",name=label,exact=True).click()
+
+
+def register(browser,name,width):
+    page=browser.new_page(viewport={"width":width,"height":840},is_mobile=width<500,
+                          has_touch=width<500,reduced_motion="reduce",
+                          permissions=["clipboard-read","clipboard-write"])
+    page.set_default_timeout(6000)
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.goto(origin)
+    click(page,"Create account")
+    page.fill("[name=name]",name)
+    page.fill("[name=password]","example secret only")
+    click(page,"Create account")
+    page.locator("#create").wait_for()
+    return page
+
+
+
+def exercise(browser):
+    desktop=register(browser,"desktop4",1220)
+    mobile=register(browser,"mobile4",360)
+    desktop.fill("#create input","Mysuru club")
+    click(desktop,"Create circle")
+    desktop.locator("#compose").wait_for()
+    click(desktop,"Circles")
+    mobile.fill("#join input",desktop.locator("input[readonly]").input_value())
+    click(mobile,"Join circle")
+    mobile.locator("#compose").wait_for()
+    for page in (desktop,mobile):
+        page.on("dialog",lambda d:d.accept())
+        click(page,"Career")
+        page.fill("[data-growth=profile] [name=headline]","Engineer")
+        page.fill("[name=skills]","Python")
+        page.check("[name=visible]")
+        click(page,"Save profile")
+        page.locator("[data-growth=work]").wait_for()
+    click(desktop,"Network")
+    desktop.get_by_text("Invite to a project",exact=True).click()
+    desktop.fill("[data-growth=invite] [name=title]","Demo")
+    desktop.fill("[data-growth=invite] textarea","Show a prototype")
+    click(desktop,"Send project invite")
+    desktop.get_by_text("invited",exact=True).wait_for()
+    click(mobile,"Projects")
+    click(mobile,"Accept project")
+    mobile.get_by_label("New task").fill("Demo")
+    click(mobile,"Add task")
+    click(mobile,"Mark done")
+    mobile.get_by_label("Useful outcome").fill("Delivered demo")
+    click(mobile,"Propose outcome")
+    mobile.get_by_text("Waiting for your partner").wait_for()
+    click(desktop,"Projects")
+    click(desktop,"Confirm outcome")
+    desktop.get_by_text("Both confirmed").wait_for()
+    click(mobile,"Profile")
+    click(mobile,"Build resume")
+    assert "Delivered demo" in mobile.locator("#resumeView").inner_text()
+    with mobile.expect_download() as download:
+        click(mobile,"Download with sources")
+    assert "Confirmed project" in download.value.path().read_text()
+    click(mobile,"Wellbeing")
+    click(mobile,"Enable wellbeing")
+    click(mobile,"Good")
+    mobile.locator(".stats b",has_text="Good").wait_for()
+    click(mobile,"Use calm display")
+    mobile.locator("html.calm").wait_for()
+    click(mobile,"Allow step imports")
+    from datetime import datetime, timezone
+    day=datetime.now(timezone.utc).date().isoformat()
+    mobile.set_input_files("[name=file]",dict(name="today.json",mimeType="application/json",
+        buffer=('{"day":"'+day+'","steps":4321}').encode()))
+    click(mobile,"Import steps")
+    mobile.get_by_text("4321 steps").wait_for()
+    assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    click(mobile,"Disable and erase wellbeing")
+    click(mobile,"Skip to career")
+    mobile.locator("[data-growth=work]").wait_for()
+    assert not errors,errors
+
+
+errors=[]
+origin="http://localhost:8368"
+with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
+    env={k:v for k,v in os.environ.items() if not k.startswith("TWIN_")}
+    proc=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--port","8368","--log-level","warning"],
+                          env=dict(env,TWIN_DB=d+"/browser.sqlite"))
+    try:
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(origin,timeout=1):
+                    break
+            except OSError:
+                time.sleep(.1)
+        browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=["--disable-gpu"])
+        exercise(browser)
+        browser.close()
+        print("Desktop and mobile career and wellbeing flow passed")
+    finally:
+        proc.terminate()
+        proc.wait()

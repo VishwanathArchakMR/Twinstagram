@@ -44,6 +44,7 @@ jobs:
           python -m pip install playwright
           CHROMIUM="$(command -v google-chrome)" python ops/passkey_check.py
           CHROMIUM="$(command -v google-chrome)" python ops/social_check.py
+          CHROMIUM="$(command -v google-chrome)" python ops/growth_check.py
           CHROMIUM="$(command -v google-chrome)" python ops/live_check.py
       - run: python ops/media_check.py
       - run: python ops/integration.py

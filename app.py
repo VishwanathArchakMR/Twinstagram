@@ -14,6 +14,8 @@ import memory
 import live
 from fastapi import WebSocket, BackgroundTasks
 import studio
+import career
+import wellbeing
 import social
 import trust
 import federation
@@ -695,6 +697,8 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
     with db:
         db.execute("BEGIN IMMEDIATE")
         if action=="block":
+            db.execute("""DELETE FROM workspaces WHERE state='invited' AND
+                ((creator=? AND peer=?) OR (creator=? AND peer=?))""",(user,target,target,user))
             for project in trust.rows(db,"""SELECT id,post FROM studio_projects
                  WHERE (owner=? AND subject=?) OR (owner=? AND subject=?)""",user,target,target,user):
                 studio.remove(db,project)
@@ -878,6 +882,79 @@ def studio_asset(project: str,slot: int,user: User,db: Db,request: Request):
             headers["Content-Range"]=f"bytes {lo}-{hi}/{size}"
             return Response(raw[lo:hi+1],status_code=206,media_type=mime,headers=headers)
     return Response(status_code=416,headers={"Content-Range":f"bytes */{size}"})
+
+
+@app.get("/api/career")
+def career_home(user: User,db: Db):
+    return career.dashboard(db,user)
+
+
+@app.put("/api/career/profile")
+def career_save(data: career.Profile,user: User,db: Db):
+    return career.save(db,user,data)
+
+
+@app.get("/api/career/resume")
+def resume_draft(user: User,db: Db):
+    return career.resume(db,user)
+
+
+@app.post("/api/career/work")
+def career_work(data: career.Work,user: User,db: Db):
+    return career.add_work(db,user,data)
+
+
+@app.post("/api/career/roles")
+def career_role(data: career.Opening,user: User,db: Db):
+    return career.opening(db,user,data)
+
+
+@app.delete("/api/career/{section}/{item}")
+def career_remove(section: Literal["work","roles"],item: str,user: User,db: Db):
+    table="portfolio" if section=="work" else "opportunities"
+    with db:
+        require(db.execute(f"DELETE FROM {table} WHERE id=? AND owner=?",(item,user)).rowcount)
+    return {}
+
+
+@app.post("/api/career/projects")
+def invite_partner(data: career.Invitation,user: User,db: Db):
+    return career.invite(db,user,data)
+
+
+@app.post("/api/career/projects/{project}")
+def project_action(project: str,data: career.Action,user: User,db: Db):
+    return career.update(db,user,project,data)
+
+
+@app.get("/api/wellbeing")
+def wellbeing_home(user: User,db: Db):
+    return wellbeing.dashboard(db,user)
+
+
+@app.put("/api/wellbeing")
+def wellbeing_settings(data: wellbeing.Settings,user: User,db: Db):
+    return wellbeing.configure(db,user,data)
+
+
+@app.post("/api/wellbeing/mood")
+def check_in(data: wellbeing.Mood,user: User,db: Db):
+    return wellbeing.change(db,user,data)
+
+
+@app.put("/api/wellbeing/wearable")
+def wearable_permission(data: wellbeing.Permission,user: User,db: Db):
+    return wellbeing.change(db,user,data)
+
+
+@app.post("/api/wellbeing/activity")
+def import_steps(data: wellbeing.Activity,user: User,db: Db):
+    return wellbeing.change(db,user,data)
+
+
+@app.post("/api/wellbeing/support")
+def encouragement(data: wellbeing.Support,user: User,db: Db):
+    return wellbeing.change(db,user,data)
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

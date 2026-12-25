@@ -180,3 +180,18 @@ This check establishes control of the named account. It cannot prove who appears
 Each account has 20 render attempts in a rolling day, 15 saved briefs per hour, 30 retained projects and a 2 MiB total source limit per project. Assets are database-backed for the private build. Use trusted test media until isolated transcoding, content scanning, durable object storage and real-device validation are available. The embedded raster font has limited script coverage. The original Unicode text remains available beside the media.
 
 Run `python check.py` and the browser exercise in `ops/social_check.py`. The tests cover render quotas, simulated AI responses, approval, cancellation, source access, withdrawal, playback and seeking. PostgreSQL scheduling is exercised by `ops/integration.py` on a disposable database.
+
+## Phase 8 · Career and wellbeing
+
+**Career** works independently of Wellbeing. Save a private profile and attach portfolio claims with HTTPS evidence links. Opt into sharing to show the profile and portfolio to members of shared circles. Returning to private cancels pending invitations. Existing collaborations and separately posted openings stay in place.
+
+- **Network** prioritizes complementary skills, then considers common skills and shared goals. It shows up to 40 profiles from the first 500 shared membership matches. Skills match by normalized spelling.
+- **Jobs** ranks up to 200 active circle listings by the fraction of requested skills you have. Explore recurring skill gaps and check the original opening before applying. Members post listings manually for 1–60 days. Employers and links are unverified.
+- **Projects** lets a partner accept an invitation, work through tasks and review a proposed outcome. Complete a task first. The other person must confirm the exact wording. Either member may delete the shared workspace. Leaving the circle removes its associated workspaces. Blocking hides shared workspaces and their resume entries.
+- **Build resume** assembles self-reported profile fields, linked contributions and mutually confirmed outcomes. The text download includes source labels, URLs and project IDs. Review the claims yourself. A downloaded copy remains on your device after server records change.
+
+**Wellbeing** is off by default. Check in once per UTC day or replace today's entry. The dashboard shows 30 days. Calm display is user-selected. Opening the enabled dashboard starts a local visible-time counter for this visit. Edit supportive reply starters locally. Support topics show seven-day counts of preset notes to opted-in users without handles. Selections are stored by account.
+
+Step imports need separate permission. Choose a daily JSON export such as `{"day":"2026-12-25","steps":3400}` using a date within the last 30 UTC days. There is no live device connection. Revoking step permission clears imports. Disabling Wellbeing erases all its stored entries from the active database. Entries otherwise persist beyond their dashboard display windows.
+
+Run `python check.py` for the API suite and `python ops/growth_check.py` with Playwright Chromium for the two-browser flow. Set CHROMIUM to use an installed browser. The PostgreSQL integration suite repeats collaboration and checks career visibility across two servers.
