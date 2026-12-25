@@ -516,7 +516,7 @@ function memoryView() {
       ${selected?button('cancelEdit','Cancel'):''}</div></form>
       <p class="body"><small>Editing or forgetting removes pending drafts using this memory. Published posts remain visible. Use sample data on this local server.</small></p>
     </article>
-    <article><h2>${tr('Writing preferences')}</h2><form id="tone">
+    <article><h2>${tr('Writing preferences')}</h2>${journal.learned?`<p>Learned tone · ${esc(journal.learned.tone)} until ${when(journal.learned.expires)}. While enabled, this overrides the preference below. Manage it in Twin.</p>`:''}<form id="tone">
       <label>Assisted drafts <select name="tone">${options(['Neutral','Warm','Direct','Professional'],journal.tone)}</select></label>
       <label><input type="checkbox" name="paused" ${journal.paused?'checked':''}> Pause memory and tone</label>
       <p><small>Pausing removes pending drafts that include memory details. Discovery has its own controls.</small></p>
@@ -545,7 +545,7 @@ function memoryView() {
 function memoryOptions() {
   if(journal.paused) return '<small>Memory is paused.</small>'
   const cards=journal.cards.filter(c=>c.expires*1000>Date.now() && (!c.scope || c.scope===circle.id))
-  return `<details><summary>Include saved details · ${esc(journal.tone)} tone</summary>
+  return `<details><summary>Include saved details · ${esc(journal.learned?.tone||journal.tone)} tone</summary>
     <small>Check Twin assistance above. Selected details appear word for word in the post. Choose up to three.</small>
     ${home.generation?'<label><input type="checkbox" name="ground"> Send only the checked details to the server’s local model for this draft. They will also be appended to the post.</label>':''}
     ${cards.map(c=>`<label><input type="checkbox" name="memory" value="${c.id}"> ${esc(c.kind)} · ${esc(c.detail)}</label>`).join('') ||
@@ -994,7 +994,7 @@ async function act(action,id) {
       if(!confirm('Forget this memory and remove pending drafts using it?')) return
       await api('memory/'+id,undefined,'DELETE');break
     case 'clearCards':
-      if(!confirm('Clear all memories, tone, activity and linked pending drafts? Published posts will stay.'))return
+      if(!confirm('Clear all memories, learned tone, preferences, activity and linked pending drafts? Published posts will stay.'))return
       await api('memory',undefined,'DELETE');editing=null;break
     case 'chat':thread=id;break
     case 'rotate':

@@ -267,7 +267,7 @@ def forget_memory(mid: str, user: User, db: Db):
 @app.delete("/api/memory")
 def clear_memory(user: User, db: Db):
     with db:
-        for table in ("memories", "memory_settings", "memory_events"):
+        for table in ("memories", "memory_settings", "memory_events","twin_styles"):
             db.execute(f"DELETE FROM {table} WHERE owner=?", (user,))
     return {}
 

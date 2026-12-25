@@ -46,7 +46,11 @@ def dashboard(db, user):
             WHERE owner=? ORDER BY rowid DESC""", (user,))
         events = db.execute("""SELECT action,created FROM memory_events
             WHERE owner=? ORDER BY rowid DESC""", (user,))
-        return dict(settings(db,user), cards=list(map(dict,cards)), events=list(map(dict,events)))
+        result=dict(settings(db,user),cards=list(map(dict,cards)),events=list(map(dict,events)))
+        style=db.execute("SELECT tone,expires FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+        if style:
+            result["learned"]=dict(style)
+        return result
 
 
 def save(db, user, data, previous=None):
