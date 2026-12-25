@@ -62,6 +62,8 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 ## 7 · Creative Studio and short-form media
 
+[Studio guide](README.md#phase-7--creative-studio) · Private test build. Local image model validation and independent likeness verification remain open. Cloning is disabled.
+
 - Add text-to-image and text-to-video tools, assisted photo and video editing, reels, short video playback, automatic reel creation, carousel generation and scheduled publishing.
 - Require verified subject consent and revocation procedures for face or voice cloning. Label synthetic media, provide rights and abuse reporting, and enforce render budgets.
 

@@ -136,6 +136,8 @@ def feed(db,user,mode,q,folder,pid):
         args.append(pid)
     elif mode=="saved":
         sql+=" AND s.folder IS NOT NULL"
+    elif mode=="reels":
+        sql+=" AND p.kind='Reel'"
     elif mode=="events":
         sql+=" AND t.starts>unixepoch()"
     posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
@@ -170,6 +172,10 @@ def feed(db,user,mode,q,folder,pid):
         p.update(comments=[],counts={},mine="",going=False,total=0)
     if by_id:
         marks=",".join("?" for _ in by_id)
+        for a in rows(db,f"""SELECT p.post,p.alt,s.slot,s.mime FROM studio_projects p
+             JOIN studio_assets s ON s.project=p.id WHERE p.post IN ({marks}) AND s.slot>=0
+             AND p.state='published' ORDER BY s.slot""",*by_id):
+            by_id[a["post"]].setdefault("assets",[]).append(a)
         for table,fields in (("comments","id,body,created"),("reactions","emoji"),("attendance","post AS event")):
             records=db.execute(f"""SELECT post,owner,{fields} FROM {table} a WHERE post IN ({marks})
                 AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=a.owner)"""

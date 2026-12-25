@@ -28,6 +28,14 @@ def register(browser,name,width):
     return page
 
 
+def wait_media(page,condition):
+    for _ in range(100):
+        if page.evaluate(condition):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(condition)
+
+
 def exercise(browser):
     desktop=register(browser,"desktop4",1220)
     mobile=register(browser,"mobile4",360)
@@ -99,6 +107,44 @@ def exercise(browser):
     desktop.get_by_text("1 Going",exact=False).wait_for()
     desktop.keyboard.press("Tab")
     assert desktop.evaluate("document.activeElement.matches(':focus-visible')")
+    click(desktop,"Studio")
+    desktop.check("#studioBrief [value=Carousel]")
+    desktop.fill("#studioBrief [name=title]","City weekend")
+    desktop.fill("#studioBrief [name=brief]","Pack a sketchbook\nFind a quiet spot")
+    desktop.fill("#studioBrief [name=alt]","An abstract teal skyline")
+    desktop.check("#studioBrief [name=rights]")
+    click(desktop,"Save private brief")
+    click(desktop,"Render preview")
+    click(desktop,"Next →")
+    desktop.get_by_text("2 / 2",exact=True).wait_for()
+    desktop.fill(".project [name=due]",time.strftime("%Y-%m-%dT%H:%M",time.localtime(time.time()+86400)))
+    desktop.check(".project [name=approve]")
+    click(desktop,"Confirm publication")
+    click(desktop,"Cancel schedule")
+    desktop.check(".project [name=approve]")
+    click(desktop,"Confirm publication")
+    desktop.get_by_text("published",exact=True).wait_for()
+    mobile.select_option("#lang","en")
+    click(mobile,"Feed")
+    click(mobile,"Latest")
+    mobile.get_by_text("City weekend",exact=True).wait_for()
+    click(mobile,"Next →")
+    wait_media(mobile,"document.querySelector('figure:not([hidden]) img').naturalWidth>0")
+    assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    desktop.check("#studioBrief [value=Reel]")
+    desktop.fill("#studioBrief [name=title]","Short reel")
+    desktop.fill("#studioBrief [name=brief]","Scene one\nScene two")
+    desktop.fill("#studioBrief [name=alt]","Two illustrated scenes")
+    desktop.check("#studioBrief [name=rights]")
+    click(desktop,"Save private brief")
+    click(desktop,"Render preview")
+    desktop.check(".project [name=approve]")
+    click(desktop,"Confirm publication")
+    click(mobile,"Reels")
+    wait_media(mobile,"document.querySelector('video')?.duration>5")
+    mobile.locator("video").evaluate("v=>{v.currentTime=3.25; v.muted=true; return v.play()}")
+    wait_media(mobile,"document.querySelector('video').currentTime>3.3")
+    print("Studio schedule cancellation, carousel, reel playback and seeking passed")
     assert not errors, errors
 
 

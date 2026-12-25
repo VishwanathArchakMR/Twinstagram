@@ -6,6 +6,7 @@ import time
 import database
 import discovery
 import automation
+import studio
 
 
 def enqueue(db, pid):
@@ -51,5 +52,6 @@ if __name__ == "__main__":
         with database.connect(path) as conn:
             worked = automation.process(conn)
             worked = process(conn) or worked
+            worked = studio.process(conn) or worked
         if not worked:
             time.sleep(1)

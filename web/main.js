@@ -96,7 +96,7 @@ const words={
   'Shared post':['ಹಂಚಿದ ಪೋಸ್ಟ್','साझा पोस्ट'],'End of feed':['ಫೀಡ್ ಮುಗಿದಿದೆ','फ़ीड समाप्त'],
   'Circle members only':['ವಲಯದ ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ','केवल समूह सदस्यों के लिए']
 }
-const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',latest:'Latest',events:'Events',saved:'Saved'}[k]||k)
+const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',latest:'Latest',events:'Events',reels:'Reels',saved:'Saved'}[k]||k)
 const control=(action,label,id='',selected=false)=>button(action,tr(label),id,selected?'active':'')
 const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
 function resetFeed(){
@@ -126,17 +126,109 @@ function momentForm(kind){
   ${kind==='Event'?`<label>${tr('Starts')}<input type="datetime-local" name="starts" required></label>`:''}
   <button class="primary">${tr('Publish')}</button> <small>${tr('Circle members only')}</small></form></details>`
 }
+let workspace
+function gallery(p,assets,source=false){
+  if(!assets.length)return ''
+  const group='gallery-'+p.id+(source?'-original':'')
+  const lines=(p.brief||p.body).split('\n').filter(s=>s.trim())
+  const alt=p.alt||assets[0].alt
+  return `<div class="gallery" id="${group}" role="region" aria-label="${source?'Source':'Preview'} · ${esc(p.title||p.topic)}">
+    <div class="slides">${assets.map((a,i)=>{
+      const url='/api/studio/'+p.id+'/asset/'+a.slot
+      const description=esc(alt+' · '+lines[i%lines.length])
+      return `<figure ${i?'hidden':''}>
+      ${a.mime.startsWith('video/')?`<video controls playsinline preload="metadata" aria-label="${description}" src="${url}"></video>`:
+      `<img loading="lazy" src="${url}" alt="${description}">`}
+      <figcaption>${a.mime.startsWith('video/')?'Video · ':''}${esc(alt)}</figcaption></figure>`
+    }).join('')}</div>
+    ${assets.length>1?`<div class="row">${button('previousSlide','← Previous',group)}<span aria-live="polite">1 / ${assets.length}</span>${button('nextSlide','Next →',group)}</div>`:''}
+    <small>${source?'Submitted source':p.engine==='AI'?'AI-generated background · Synthetic media':p.engine==='Edited'?'Edited media':'Synthetic media'}</small>
+    </div>`
+}
+function showProject(p){
+  const own=p.owner===home.name
+  const outputs=p.assets.filter(a=>a.slot>=0)
+  const originals=p.assets.filter(a=>a.slot<0).reverse()
+  const subject=p.subject===home.name
+  return `<article class="project" id="project-${p.id}" tabindex="-1">
+    <div class="row"><span class="tag">${esc(p.state)}</span><small>${esc(p.kind)} · ${esc(p.look)} · @${esc(p.owner)}</small></div>
+    <h2>${esc(p.title)}</h2><p class="body">${esc(p.brief)}</p>
+    <p>Audience · <b>${esc(p.audience)}</b></p>
+    ${p.subject?`<p>Subject · @${esc(p.subject)} · ${p.approved?'Approved '+when(p.approved):'Awaiting permission'}</p>`:''}
+    ${p.start_at?`<p>Trim from ${p.start_at}s</p>`:''}
+    ${gallery(p,outputs)}
+    ${originals.length?`<details ${p.state==='waiting'?'open':''}><summary>Source media</summary>${gallery(p,originals,true)}</details>`:''}
+    ${p.state==='waiting'&&subject?`<p>Approve the source, brief and circle above for this project only. Withdraw at any time.</p>${button('releaseStudio','Verify and approve use',p.id,'primary')}`:''}
+    ${own&&['draft','failed'].includes(p.state)?`<div class="row">${button('renderStudio','Render preview',p.id,'primary') +button('queueStudio','Queue render',p.id)}</div>`:''}
+    ${p.state==='failed'?'<p>Render failed. Check the source, model and daily budget.</p>':''}
+    ${['rendering','queued'].includes(p.state)?'<p>Refresh to check progress.</p>':''}
+    ${p.state==='scheduled'?`<p>Scheduled for ${when(p.due)}</p>${own?button('cancelStudio','Cancel schedule',p.id):''}`:''}
+    ${own&&p.state==='ready'?`<form id="review-${p.id}" data-project="${p.id}">
+      <label>Schedule in local time, or leave empty to publish now<input type="datetime-local" name="due"></label>
+      <label><input type="checkbox" name="approve" required> I reviewed the preview, description and audience.</label>
+      <button class="primary">Confirm publication</button></form>`:''}
+    <div class="row">${p.state==='published'?button('viewStudio','View post',p.id):''}
+    ${button('withdrawStudio',subject?'Revoke and remove':'Delete project',p.id)}</div>
+    </article>`
+}
+function studioView(){
+  const {projects,ai}=workspace
+  return `<div class="hero studioHero"><small>Creative Studio</small><h1>Make a story.</h1>
+    <p>Turn a short brief into a poster, a carousel or a silent vertical reel.</p></div>
+    <div class="grid studioGrid"><article><h2>New project</h2>
+    <form id="studioBrief">
+      <fieldset class="formats"><legend>Format</legend>${['Poster','Carousel','Reel'].map((k,i)=>`<label><input type="radio" name="kind" value="${k}" ${i?'':'checked'}>${k}</label>`).join('')}</fieldset>
+      <label>Circle<select name="circle">${home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
+      <label>Title<input name="title" required maxlength="42" placeholder="Weekend sketch walk"></label>
+      <label>Brief<textarea name="brief" required maxlength="804" placeholder="Meet at the lake&#10;Draw the skyline&#10;Share your sketches"></textarea></label>
+      <small>One line for a poster. Use up to five lines of 160 characters for slides or scenes. Each reel scene lasts three seconds.</small>
+      <label>Accessible description<input name="alt" maxlength="400" required placeholder="Describe the visuals for someone who cannot see them"></label>
+      <label>Palette and filter<select name="look"><option>Lagoon</option><option>Sunset</option><option>Indigo</option><option>Mono</option></select></label>
+      <details><summary>Add or edit media</summary>
+      <label>Up to five photos or one video · 2 MiB total<input name="source" type="file" multiple accept="image/jpeg,image/png,video/mp4,video/webm"></label>
+      <small>Photos are cropped and enhanced. Video is cropped vertically, filtered and muted. Only the first 15 seconds after the trim point are kept.</small>
+      <label>Start at second<input type="number" min="0" max="120" name="start_at" value="0"></label>
+      <label>Depicted member’s handle, if applicable<input name="subject" placeholder="handle without @" pattern="[a-z0-9_]{3,24}"></label>
+      <small>The named member can review the original source and revoke permission at any time. Only one subject is supported.</small>
+      <label><input type="checkbox" name="synthetic"> My source contains synthetic media</label></details>
+      ${ai?'<label><input type="checkbox" name="ai"> Generate a background from my brief using the server’s local image model. Text only.</label>':''}
+      <label><input type="checkbox" name="rights" required> I hold the rights and have identified any person depicted. No face or voice cloning.</label>
+      <button class="primary">Save private brief</button>
+      <p><small>20 renders per day. A preview stays private until you approve publication.</small></p>
+    </form></article>
+    <section><h2>Projects · ${projects.length}</h2>${projects.map(showProject).join('')||'<article>Your previews and requests for permission will appear here.</article>'}</section></div>`
+}
+async function saveBrief(form,data){
+  const files=[...form.elements.source.files]
+  if(files.length>5||files.reduce((n,f)=>n+f.size,0)>2097152)throw Error('Use up to five files totaling 2 MiB.')
+  const lines=data.brief.split('\n').filter(s=>s.trim())
+  const count=Math.max(lines.length,files.length)
+  if(count>5||lines.some(s=>s.length>160)||(!lines.length))throw Error('Use one to five lines, with at most 160 characters per line.')
+  if(data.kind==='Poster'&&count>1)throw Error('Use one line and at most one image for a poster.')
+  if(data.kind==='Carousel'&&count<2)throw Error('Use two or more lines or photos for a carousel.')
+  const sources=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onerror=()=>reject(reader.error)
+    reader.onload=()=>resolve({mime:file.type,data:reader.result.split(',')[1]})
+    reader.readAsDataURL(file)
+  })))
+  delete data.source
+  return api('studio/brief',{...data,sources,subject:data.subject.trim()||null,start_at:+data.start_at,
+    ai:!!data.ai,synthetic:!!data.synthetic,rights:!!data.rights})
+}
+
 function feedCard(p){
   const own=p.author===home.name
   return `<article class="post" data-expires="${p.expires||''}">
     <div class="row"><span class="tag">${esc(tr(p.kind))}</span><b>${esc(p.title)}</b><small>${when(p.published)}</small></div>
     <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}</small>
     <p class="body">${esc(p.body)}</p>
+    ${p.assets?gallery(p,p.assets):''}
     ${p.expires?`<p>${tr('Expires')} · ${when(p.expires)}</p>`:''}
     ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
       ${p.starts*1000>Date.now()?control('rsvp',p.going?'Cancel RSVP':'Going',p.id,p.going):''}</div>`:''}
     <div class="row">${['Thanks','Support','Celebrate'].map(r=>control('react',tr(r)+' '+(p.counts[r]||0),p.id+':'+r,p.mine===r)).join('')}
-    ${control('share','Copy link',p.id)}${own?control('delete','Delete',p.id):control('report','Report',p.id)}</div>
+    ${control('share','Copy link',p.id)}${own?control('delete','Delete',p.id):control('report',p.assets?'Report rights or abuse':'Report',p.id)}</div>
     ${p.expires?'':`<details><summary>${tr('Collection')} ${esc(p.folder||'')}</summary>
       <form class="inline" data-post="${p.id}" data-op="save"><input name="value" aria-label="${tr('Collection')}" required maxlength="40" value="${esc(p.folder||'')}">
       <button>${tr('Save')}</button>${p.folder?control('unsave','Remove',p.id):''}</form></details>`}
@@ -148,7 +240,7 @@ function feedView(){
   const {folders,trends}=socialData
   const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
-    <div class="row">${['personal','latest','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
+    <div class="row">${['personal','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
     ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
     ${!pid?`<form id="search"  class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="# …" maxlength="100"><button>${tr('Search')}</button></form>
     ${q?control('tag','Clear'):''}
@@ -197,6 +289,7 @@ function button(action,title,id='',style='') {
 }
 function login(register=false) {
   globalThis.liveChat?.stop()
+  workspace=null
   socialData=null
   safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
@@ -226,6 +319,7 @@ async function refresh() {
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
+  if (tab === 'Studio') workspace=await api('studio')
   if (tab === 'Twin') {twin = await api('twin');twin.intelligence=await api('intelligence')}
   if (tab === 'Canvas') posts = await api('circles/'+circle.id)
   if (tab === 'Inbox' && thread) {
@@ -240,10 +334,10 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav>${['Feed','People','Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Feed'?feedView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+    ${tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
   if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
@@ -524,6 +618,18 @@ function inbox() {
 async function submit(form) {
   const entries = [...new FormData(form)]
   const data = Object.fromEntries(entries)
+  if(form.id==='studioBrief'){
+    const result=await saveBrief(form,data)
+    await refresh()
+    $('project-'+result.id)?.focus()
+    return
+  }
+  if(form.dataset?.project){
+    const due=data.due?new Date(data.due).getTime()/1000:null
+    if(due && (due<=Date.now()/1000||due>Date.now()/1000+2592000))throw Error('Choose a future time in the next 30 days.')
+    await api('studio/'+form.dataset.project+'/review',{approve:!!data.approve,due})
+    return refresh()
+  }
   if(form.dataset?.post){
     await api('social/'+form.dataset.post+'/'+form.dataset.op,data.value,'POST')
     return refresh()
@@ -603,6 +709,25 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'previousSlide':case 'nextSlide':{
+      const group=$(id)
+      const slides=[...group.querySelectorAll('figure')]
+      const index=(slides.findIndex(f=>!f.hidden)+(action==='nextSlide'?1:-1)+slides.length)%slides.length
+      slides.forEach((f,i)=>f.hidden=i!==index)
+      group.querySelector('span').textContent=(index+1)+' / '+slides.length
+      return
+    }
+    case 'renderStudio':case 'queueStudio':
+      $('notice').textContent='Preparing your preview…'
+      try{await api('studio/'+id+'/render'+(action==='queueStudio'?'?queue=true':''),{})}
+      finally{$('notice').textContent=''}
+      await refresh();$('project-'+id)?.focus();return
+    case 'cancelStudio':await api('studio/'+id+'/review',{approve:false});break
+    case 'releaseStudio':await api('studio/'+id+'/release',await proof());break
+    case 'withdrawStudio':
+      if(!confirm('Remove the project, its schedule and any published post?'))return
+      await api('studio/'+id,undefined,'DELETE');break
+    case 'viewStudio':resetFeed();pid=id;tab='Feed';break
     case 'retrieve':{
       const fields=$('compose').elements
       const query=[fields.topic.value,fields.body.value].join(' ').trim()

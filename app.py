@@ -13,6 +13,7 @@ import discovery
 import memory
 import live
 from fastapi import WebSocket, BackgroundTasks
+import studio
 import social
 import trust
 import federation
@@ -379,7 +380,7 @@ def canvas(cid: str, user: User, db: Db):
             AND (mine.kind,p.kind) IN (('Request','Offer'),('Offer','Request'))
             AND p.author!=mine.author) AS matched
         FROM visible_posts p LEFT JOIN intros i ON i.post=p.id AND i.guest=?
-        WHERE p.circle=? AND p.kind NOT IN ('Story','Event') AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=? AND target=p.author)
+        WHERE p.circle=? AND p.kind NOT IN ('Story','Event','Poster','Carousel','Reel') AND NOT EXISTS (SELECT 1 FROM excluded WHERE owner=? AND target=p.author)
         ORDER BY p.published DESC,p.rowid DESC LIMIT 20""",(user,user,cid,user))]
 
 
@@ -694,6 +695,9 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
     with db:
         db.execute("BEGIN IMMEDIATE")
         if action=="block":
+            for project in trust.rows(db,"""SELECT id,post FROM studio_projects
+                 WHERE (owner=? AND subject=?) OR (owner=? AND subject=?)""",user,target,target,user):
+                studio.remove(db,project)
             trust.ensure(target!=user and db.execute("SELECT 1 FROM users WHERE name=?",(target,)).fetchone())
             for table,a,b in (("friendships","sender","recipient"),("following","owner","target")):
                 db.execute(f"DELETE FROM {table} WHERE ({a}=? AND {b}=?) OR ({a}=? AND {b}=?)",(user,target,target,user))
@@ -782,7 +786,7 @@ def unlink(cid: str,user: User,db: Db):
 
 
 @app.get("/api/social")
-def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved"]="personal",
+def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels"]="personal",
                 q: str="", folder: str="", pid: str=""):
     with db:
         db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
@@ -820,6 +824,60 @@ def remove_comment(comment: str,user: User,db: Db):
         require(db.execute("""DELETE FROM comments WHERE id=? AND
             (owner=? OR post IN (SELECT id FROM posts WHERE author=?))""",(comment,user,user)).rowcount)
     return {}
+
+
+@app.get("/api/studio")
+def studio_list(user: User,db: Db):
+    db.execute("BEGIN")
+    return studio.listing(db,user)
+
+
+@app.post("/api/studio/brief")
+def studio_brief(data: studio.Brief,user: User,db: Db):
+    return studio.create(db,user,data)
+
+
+@app.post("/api/studio/{project}/release")
+def studio_release(project: str,data: Proof,user: User,db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        confirm(db,user,data)
+        return studio.release(db,user,project)
+
+
+@app.post("/api/studio/{project}/render")
+def studio_render(project: str,user: User,db: Db,queue: bool=False):
+    return studio.render(db,user,project,queue)
+
+
+@app.post("/api/studio/{project}/review")
+def studio_review(project: str,data: studio.Review,user: User,db: Db):
+    return studio.review(db,user,project,data)
+
+
+@app.delete("/api/studio/{project}")
+def studio_withdraw(project: str,user: User,db: Db):
+    return studio.withdraw(db,user,project)
+
+
+@app.get("/api/studio/{project}/asset/{slot}")
+def studio_asset(project: str,slot: int,user: User,db: Db,request: Request):
+    import re
+    mime,raw=studio.asset(db,user,project,slot)
+    size=len(raw)
+    headers={"Accept-Ranges":"bytes"}
+    interval=request.headers.get("range")
+    if not interval:
+        return Response(raw,media_type=mime,headers=headers)
+    match=re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})",interval)
+    if match and any(match.groups()):
+        first,last=match.groups()
+        lo=int(first) if first else max(0,size-int(last))
+        hi=min(size-1,int(last)) if first and last else size-1
+        if lo<=hi:
+            headers["Content-Range"]=f"bytes {lo}-{hi}/{size}"
+            return Response(raw[lo:hi+1],status_code=206,media_type=mime,headers=headers)
+    return Response(status_code=416,headers={"Content-Range":f"bytes */{size}"})
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

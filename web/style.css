@@ -124,3 +124,20 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 .permission p{margin:8px 0}
 .permission button{margin:6px}
 #retrieved p{margin:8px 0;padding:10px;background:var(--soft);border-radius:12px}
+.studioHero{background:linear-gradient(110deg,#251e45,#533265 68%,#b34e58)}
+.studioHero:before,.studioHero:after{width:40%;height:260px;right:2%;top:-25%;border-width:5px}
+.studioGrid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.studioGrid select{width:100%}
+.formats{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:10px 0;min-width:0}
+.formats label{flex:1;display:flex;align-items:center;gap:5px;padding:10px;border:1px solid var(--line);border-radius:12px;margin:0}
+.formats input{width:auto;margin:0;accent-color:var(--green)}
+.formats label:has(:checked){background:var(--soft);border-color:var(--green);color:var(--ink)}
+.project h2,.project .row,.studioGrid details,.gallery{margin:14px 0}
+.gallery figure{margin:0}
+.gallery img,.gallery video{display:block;max-width:100%;max-height:65vh;object-fit:contain;background:#142225;border-radius:14px;margin:auto}
+.gallery video{width:100%;aspect-ratio:9/16}
+.gallery .row{justify-content:center;gap:8px;margin:10px 0}
+.gallery figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.gallery small{font-weight:700}
+#studioBrief textarea{min-height:125px}
+@media(max-width:760px){.studioGrid{grid-template-columns:minmax(0,1fr)}.gallery .row button{padding:10px 8px}}

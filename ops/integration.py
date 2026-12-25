@@ -134,6 +134,22 @@ def run():
         assert not a.get("/api/intelligence").raise_for_status().json()["grants"]
         assert a.post("/api/intelligence/search/"+cid,json={"query":"Translation"}).raise_for_status().json()
         print("PostgreSQL Twin retrieval and once-only automation passed")
+        brief=dict(title="Illustration",brief="Join us",alt="Green landscape",
+                   kind="Poster",look="Lagoon",circle=cid,rights=True)
+        key=a.post("/api/studio/brief",json=brief).raise_for_status().json()["id"]
+        project="/api/studio/"+key
+        a.post(project+"/render?queue=true").raise_for_status()
+        with database.connect(None) as db:
+            assert worker.studio.process(db)
+        assert b.get(project+"/asset/0").status_code==404
+        a.post(project+"/review",json={"approve":True,"due":int(time.time())+300}).raise_for_status()
+        with database.connect(None) as db:
+            with db:
+                db.execute("UPDATE studio_projects SET due=1 WHERE id=?",(key,))
+            assert worker.studio.process(db)
+            assert not worker.studio.process(db)
+        assert b.get(project+"/asset/0").raise_for_status().headers["content-type"]=="image/jpeg"
+        print("PostgreSQL studio render and scheduled publication passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

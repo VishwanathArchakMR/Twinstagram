@@ -159,3 +159,24 @@ Run `python check.py` and `CHROMIUM=/path/to/chrome python ops/live_check.py` wi
 **Evaluation.** Run `python check.py` for ownership, memory exclusion, disclosure sentinels, expiry, blocking, concurrent workers and queued cancellation. Run `python ops/evaluate.py` for 12 synthetic retrieval pairs, three tone examples and three template fact checks. English, Kannada and Hindi probes check script and numbers, not full translation quality or factual entailment. This is a regression set, not independent validation.
 
 For live checks, configure TWIN_MODEL and TWIN_EMBED_MODEL locally and run `python ops/evaluate.py --live`. For an already trained candidate set TWIN_TUNED_MODEL and add `--comparison /private/held-out.jsonl`. Supply 1–50 approved examples with fields `consent` (true), `body`, `fact`, `required` and `forbidden`. Keep the file outside the repository. Compare base retrieval, tuned generation alone and tuned retrieval on the same held-out examples. The command reports aggregate exact-string hits, prohibited-string hits and mean response latency. It does not train a model.
+
+## Phase 7 · Creative Studio
+
+Choose **Studio** after joining a circle. Save a title, visual description, palette, audience and up to five lines of copy. The title and brief accompany the published media as readable text. Each project is immutable so its release and final approval refer to the same source and audience. Create a fresh brief for a revision.
+
+- **Poster** creates one typographic design. With no source, the built-in renderer draws a landscape from the brief. With a JPEG or PNG, it crops the photo and adjusts contrast and color.
+- **Carousel** uses two to five slides. Supply lines of copy, photos or both. When the counts differ, the shorter list repeats. Viewers can move through the slides using keyboard-accessible controls.
+- **Reel** generates silent 540 × 960 MP4 slideshows at three seconds per scene. Alternatively, submit one MP4 or WebM clip to select a start time, crop, filter and mute up to 15 seconds. The feed has a Reels view, native playback controls, descriptions and range requests. The original soundtrack is omitted.
+- For the optional AI background, start a trusted local Stable Diffusion WebUI-compatible service at 127.0.0.1:7860 and set TWIN_STUDIO_AI=1 in the API and worker environments. Explicitly selecting this option sends only the brief to the local text-to-image endpoint. It generates one background. Video is assembled with FFmpeg. The default graphics renderer needs no model. Test the configured model and content controls before enabling this on a shared deployment.
+
+Choose **Render preview** for an immediate render or **Queue render** to let the worker handle it. Review the actual output, accessible description and audience before publishing. To schedule, enter a local time within 30 days. Run `python worker.py` against the same database for unattended renders and publication. **Cancel schedule** keeps a private preview. **Delete project** removes the sources, renders, pending work and linked publication. Current and future circle members can see published posts. Previously downloaded copies can outlive deletion.
+
+### Consent and safety
+
+Use only material you have rights to use. For a depicted person, enter their handle before saving. The project supports one declared subject who must belong to the same circle. They see the original source and brief in Studio and confirm using their account password and any configured authenticator. Original video sources may include audio. The subject can withdraw before, during or after rendering and publication. A withdrawn project cannot store or publish a late render result. Blocking between creator and subject or removing either member withdraws the project.
+
+This check establishes control of the named account. It cannot prove who appears in an upload or identify an undeclared subject. Face and voice cloning are disabled. AI and graphic outputs carry synthetic labels. Declare synthetic uploads explicitly. Use **Report rights or abuse** in Feed to file a moderation report.
+
+Each account has 20 render attempts in a rolling day, 15 saved briefs per hour, 30 retained projects and a 2 MiB total source limit per project. Assets are database-backed for the private build. Use trusted test media until isolated transcoding, content scanning, durable object storage and real-device validation are available. The embedded raster font has limited script coverage. The original Unicode text remains available beside the media.
+
+Run `python check.py` and the browser exercise in `ops/social_check.py`. The tests cover render quotas, simulated AI responses, approval, cancellation, source access, withdrawal, playback and seeking. PostgreSQL scheduling is exercised by `ops/integration.py` on a disposable database.

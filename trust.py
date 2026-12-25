@@ -68,6 +68,7 @@ def export(db,user,token):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
     for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
+    data["studio"]=rows(db,"SELECT * FROM studio_projects WHERE owner=? OR subject=?",user,user)
     data["live_messages"]=rows(db,"SELECT * FROM live_messages WHERE author=?",user)
     data["receipts"]=rows(db,"SELECT room,seen FROM chat_presence WHERE owner=?",user)
     data["friendships"]=rows(db,"SELECT * FROM friendships WHERE sender=? OR recipient=?",user,user)
@@ -81,6 +82,7 @@ def evict(db,cid,target):
     db.execute("DELETE FROM chat_presence WHERE owner=? AND room=?", (target,"g."+cid))
     for table in ("comments","saved","attendance","reactions"):
         db.execute(f"DELETE FROM {table} WHERE owner=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
+    db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM studio_projects WHERE circle=? AND subject=?)",(cid,target))
     db.execute("DELETE FROM posts WHERE circle=? AND author=?",(cid,target))
     db.execute("DELETE FROM intros WHERE guest=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
     db.execute("DELETE FROM members WHERE circle=? AND name=?",(cid,target))
@@ -96,6 +98,7 @@ def erase(db,user):
             s3.delete_object(Bucket=bucket,Key=obj)
     db.execute("DELETE FROM sessions WHERE name=?",(user,))
     db.execute("DELETE FROM challenges WHERE owner=?",(user,))
+    db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM studio_projects WHERE subject=?)",(user,))
     db.execute("DELETE FROM posts WHERE author=?",(user,))
     db.execute("DELETE FROM intros WHERE guest=?",(user,))
     db.execute("DELETE FROM members WHERE name=?",(user,))
