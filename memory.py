@@ -129,3 +129,16 @@ def consolidate(db,user):
         if removed:
             log(db,user,f"Removed {removed} duplicate memories")
     return dict(removed=removed)
+
+
+def renew(db,user,mid):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        updated=db.execute("""UPDATE memories SET expires=unixepoch()+2592000
+            WHERE id=? AND owner=? AND expires>unixepoch() AND expires<=unixepoch()+604800
+            AND (scope IS NULL OR EXISTS(SELECT 1 FROM members WHERE name=? AND circle=memories.scope))""",
+            (mid,user,user))
+        if not updated.rowcount:
+            raise HTTPException(409,"Only active details expiring this week can be renewed.")
+        log(db,user,"Renewed one memory for 30 days")
+    return {}

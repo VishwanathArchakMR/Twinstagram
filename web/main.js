@@ -521,7 +521,7 @@ function memoryView() {
       ${journal.cards.map((c,i)=>`<article data-card-index="${i}"><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
         <p class="body">${esc(c.detail)}</p>
         <p><small>${c.pending?c.pending+' linked pending draft(s) · ':''}${expiresSoon(c)?'Review soon · ':''}Expires ${when(c.expires)}</small></p>
-        <div class="row">${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
+        <div class="row">${expiresSoon(c)?button('renewCard','Keep for 30 days',c.id):''}${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
         '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
       <article><details><summary>${tr('Recent memory activity')}</summary>
         ${journal.events.map(e=>`<p>${esc(e.action)}<br><small>${new Date(e.created*1000).toLocaleString()}</small></p>`).join('') || 'No activity yet.'}
@@ -967,6 +967,9 @@ async function act(action,id) {
     case 'tab':resetFeed();tab=id;thread=null;editing=null;break
     case 'editCard':editing=id;render();$('card').scrollIntoView({block:'nearest'});return
     case 'cancelEdit':editing=null;render();return
+    case 'renewCard':
+      if(!confirm('Keep this detail until 30 days from today? Its audience stays the same.'))return
+      await api('memory-tools/renew/'+id,{});break
     case 'forgetCard':
       if(!confirm('Forget this memory and remove pending drafts using it?')) return
       await api('memory/'+id,undefined,'DELETE');break

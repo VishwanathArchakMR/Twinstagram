@@ -483,6 +483,11 @@ def suggest_context(cid: str,data: intelligence.Search,user: User,db: Db):
     return intelligence.retrieve(db,user,cid,data.query)
 
 
+@app.post("/api/memory-tools/renew/{mid}")
+def renew_memory(mid: str,user: User,db: Db):
+    return memory.renew(db,user,mid)
+
+
 @app.post("/api/memory-tools/consolidate")
 def consolidate_memory(user: User,db: Db):
     return memory.consolidate(db,user)
