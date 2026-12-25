@@ -201,3 +201,9 @@ Run `python check.py` for the API suite and `python ops/growth_check.py` with Pl
 Open **Pocket** from the signed-in navigation. The installable web app has a private draft editor with optional offline storage, manual sync and conflict review. Copy into Canvas to preview a post. A billing simulator exercises a spending cap, renewal and cancellation with no real charges.
 
 The Expo project in [mobile](mobile/) is an Android and iOS companion for existing accounts, private draft sync and opt-in notifications. See the [private beta runbook](ops/BETA.md) for setup, measured local load, failover limits and remaining release gates. Public enrollment and live billing have not been launched.
+
+## Phase 10 · Orbit
+
+Open **Orbit** in the signed-in navigation and join a circle room. Move around the 5×5 board, change your avatar gesture and pin a short idea. The keyboard-accessible board works without WebGL. **Show 3D** adds a rotatable scene. Supported WebXR browsers can offer an immersive view. Headset and real-device validation remain open.
+
+Try a two-member vote, sign an original text card, verify it from the other account and export it before archiving. A one-hour connection can read one signed card. Revoking access stops subsequent requests. See [Orbit setup, limits and acceptance checks](ops/ORBIT.md).

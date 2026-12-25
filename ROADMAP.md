@@ -90,6 +90,8 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 ## 10 · Spatial experiences and portable ownership
 
+[Orbit pilot](ops/ORBIT.md) · Private circle implementation. Physical AR and VR validation and external integration review remain open.
+
 - Pilot AR/VR social spaces, shared spatial collaboration and interactive 3D avatars with accessible 2D alternatives.
 - Explore portable digital content ownership, decentralized identity, community governance and cross-platform integrations. Preserve revocation and keep private content off immutable public ledgers.
 

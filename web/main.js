@@ -338,7 +338,7 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav><a href="/pocket.html">Pocket</a>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav><a href="/orbit.html">Orbit</a><a href="/pocket.html">Pocket</a>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
     ${tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`

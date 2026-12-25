@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit · Twinstagram</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/orbit.css">
+<script type="module" src="/orbit.js"></script>
+</head>
+<body>
+<header><strong><span>∞</span> twinstagram</strong><a href="/">Back to Twinstagram</a></header>
+<main>
+<div class="row intro"><div><small>PRIVATE CIRCLES &nbsp; / &nbsp; ORBIT</small><h1>A room for ideas</h1></div>
+<div class="row"><select id="circle" aria-label="Circle"></select><button class="primary" id="join" disabled>Join room</button>
+<button hidden id="leave">Leave room</button></div></div>
+<p id="welcome">Join to share your handle, avatar and board position with your circle. Cards and decisions stay after you leave.</p>
+<p role="status" id="message"></p>
+<div id="room" hidden>
+<div class="layout">
+<article><div class="row"><h2>Shared board</h2>
+<button id="mode" hidden>Show 3D</button><button id="ar" hidden>Enter AR</button><button id="vr" hidden>Enter VR</button></div>
+<canvas id="scene" width="840" height="630" hidden aria-label="3D view of the shared board"></canvas>
+<div class="row" id="camera" hidden><button id="left">Rotate left</button><button id="right">Rotate right</button></div>
+<p>Choose a square to move. Each dot marks a card.</p>
+<div id="map" aria-label="Board positions"></div>
+<div class="row"><label>Avatar<select id="color"><option>Mint</option><option>Coral</option><option>Sky</option><option>Amber</option></select></label>
+<label>Gesture<select id="gesture"><option>Ready</option><option>Wave</option><option>Thinking</option><option>Celebrate</option></select></label></div>
+<ul id="people"></ul>
+<form id="add"><label>Idea at <b id="location"></b><textarea maxlength="240" required placeholder="What should we try together?"></textarea></label><button class="primary">Pin card</button></form>
+</article>
+<div><article><h2>Circle decisions</h2>
+<small>One vote per member. Change it until the proposer closes with at least two votes. A tie leaves things unchanged. Results are advisory.</small>
+<form id="propose"><label>Proposal<input required maxlength="240" placeholder="Meet on Saturdays?"></label><button>Start vote</button></form><div id="polls"></div>
+</article>
+<article><h2>Portable cards</h2>
+<p>Sign your own card with a fresh browser key. A signature links the exact text to a key. The server checks who pinned it.</p>
+<label>Signed JSON file<input id="file" type="file" accept=".json,application/json"></label>
+<div class="row"><button id="verifyFile">Verify file</button><button id="restore">Restore archived card</button></div>
+<p>Archive removes the server text and keeps a receipt. Save the file first. Erasing also removes the receipt.</p>
+</article>
+<article><h2>Connected services</h2>
+<p>Grant read access to a single signed card for up to one hour. Only share keys with trusted services. Revocation stops future reads. Existing copies remain.</p>
+<div id="keyBox" hidden><label>One-time display · bearer key<input id="secret" readonly></label><button id="hide">Hide key</button></div>
+<div id="links"></div></article></div>
+</div>
+<h2>Idea cards</h2><div class="cards" id="cards"></div>
+</div>
+</main>
+</body></html>

@@ -16,6 +16,7 @@ from fastapi import WebSocket, BackgroundTasks
 import studio
 import career
 import mobile_api
+import orbit
 import wellbeing
 import social
 import trust
@@ -1000,6 +1001,21 @@ def read_trial(user: User,db: Db):
 @app.post("/api/trial")
 def change_trial(data: mobile_api.Billing,user: User,db: Db):
     return mobile_api.trial(db,user,data)
+
+
+@app.get("/api/orbit/{cid}")
+def orbit_board(cid: str,request: Request,user: User,db: Db):
+    return orbit.board(db,cid,user,digest(request.cookies["sid"]))
+
+
+@app.post("/api/orbit/{cid}")
+def orbit_command(cid: str,data: orbit.Command,request: Request,user: User,db: Db):
+    return orbit.command(db,cid,user,digest(request.cookies["sid"]),data)
+
+
+@app.get("/api/connected-card")
+def connected_card(request: Request,db: Db):
+    return orbit.shared(db,request.headers.get("authorization",""))
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

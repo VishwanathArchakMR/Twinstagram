@@ -179,6 +179,22 @@ def run():
             plan=a.post("/api/trial",json=dict(action=action,revision=revision,ceiling=100)).raise_for_status().json()
         assert plan["spent"]==99 and not plan["active"]
         print("PostgreSQL offline conflict and simulated cancellation passed")
+        room="/api/orbit/"+cid
+        def command(client,action,**args):
+            return client.post(room,json=dict(action=action,**args)).raise_for_status().json()
+        command(a,"join",cell=4)
+        command(b,"join",cell=9)
+        command(a,"add",text="Shared board")
+        view=b.get(room).raise_for_status().json()
+        assert len(view["people"])==2 and view["cards"][0]["cell"]==4
+        poll=command(a,"propose",text="Continue?")["id"]
+        command(a,"yes",target=poll)
+        command(b,"yes",target=poll)
+        command(a,"close",target=poll)
+        assert b.get(room).raise_for_status().json()["polls"][0]["yes_count"]==2
+        command(b,"leave")
+        assert len(a.get(room).raise_for_status().json()["people"])==1
+        print("Two PostgreSQL instances agreed on Orbit state and decision")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()
