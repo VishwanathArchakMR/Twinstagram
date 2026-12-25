@@ -94,6 +94,38 @@ class MemoryFlow(unittest.TestCase):
         with patch.dict(os.environ,{"TWIN_MODEL":"test"}),patch("app.httpx.post", side_effect=revoke):
             self.assertEqual(self.draft().status_code,409)
 
+    def test_selective_removal(self):
+        pid=self.draft().json()["id"]
+        path="/api/memory-tools/forget"
+        self.assertEqual(self.owner.get("/api/memory").json()["cards"][0]["pending"],1)
+        self.assertEqual(self.peer.post(path,json={"ids":[self.mid]}).status_code,404)
+        self.assertEqual(self.owner.post(path,json={"ids":[self.mid,"~missing"]}).status_code,404)
+        self.assertEqual(self.owner.get("/api/memory").json()["cards"][0]["id"],self.mid)
+        self.owner.post(path,json={"ids":[self.mid]}).raise_for_status()
+        self.assertEqual(self.owner.post(f"/api/posts/{pid}/approve").status_code,404)
+
+    def test_renewal_window(self):
+        path="/api/memory-tools/renew/"+self.mid
+        self.assertEqual(self.peer.post(path).status_code,409)
+        self.owner.post(path).raise_for_status()
+        self.assertEqual(self.owner.post(path).status_code,409)
+        with closing(sqlite3.connect(DB)) as db, db:
+            db.execute("UPDATE memories SET expires=0 WHERE id=?",(self.mid,))
+        self.assertEqual(self.owner.post(path).status_code,409)
+
+    def test_reviewed_copies(self):
+        duplicate=self.owner.post("/api/memory",json=self.data).json()["id"]
+        path="/api/memory-tools/consolidate"
+        self.assertEqual(self.owner.post(path,json={"ids":[self.mid]}).status_code,409)
+        self.assertEqual(self.owner.post(path,json={"ids":[duplicate]}).json()["removed"],1)
+        self.assertEqual(self.owner.get("/api/memory").json()["cards"][0]["id"],self.mid)
+
+    def test_clear_style(self):
+        self.owner.post("/api/intelligence/style",json=dict(consent=True,samples=["Thanks!","Hello!"])).raise_for_status()
+        self.assertIn("learned",self.owner.get("/api/memory").json())
+        self.owner.delete("/api/memory").raise_for_status()
+        self.assertNotIn("learned",self.owner.get("/api/memory").json())
+
     def test_rate_limit(self):
         from app import digest
         bucket = digest("auth/testclient")
