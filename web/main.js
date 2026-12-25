@@ -76,7 +76,7 @@ const words={
   Feed:['ಫೀಡ್','फ़ीड'],People:['ಜನರು','लोग'],Canvas:['ಕ್ಯಾನ್ವಾಸ್','कैनवस'],Twin:['ಟ್ವಿನ್','ट्विन'],
   Memory:['ನೆನಪು','यादें'],Circles:['ವಲಯಗಳು','समूह'],Inbox:['ಸಂದೇಶಗಳು','संदेश'],Safety:['ಸುರಕ್ಷತೆ','सुरक्षा'],
   Refresh:['ಮರುಲೋಡ್','रीफ़्रेश'],'Sign out':['ಹೊರಬನ್ನಿ','साइन आउट'],personal:['ನಿಮಗಾಗಿ','आपके लिए'],
-  latest:['ಇತ್ತೀಚಿನ','नवीनतम'],events:['ಕಾರ್ಯಕ್ರಮಗಳು','कार्यक्रम'],saved:['ಉಳಿಸಿದವು','सहेजे गए'],
+  following:['ಅನುಸರಿಸುತ್ತಿರುವವರು','फ़ॉलो किए गए'],latest:['ಇತ್ತೀಚಿನ','नवीनतम'],events:['ಕಾರ್ಯಕ್ರಮಗಳು','कार्यक्रम'],saved:['ಉಳಿಸಿದವು','सहेजे गए'],
   Search:['ಹುಡುಕಿ','खोजें'],Clear:['ತೆರವು','साफ़ करें'],Story:['ಕಥೆ','कहानी'],Event:['ಕಾರ್ಯಕ್ರಮ','कार्यक्रम'],
   Title:['ಶೀರ್ಷಿಕೆ','शीर्षक'],Details:['ವಿವರಗಳು','विवरण'],Publish:['ಪ್ರಕಟಿಸಿ','प्रकाशित करें'],Starts:['ಆರಂಭ','शुरुआत'],
   Circle:['ವಲಯ','समूह'],Profile:['ಪ್ರೊಫೈಲ್','प्रोफ़ाइल'],Name:['ಹೆಸರು','नाम'],Bio:['ಪರಿಚಯ','परिचय'],
@@ -97,7 +97,7 @@ const words={
   'Shared post':['ಹಂಚಿದ ಪೋಸ್ಟ್','साझा पोस्ट'],'End of feed':['ಫೀಡ್ ಮುಗಿದಿದೆ','फ़ीड समाप्त'],
   'Circle members only':['ವಲಯದ ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ','केवल समूह सदस्यों के लिए']
 }
-const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',latest:'Latest',events:'Events',reels:'Reels',saved:'Saved'}[k]||k)
+const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',following:'Following',latest:'Latest',events:'Events',reels:'Reels',saved:'Saved'}[k]||k)
 const control=(action,label,id='',selected=false)=>button(action,tr(label),id,selected?'active':'')
 const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
 function resetFeed(){
@@ -281,7 +281,7 @@ function feedView(){
   const {folders,trends}=socialData
   const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
-    <div class="row">${['personal','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
+    <div class="row">${['personal','following','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
     ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
     ${!pid?`<form id="search"><label>Circle<select name="scope"><option value="">All circles</option>
       ${home.circles.map(c=>`<option value="${esc(c.id)}" ${feedScope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>

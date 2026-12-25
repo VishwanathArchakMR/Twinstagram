@@ -162,6 +162,8 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
     if pid:
         sql+=" AND p.id=?"
         args.append(pid)
+    elif mode=="following":
+        sql+=" AND EXISTS(SELECT 1 FROM following f WHERE f.owner=m.name AND f.target=p.author)"
     elif mode=="saved":
         sql+=" AND s.folder IS NOT NULL"
     elif mode=="reels":
