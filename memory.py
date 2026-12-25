@@ -111,21 +111,25 @@ def append_context(body, cards):
     return body + "\n\n" + "\n".join(f"{labels[c['kind']]} — {c['detail']}" for c in cards)
 
 
-def consolidate(db,user):
+def consolidate(db,user,review=None):
     """Remove exact duplicate details only within the same kind and scope."""
     with db:
         db.execute("BEGIN IMMEDIATE")
         purge(db)
         seen=set()
-        removed=0
+        duplicates=[]
         cards=db.execute("""SELECT * FROM memories WHERE owner=?
             ORDER BY expires ASC,rowid ASC""",(user,)).fetchall()
         for card in cards:
             group=(card["scope"],card["kind"],card["detail"])
             if group in seen:
-                remove(db,user,card["id"])
-                removed+=1
+                duplicates.append(card["id"])
             seen.add(group)
+        if review is not None and set(review.ids)!=set(duplicates):
+            raise HTTPException(409,"Duplicates changed. Refresh to review them again.")
+        for mid in duplicates:
+            remove(db,user,mid)
+        removed=len(duplicates)
         if removed:
             log(db,user,f"Removed {removed} duplicate memories")
     return dict(removed=removed)
@@ -142,3 +146,8 @@ def renew(db,user,mid):
             raise HTTPException(409,"Only active details expiring this week can be renewed.")
         log(db,user,"Renewed one memory for 30 days")
     return {}
+
+
+class Selection(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    ids: list[str]=Field(min_length=1,max_length=24)

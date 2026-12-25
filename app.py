@@ -489,8 +489,8 @@ def renew_memory(mid: str,user: User,db: Db):
 
 
 @app.post("/api/memory-tools/consolidate")
-def consolidate_memory(user: User,db: Db):
-    return memory.consolidate(db,user)
+def consolidate_memory(user: User,db: Db,review: memory.Selection|None=None):
+    return memory.consolidate(db,user,review)
 
 
 @app.post("/api/intelligence/style")

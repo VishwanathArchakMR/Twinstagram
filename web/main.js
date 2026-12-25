@@ -482,6 +482,15 @@ function filterCards(){
 document.addEventListener('input',e=>{
   if(['cardSearch','cardKind','dueOnly'].includes(e.target.id))filterCards()
 })
+function duplicateCards(){
+  const seen=new Set()
+  return [...journal.cards].reverse().sort((a,b)=>a.expires-b.expires).filter(c=>{
+    const key=JSON.stringify([c.scope,c.kind,c.detail])
+    if(seen.has(key))return true
+    seen.add(key)
+    return false
+  })
+}
 function memoryView() {
   const selected = journal.cards.find(c=>c.id===editing)
   const options = (values,active) => values.map(v=>
@@ -512,7 +521,7 @@ function memoryView() {
       <p><small>Pausing removes pending drafts that include memory details. Discovery has its own controls.</small></p>
       <button>${tr('Save preferences')}</button></form></article>
     </div><div>
-      <h2>${tr('Saved details')}</h2>${journal.cards.length>1?button('consolidate','Remove exact duplicates'):''}
+      <h2>${tr('Saved details')}</h2>${duplicateCards().length?button('consolidate','Review duplicates · '+duplicateCards().length):''}
       ${journal.cards.length?`<article>
         <label>Search saved details<input id="cardSearch" type="search" autocomplete="off" maxlength="180"></label>
         <label>Category<select id="cardKind"><option value="">All categories</option>${options(['Goal','Skill','Project'])}</select></label>
@@ -859,8 +868,10 @@ async function act(action,id) {
       await api('studio/'+id,undefined,'DELETE');break
     case 'viewStudio':resetFeed();pid=id;tab='Feed';break
     case 'consolidate':{
-      if(!confirm('Remove exact duplicates in each category and circle? The earliest expiry stays. Drafts linked to removed copies will be deleted.'))return
-      const result=await api('memory-tools/consolidate',{})
+      const copies=duplicateCards()
+      const list=copies.map(c=>c.kind+' · '+c.detail+' · Linked drafts '+c.pending).join('\n')
+      if(!confirm('Remove these duplicates? The earliest expiry stays in each circle and category. Linked pending drafts will be deleted.\n'+list))return
+      const result=await api('memory-tools/consolidate',{ids:copies.map(c=>c.id)})
       $('notice').textContent='Duplicate memories removed · '+result.removed
       break
     }
