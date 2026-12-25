@@ -147,7 +147,7 @@ def tags(text):
     return result
 
 
-def feed(db,user,mode,q,folder,pid,page=0):
+def feed(db,user,mode,q,folder,pid,page=0,scope=""):
     peers=people(db,user)
     me=db.execute("SELECT display,bio FROM profiles WHERE owner=?",(user,)).fetchone()
     result=dict(profile=dict(me) if me else dict(display=user,bio=""),people=peers)
@@ -168,6 +168,9 @@ def feed(db,user,mode,q,folder,pid,page=0):
         sql+=" AND p.kind='Reel'"
     elif mode=="events":
         sql+=" AND t.starts>unixepoch()"
+    if scope and not pid:
+        sql+=" AND p.circle=?"
+        args.append(scope)
     posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
     trends=Counter()
     matches=[]

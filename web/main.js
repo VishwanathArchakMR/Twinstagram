@@ -5,7 +5,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
 
-let feedPage=0,socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
+let feedScope="",feedPage=0,socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
 let lang='en'
 const words={
   Career:['ವೃತ್ತಿ','करियर'],Wellbeing:['ಯೋಗಕ್ಷೇಮ','कल्याण'],Studio:['ಸ್ಟುಡಿಯೋ','स्टूडियो'],
@@ -102,7 +102,7 @@ const control=(action,label,id='',selected=false)=>button(action,tr(label),id,se
 const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
 function resetFeed(){
   feedPage=0
-  pid=q=folder=''
+  pid=q=folder=feedScope=''
   if(location.hash.startsWith('#post='))history.replaceState(null,'',location.pathname)
 }
 function photoInput(){
@@ -282,7 +282,8 @@ function feedView(){
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
     <div class="row">${['personal','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
     ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
-    ${!pid?`<form id="search"  class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="Topic, #tag, @handle" maxlength="100"><button>${tr('Search')}</button></form>
+    ${!pid?`<form id="search"><label>Circle<select name="scope"><option value="">All circles</option>
+      ${home.circles.map(c=>`<option value="${esc(c.id)}" ${feedScope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="Topic, #tag, @handle" maxlength="100"><button>${tr('Search')}</button></form>
     ${q?control('tag','Clear'):''}
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
@@ -360,7 +361,7 @@ async function refresh() {
   home = await api('home')
   if(pid)tab='Feed'
   if(tab==='Explore')directory=await api('directory?'+new URLSearchParams({q:searchMembers,page:memberPage}))
-  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,page:feedPage}))
+  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,scope:feedScope,page:feedPage}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
   if ((code || !circle) && !['Memory','Safety','Feed','People','Explore','Career','Wellbeing'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
@@ -716,7 +717,7 @@ async function submit(form) {
     case 'memberSearch':searchMembers=data.q;memberPage=0;break
     case 'directory':await api('directory',{...data,listed:!!data.listed},'PUT');break
     case 'profile':await api('profile',data,'PUT');break
-    case 'search':feedPage=0;q=data.q;break
+    case 'search':feedPage=0;q=data.q;feedScope=data.scope;break
     case 'Event':case 'Story':{
       const {cid,title,body,starts}=data
       await api('moments/'+cid,{title,body,kind:form.id,photo:data.photo,alt:data.alt,starts:starts?new Date(starts).getTime()/1000:null})
