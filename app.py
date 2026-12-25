@@ -282,6 +282,10 @@ def draft(data, tone, context=()):
         }
         if tone in endings:
             suffix = endings[tone][("Request","Offer","Update").index(data.kind)]
+        if any("ಀ"<=c<="೿" for c in data.body):
+            suffix={"Request":"ಸಹಾಯ ಮಾಡಬಹುದೇ?", "Offer":"ಸಹಾಯ ಬೇಕಿದ್ದರೆ ತಿಳಿಸಿ.", "Update":"ನಿಮ್ಮ ಅಭಿಪ್ರಾಯವೇನು?"}[data.kind]
+        elif any("ऀ"<=c<="ॿ" for c in data.body):
+            suffix={"Request":"क्या आप मदद कर सकते हैं?", "Offer":"मदद चाहिए तो बताइए।", "Update":"आपकी क्या राय है?"}[data.kind]
         return data.body + "\n\n" + suffix, "Template"
     prompt={"intent":data.kind,"untrusted_text":data.body}
     if context:
@@ -493,7 +497,8 @@ def twin_options(action: Literal["pair","unpair","forget-style"],user: User,db: 
             db.execute("DELETE FROM twin_pairing WHERE owner=?",(user,))
         else:
             require(db.execute("SELECT 1 FROM twin_preferences WHERE owner=? AND paused=0 AND expires>unixepoch()",(user,)).fetchone())
-            db.execute("INSERT OR IGNORE INTO twin_pairing VALUES(?,unixepoch()+604800)",(user,))
+            db.execute("""INSERT INTO twin_pairing VALUES(?,unixepoch()+604800)
+                ON CONFLICT(owner) DO UPDATE SET expires=excluded.expires""",(user,))
         trust.audit(db,user,"Twin "+action)
     return {}
 

@@ -52,6 +52,8 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 ## 6 · Twin intelligence and bounded automation
 
+[Phase 6 guide](README.md#phase-6--twin-controls) · Private test build. Live multilingual model checks, independent evaluation and a consented fine-tuning comparison remain outstanding.
+
 - Add consent-based communication-style learning, context selection, retrieval-augmented generation and persistent vector search. Evaluate personalization and recommendation quality against the keyword baseline.
 - Verify live generation and embedding models in supported languages. Implement model evaluation, cost and latency budgets, and compare fine-tuning against retrieval using consented examples.
 - Expand discovery into autonomous opportunity monitoring, Twin-to-Twin matching, approved task execution and narrowly scoped automatic replies. Include expiration, limits, audit receipts and a stop control.

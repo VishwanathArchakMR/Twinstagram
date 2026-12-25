@@ -100,6 +100,10 @@ class Intelligence(unittest.TestCase):
         self.a.post("/api/intelligence/options/pair").raise_for_status()
         self.assertFalse(self.a.get("/api/intelligence").json()["partners"])
         self.b.post("/api/intelligence/options/pair").raise_for_status()
+        with sqlite3.connect(DB) as db:
+            db.execute("UPDATE twin_pairing SET expires=0 WHERE owner='twin_b'")
+        self.assertFalse(self.a.get("/api/intelligence").json()["partners"])
+        self.b.post("/api/intelligence/options/pair").raise_for_status()
         matches=self.a.get("/api/intelligence").json()["partners"]
         self.assertEqual(matches,[dict(name="twin_b",topics=["Python"],circle="Research")])
         self.b.post("/api/twin/pause").raise_for_status()

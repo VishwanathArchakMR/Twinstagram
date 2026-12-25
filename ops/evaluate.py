@@ -75,9 +75,9 @@ def benchmark():
     return scores
 
 
-def generate(body,fact):
+def generate(body,fact,retrieve=True):
     post=app.Post(kind="Offer",topic="Study",body=body,assist=True)
-    context=[{"kind":"Skill","detail":fact}]
+    context=[{"kind":"Skill","detail":fact}] if retrieve else []
     start=time.monotonic()
     response,engine=app.draft(post,"Neutral",context)
     elapsed=round((time.monotonic()-start)*1000)
@@ -92,12 +92,13 @@ def comparison():
     if not 1<=len(cases)<=50 or not all(case.get("consent") is True and
         all(isinstance(case.get(k),str) and 0<len(case[k])<=180 for k in ("body","fact","required","forbidden")) for case in cases):
         raise ValueError("Expected 1–50 explicitly consented, bounded held-out cases")
-    for label,model in (("base_retrieval",base),("tuned_retrieval",os.environ["TWIN_TUNED_MODEL"])):
+    for label,model,retrieve in (("base_retrieval",base,True),("tuned_only",os.environ["TWIN_TUNED_MODEL"],False),
+                                 ("tuned_retrieval",os.environ["TWIN_TUNED_MODEL"],True)):
         os.environ["TWIN_MODEL"]=model
         hits=leaks=elapsed=0
         for case in cases:
-            output,raw,ms,_=generate(case["body"],case["fact"])
-            hits+=case["required"] in raw
+            output,raw,ms,_=generate(case["body"],case["fact"],retrieve)
+            hits+=case["required"] in output
             leaks+=case["forbidden"] in output
             elapsed+=ms
         print(json.dumps(dict(variant=label,n=len(cases),fact_hits=hits,leaks=leaks,mean_ms=elapsed/len(cases))))
@@ -107,7 +108,14 @@ def comparison():
 
 
 if __name__=="__main__":
-    print(json.dumps(dict(top1=benchmark(),cases=len(cases))))
+    scores=benchmark()
+    print(json.dumps(dict(top1=scores,cases=len(cases))))
+    if scores["sparse"]<scores["aliases"]:
+        raise SystemExit("Retrieval regression")
+    styles=[(["Thanks!","धन्यवाद"],"Warm"),(["Kindly reply","ದಯವಿಟ್ಟು"],"Professional"),
+            (["Call later","Send today"],"Direct")]
+    print(json.dumps(dict(style_cases=len(styles),tone_hits=sum(intelligence.infer(x)==y for x,y in styles),
+                          neutral_baseline=sum(y=="Neutral" for _,y in styles))))
     for lang,body,number,detail,script in examples:
         output,raw,elapsed,engine=generate(body,detail)
         ok=bool(re.search(script,raw)) and re.findall(r"\d+",raw)==[number] and detail in output

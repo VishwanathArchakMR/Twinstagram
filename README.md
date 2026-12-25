@@ -9,7 +9,7 @@ Use SQLite for local development or PostgreSQL, Redis and the alert worker for s
 ## Phase 1 — Private memory
 
 1. Open **Memory**. Save a goal, skill or project for 7, 30 or 90 days. Limit it to one circle if needed. Up to 24 details can be saved per account.
-2. Pick Neutral, Warm, Direct or Professional in **Writing preferences**. Template drafting works without a model. The optional local drafting model gets the tone, intent and text you type. The server appends selected details after generation. The saved memory store is never sent to the model.
+2. Pick Neutral, Warm, Direct or Professional in **Writing preferences**. Template drafting works without a model. The optional local drafting model gets the tone, intent and text you type. The server appends selected details after generation. Only a separate per-draft grounding checkbox allows the selected details to reach the local model.
 3. On **Canvas**, check Twin assistance and expand **Include saved details**. Choose up to three. By default none are selected. Read the preview before approving. Current and future members of that circle can see the included details after publication.
 4. Edit or forget a memory to remove linked pending drafts. Pausing disables tone and memory use and removes pending drafts containing selected details. It leaves discovery settings alone. Editing restarts the selected retention period. Expiry blocks use immediately. Expired rows are purged when the memory dashboard loads or a card is saved.
 5. Export your dashboard as JSON or clear memories, tone and memory history. History contains action names and times for up to 25 actions over 30 days. Published posts and previously exported copies or backups are separate. Remove a published post using Canvas if needed.
@@ -88,7 +88,7 @@ Local mode matches immediately. Staging queues alert jobs in the publication tra
 ## How it works
 
 - Semantic HTML, responsive CSS and browser JavaScript modules use same-origin JSON endpoints served by FastAPI. SQLite holds accounts, hashed sessions, memberships, posts, introductions and messages. See [schema.sql](schema.sql).
-- The separate Canvas badge uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. There is no semantic model for matching.
+- The separate Canvas badge uses opposite Request and Offer intents with the same topic in one circle. SQLite lower() provides ASCII case folding. Optional model search is separate from the Canvas badge.
 - Drafts are private until the author approves. Assistance uses a labeled question template by default. To use Ollama, start a local model server and set TWIN_MODEL to an installed local model tag before launching the API. The adapter sends the preferred tone, post type and typed text to the local generation endpoint. No chat context is included.
 - The invite is a reusable bearer link until its owner rotates it. Future members see previous posts. Removing a post also removes its dependent introductions and chats.
 - Canvas shows the latest 20 posts per circle. Chat opens with the last 100 messages and streams updates over a WebSocket.
@@ -138,3 +138,24 @@ Both participants must have the direct conversation open. Choose **Audio call** 
 Web Push is opt-in and requires HTTPS or localhost. Configure TWIN_VAPID_PUBLIC (base64url), TWIN_VAPID_PRIVATE (server-only VAPID key) and TWIN_VAPID_CONTACT (mailto URI) before enabling it in Inbox. Supported push hosts are listed in live.py. The service worker shows only “New activity”. Delivery is best effort and subscriptions expire with the session. SQLite to PostgreSQL transfer excludes temporary signaling and push endpoints.
 
 Run `python check.py` and `CHROMIUM=/path/to/chrome python ops/live_check.py` with Playwright installed. The latter uses disposable accounts, virtual media devices and a network interface that permits WebRTC. Verify real push delivery, relay connectivity and cross-device media on staging before rollout.
+
+## Phase 6 · Twin controls
+
+**Find context.** Save a skill, goal or project in Memory. On Canvas, enter a topic and choose **Suggest relevant memories**. Search ranks at most 24 active, eligible cards by cosine similarity using stored term and multilingual concept vectors. The first search builds the sparse index. Removing a memory also removes its vector. Choose **Include** on up to three results. Review the exact facts before publishing.
+
+**Optional model grounding.** With TWIN_MODEL configured on the local Ollama server, a separate per-draft checkbox lets the model read only the selected facts. Unchecked drafts keep those details out of the prompt. The server appends selected facts verbatim, rechecks memory consent before storing the draft and checks eligibility again before publishing. Treat model output as a draft requiring human review. Generation and semantic lookup share a limit of ten model requests per account per minute. Generation requests allow 384 output tokens, a 4096-token context and a 15-second timeout. Semantic lookup limits a batch to 80 labels, 3360 characters and a 12-second timeout. These usage limits do not measure actual hardware costs.
+
+**Writing style.** Under Twin controls, submit two to eight examples of your own writing and check the consent box. A heuristic classifies the tone from words, punctuation and sentence length. Only the tone, example count and expiry are saved. The inferred tone takes priority on assisted drafts for 30 days unless you forget it or pause memory. No training uses chat history. Kannada and Hindi fallback templates have fixed endings.
+
+**Find opportunities.** Enable alerts to monitor matching requests, offers and future events. Opt into Twin matching separately for seven days. Both members must opt in, have active topics, share an eligible circle and have complementary interests. Each sees the other handle, a shared circle and the matching topics in their own wording. Editing your topics cancels your sharing permission. Blocking prevents matching.
+
+**Approve a task.** Under Twin controls, choose one accepted direct conversation, enter exact outgoing text and review the confirmation. Leave the trigger empty to schedule one send. Otherwise an exact incoming standard text message can queue a reply. No model generates the outgoing message. Group chats, protected messages, attachments and automated replies cannot trigger another rule. These standard replies are server-readable.
+
+- Each permission lasts up to 24 hours and allows at most three replies or one scheduled send. Each account may hold five active permissions with one per chat.
+- Run `python worker.py` against the same database as the API for unattended execution. Compose includes this worker. **Run next due task** processes one due task for your own account manually.
+- **Revoke** cancels one permission. **Stop all messages** cancels all pending permissions. Pause and forget also revoke messaging permissions. A committed send cannot be recalled. Review the latest 20 receipt entries in **Action history**.
+- Migration preserves receipts but leaves active permissions, queued tasks and pairing consent behind. Stop the old worker before cutover. Obtain fresh permission on the destination.
+
+**Evaluation.** Run `python check.py` for ownership, memory exclusion, disclosure sentinels, expiry, blocking, concurrent workers and queued cancellation. Run `python ops/evaluate.py` for 12 synthetic retrieval pairs, three tone examples and three template fact checks. English, Kannada and Hindi probes check script and numbers, not full translation quality or factual entailment. This is a regression set, not independent validation.
+
+For live checks, configure TWIN_MODEL and TWIN_EMBED_MODEL locally and run `python ops/evaluate.py --live`. For an already trained candidate set TWIN_TUNED_MODEL and add `--comparison /private/held-out.jsonl`. Supply 1–50 approved examples with fields `consent` (true), `body`, `fact`, `required` and `forbidden`. Keep the file outside the repository. Compare base retrieval, tuned generation alone and tuned retrieval on the same held-out examples. The command reports aggregate exact-string hits, prohibited-string hits and mean response latency. It does not train a model.
