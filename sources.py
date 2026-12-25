@@ -66,10 +66,13 @@ def fetch_jobs(board,keyword):
     if not isinstance(jobs,list):
         raise ValueError
     matches=[]
+    seen=set()
     for job in jobs:
         if not isinstance(job,dict) or not isinstance(job.get("title"),str):
             continue
-        title=job["title"]
+        title=job["title"].strip()
+        if not title or not isinstance(job.get("absolute_url"),str):
+            continue
         location=job.get("location") or {}
         place=str(location.get("name") or "") if isinstance(location,dict) else ""
         if keyword.casefold() not in (title+" "+place).casefold():
@@ -80,6 +83,9 @@ def fetch_jobs(board,keyword):
             continue
         if url.scheme!="https" or url.username or url.password:
             continue
+        if str(url) in seen or len(str(url))>2048:
+            continue
+        seen.add(str(url))
         matches.append(dict(title=title[:160],location=place[:100],link=str(url)))
         if len(matches)==25:
             break
