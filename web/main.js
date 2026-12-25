@@ -499,7 +499,7 @@ function memoryView() {
       <h2>${tr('Saved details')}</h2>${journal.cards.length>1?button('consolidate','Remove exact duplicates'):''}
       ${journal.cards.map(c=>`<article><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
         <p class="body">${esc(c.detail)}</p>
-        <p><small>Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
+        <p><small>${c.pending?c.pending+' linked pending draft(s) · ':''}Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
         <div class="row">${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
         '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
       <article><details><summary>${tr('Recent memory activity')}</summary>

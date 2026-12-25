@@ -40,7 +40,9 @@ def dashboard(db, user):
     with db:
         db.execute("BEGIN IMMEDIATE")
         purge(db)
-        cards = db.execute("""SELECT id,kind,detail,scope,created,expires FROM memories
+        cards = db.execute("""SELECT id,kind,detail,scope,created,expires,
+            (SELECT count(*) FROM draft_context d JOIN posts p ON p.id=d.post
+             WHERE d.memory=memories.id AND p.published IS NULL) AS pending FROM memories
             WHERE owner=? ORDER BY rowid DESC""", (user,))
         events = db.execute("""SELECT action,created FROM memory_events
             WHERE owner=? ORDER BY rowid DESC""", (user,))
