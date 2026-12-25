@@ -44,9 +44,13 @@ def read_public(url):
 def reserve(db,user):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Public metadata lookup'
-            AND created>unixepoch()-3600""",(user,)).fetchone()[0]<10,429)
-        audit(db,user,"Public metadata lookup")
+        charge_lookup(db,user)
+
+
+def charge_lookup(db,user):
+    ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Public metadata lookup'
+        AND created>unixepoch()-3600""",(user,)).fetchone()[0]<10,429)
+    audit(db,user,"Public metadata lookup")
 
 
 def repository(db,user,data):
@@ -117,16 +121,16 @@ def stop(db,user):
 
 
 def refresh(db,user):
-    reserve(db,user)
     with db:
         db.execute("BEGIN IMMEDIATE")
-        row=db.execute("""SELECT version,due,unixepoch() AS now FROM job_watches
+        row=db.execute("""SELECT *,unixepoch() AS now FROM job_watches
             WHERE owner=? AND expires>unixepoch()""",(user,)).fetchone()
         ensure(row)
         if row["due"]>row["now"]+3300:
             raise HTTPException(429,"Wait five minutes between board checks.")
-        db.execute("UPDATE job_watches SET due=0 WHERE owner=?",(user,))
-    process(db,row["version"])
+        charge_lookup(db,user)
+        db.execute("UPDATE job_watches SET due=unixepoch()+3600 WHERE owner=?",(user,))
+    retrieve(db,row)
     return {}
 
 
@@ -139,6 +143,10 @@ def process(db,key=None):
         if not row:
             return False
         db.execute("UPDATE job_watches SET due=unixepoch()+3600 WHERE owner=?",(row["owner"],))
+    return retrieve(db,row)
+
+
+def retrieve(db,row):
     try:
         matches=fetch_jobs(row["board"],row["keyword"])
         status="ready"

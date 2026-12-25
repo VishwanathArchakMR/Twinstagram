@@ -55,6 +55,10 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(c.post(path+"/refresh").status_code,429)
             self.assertEqual(read.call_count,1)
             with database.connect(folder.name+"/test.sqlite") as db:
+                def charges():
+                    return db.execute("""SELECT count(*) FROM actions WHERE owner='fresh12'
+                        AND action='Public metadata lookup'""").fetchone()[0]
+                self.assertEqual(charges(),1)
                 with db:
                     db.execute("UPDATE job_watches SET due=0 WHERE owner='fresh12'")
                 read.side_effect=ValueError("offline")
@@ -65,5 +69,6 @@ class SourceTests(unittest.TestCase):
                 self.assertEqual(c.post(path+"/refresh").status_code,404)
                 self.assertIsNone(watch())
                 self.assertEqual(read.call_count,2)
+                self.assertEqual(charges(),2)
                 sources.process(db)
                 self.assertFalse(db.execute("SELECT 1 FROM job_watches WHERE owner='fresh12'").fetchone())
