@@ -1,6 +1,7 @@
 """Read-only public metadata. Provider requests never contain account or career details."""
 import json
 import secrets
+import unicodedata
 import time
 
 import httpx
@@ -67,6 +68,7 @@ def fetch_jobs(board,keyword):
         raise ValueError
     matches=[]
     seen=set()
+    terms=unicodedata.normalize("NFC",keyword.casefold()).split()
     for job in jobs:
         if not isinstance(job,dict) or not isinstance(job.get("title"),str):
             continue
@@ -75,7 +77,8 @@ def fetch_jobs(board,keyword):
             continue
         location=job.get("location") or {}
         place=str(location.get("name") or "") if isinstance(location,dict) else ""
-        if keyword.casefold() not in (title+" "+place).casefold():
+        text=unicodedata.normalize("NFC",(title+" "+place).casefold())
+        if not terms or not all(term in text for term in terms):
             continue
         try:
             url=HttpUrl(job.get("absolute_url"))

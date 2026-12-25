@@ -65,14 +65,14 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
   function opportunities(){
     const w=career.watch
     return `<article><h2>Outside my circles</h2>
-      <p>Search one public Greenhouse board for seven days. The server requests its public vacancies and filters titles and locations locally. No application is sent.</p>
+      <p>Search one public Greenhouse board for seven days. The server requests its public vacancies and filters titles and locations locally. All words must match across the title and location. No application is sent.</p>
       ${w?`<p>${esc(w.board)} · ${esc(w.keyword)}</p>
         <p>${w.checked?'Last checked '+when(w.checked):'Check pending'} · Ends ${when(w.expires)}</p>
         ${btn('Stop and clear search','stopWatch')}
         ${w.state==='unavailable'?'<p>Board unavailable. Check the board token or try again later.</p>':''}
         ${w.results.map(r=>`<section class="entry">${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
       <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
-      <label>Title or location contains<input name="keyword" minlength="2" maxlength="60" required></label>
+      <label>Words in title or location<input placeholder="Python remote" name="keyword" minlength="2" maxlength="60" required></label>
       <label><input type="checkbox" name="consent" required> Search now and check hourly with the background worker.</label>
       <button>Start seven-day search</button></form>`}</article>`
   }
