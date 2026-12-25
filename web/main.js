@@ -466,6 +466,21 @@ function circles() {
     <article><h2>${tr('Start a circle')}</h2><form id="create"><label>${tr('Circle name')}<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">${tr('Create circle')}</button></form></article>
     </div></div>`
 }
+function filterCards(){
+  const terms=$('cardSearch').value.normalize('NFC').toLowerCase().trim().split(/\s+/)
+  const kind=$('cardKind').value
+  let visible=0
+  for(const el of document.querySelectorAll('[data-card-index]')){
+    const c=journal.cards[Number(el.dataset.cardIndex)]
+    const text=(el.querySelector('.tag').textContent+' '+c.detail).normalize('NFC').toLowerCase()
+    el.hidden=!!(kind&&kind!==c.kind)||!terms.every(t=>text.includes(t))
+    if(!el.hidden)visible++
+  }
+  $('cardCount').textContent=visible+' of '+journal.cards.length+' details'
+}
+document.addEventListener('input',e=>{
+  if(['cardSearch','cardKind'].includes(e.target.id))filterCards()
+})
 function memoryView() {
   const selected = journal.cards.find(c=>c.id===editing)
   const options = (values,active) => values.map(v=>
@@ -497,7 +512,11 @@ function memoryView() {
       <button>${tr('Save preferences')}</button></form></article>
     </div><div>
       <h2>${tr('Saved details')}</h2>${journal.cards.length>1?button('consolidate','Remove exact duplicates'):''}
-      ${journal.cards.map(c=>`<article><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
+      ${journal.cards.length?`<article>
+        <label>Search saved details<input id="cardSearch" type="search" autocomplete="off" maxlength="180"></label>
+        <label>Category<select id="cardKind"><option value="">All categories</option>${options(['Goal','Skill','Project'])}</select></label>
+        <small role="status" id="cardCount"></small></article>`:''}
+      ${journal.cards.map((c,i)=>`<article data-card-index="${i}"><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
         <p class="body">${esc(c.detail)}</p>
         <p><small>${c.pending?c.pending+' linked pending draft(s) · ':''}Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
         <div class="row">${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
