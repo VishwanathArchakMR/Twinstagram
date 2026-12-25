@@ -81,6 +81,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     if(!career.applications.length)return 'Track an opening to start your list.'
     const stages=[...new Set(career.applications.map(a=>a.status))].sort()
     return `<label>Filter by stage<select id="applicationStage"><option value="">All stages</option>${options(stages)}</select></label>
+      ${btn('Export applications','exportApplications')}
       <small id="applicationCount" role="status">${career.applications.length} tracked</small>
       ${career.applications.map(a=>`<section class="entry" data-stage="${esc(a.status)}">
         <b>${esc(a.title)}</b><p>${esc(a.company)} · ${esc(a.status)}</p>
@@ -207,6 +208,19 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'section':section=a;break
       case 'resume':resume=await api('career/resume');return 'resume'
       case 'print':window.print();return 'stay'
+      case 'exportApplications':{
+        if(!confirm('Download all tracked applications and private notes as an unencrypted JSON file on this device?'))return 'stay'
+        const latest=await api('career')
+        const records=latest.applications.map(({company,title,status,notes,updated})=>({
+          company,title,status,notes,updated:new Date(updated*1000).toISOString()
+        }))
+        const link=document.createElement('a')
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}))
+        link.download='applications.json'
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+        return 'stay'
+      }
       case 'download':{
         const doc=resume.map((line,i)=>line.text+' ['+(i+1)+']').join('\n\n')+'\n\nSources\n'+resume.map((line,i)=>'['+(i+1)+'] '+line.source).join('\n')
         const link=document.createElement('a')
