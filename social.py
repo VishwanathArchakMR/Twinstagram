@@ -171,15 +171,18 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
             args.append(folder)
     elif mode=="reels":
         sql+=" AND p.kind='Reel'"
-    elif mode=="events":
+    elif mode in ("events","attending"):
         sql+=" AND t.starts>unixepoch()"
+        if mode=="attending":
+            sql+=" AND EXISTS(SELECT 1 FROM attendance a WHERE a.post=p.id AND a.owner=m.name)"
     if days and not pid:
         sql+=" AND p.published>=unixepoch()-?"
         args.append(days*86400)
     if scope and not pid:
         sql+=" AND p.circle=?"
         args.append(scope)
-    posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
+    ordering="t.starts ASC" if mode in ("events","attending") else "p.published DESC"
+    posts=rows(db,sql+" ORDER BY "+ordering+",p.rowid DESC LIMIT 300",*args)
     trends=Counter()
     contributors=set()
     momentum=Counter()
@@ -219,8 +222,6 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
             turns[author]+=1
             return (-post["priority"],turn)
         matches.sort(key=rank)
-    if mode=="events":
-        matches.sort(key=lambda p:p["starts"])
     result["matched"]=len(matches)
     result["at_limit"]=len(posts)==300
     page=min(page,max(0,(len(matches)-1)//15))

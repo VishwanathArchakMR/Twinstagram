@@ -813,7 +813,7 @@ def unlink(cid: str,user: User,db: Db):
 
 
 @app.get("/api/social")
-def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels","following"]="personal",
+def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels","following","attending"]="personal",
                 q: str="", folder: str="", pid: str="", page: int=0, scope: str="", days: int=0):
     with db:
         db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
