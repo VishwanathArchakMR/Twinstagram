@@ -289,7 +289,7 @@ function feedView(){
       <input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="Topic, #tag, @handle" maxlength="100"><button>${tr('Search')}</button></form>
     ${q||feedDays||feedScope||folder?control('resetSearch','Clear'):''}
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
-    ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
+    ${trends.length?`<details open><summary>${tr('Trending')} · ${feedDays===1?'1':'7'} d</summary><small>Recent contributors determine order. Counts show posts.</small><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
     </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}</article>`:''}</aside>
     <section>${posts.map(feedCard).join('')}<div class="row">
       ${feedPage?button('feedPage','Previous',feedPage-1):''}

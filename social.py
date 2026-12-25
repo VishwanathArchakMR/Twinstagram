@@ -178,14 +178,23 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
         args.append(scope)
     posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
     trends=Counter()
+    contributors=set()
+    momentum=Counter()
+    now=time.time()
     matches=[]
     terms=folded(q).split()
     result["folders"]=sorted({p["folder"] for p in posts if p["folder"]})
     for p in posts:
         text=p["topic"]+" "+p["body"]
         hashtags=tags(text)
-        if p["published"]>=time.time()-604800:
-            trends.update(sorted(hashtags))
+        age=now-p["published"]
+        if age<604800:
+            for tag in sorted(hashtags):
+                trends[tag]+=1
+                key=(tag,p["author"])
+                if key not in contributors:
+                    contributors.add(key)
+                    momentum[tag]+=2 if age<86400 else 1
         peer=people_map.get(p["author"],{})
         p["display"]=peer.get("display",result["profile"]["display"] if p["author"]==user else p["author"])
         searchable=folded(" ".join((text,p["display"],p["author"],p["title"])))
@@ -202,7 +211,7 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
     result["page"]=page
     result["more"]=len(matches)>(page+1)*15
     result["posts"]=matches[page*15:page*15+15]
-    result["trends"]=trends.most_common(6)
+    result["trends"]=[(tag,trends[tag]) for tag,_ in momentum.most_common(6)]
     by_id={p["id"]:p for p in result["posts"]}
     for p in by_id.values():
         p.update(comments=[],counts={},mine="",going=False,total=0)
