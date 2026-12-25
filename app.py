@@ -1138,6 +1138,11 @@ def watch_jobs(data: sources.Watch,user: User,db: Db):
     return sources.watch(db,user,data)
 
 
+@app.post("/api/career/watch/refresh")
+def refresh_jobs(user: User,db: Db):
+    return sources.refresh(db,user)
+
+
 @app.delete("/api/career/watch")
 def stop_jobs(user: User,db: Db):
     return sources.stop(db,user)

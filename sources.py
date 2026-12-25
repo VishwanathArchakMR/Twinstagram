@@ -116,6 +116,20 @@ def stop(db,user):
     return {}
 
 
+def refresh(db,user):
+    reserve(db,user)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("""SELECT version,due,unixepoch() AS now FROM job_watches
+            WHERE owner=? AND expires>unixepoch()""",(user,)).fetchone()
+        ensure(row)
+        if row["due"]>row["now"]+3300:
+            raise HTTPException(429,"Wait five minutes between board checks.")
+        db.execute("UPDATE job_watches SET due=0 WHERE owner=?",(user,))
+    process(db,row["version"])
+    return {}
+
+
 def process(db,key=None):
     with db:
         db.execute("BEGIN IMMEDIATE")

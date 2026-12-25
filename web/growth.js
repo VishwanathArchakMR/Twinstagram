@@ -68,7 +68,8 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <p>Search one public Greenhouse board for seven days. The server requests its public vacancies and filters titles and locations locally. All words must match across the title and location. No application is sent.</p>
       ${w?`<p>${esc(w.board)} · ${esc(w.keyword)}</p>
         <p>${w.checked?'Last successful check '+when(w.checked):w.state==='pending'?'Check pending':'No successful check'} · Ends ${when(w.expires)}</p>
-        ${btn('Stop and clear search','stopWatch')}
+        <div class="row">${btn('Check now','refreshWatch')}${btn('Stop and clear search','stopWatch')}</div>
+        <small>Allow five minutes between checks. Refreshing keeps the same end date.</small>
         ${w.state==='unavailable'?`<p role="status">Board unavailable. ${w.results.length?'Showing previous matches. Listings may have closed.':'Check the board token or try again later.'}</p>`:''}
         ${w.results.map(r=>`<section class="entry">${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
       <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
@@ -192,6 +193,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
   async function act(id){
     const [action,a,b,c]=id.split(':')
     switch(action){
+      case 'refreshWatch':await api('career/watch/refresh',{});break
       case 'stopWatch':await api('career/watch',undefined,'DELETE');break
       case 'section':section=a;break
       case 'resume':resume=await api('career/resume');return 'resume'
