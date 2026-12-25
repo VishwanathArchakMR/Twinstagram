@@ -822,12 +822,12 @@ async function act(action,id) {
       const seen=new Set(journal.cards.map(c=>normalize(c.detail)))
       const choices=$('suggestions')
       choices.replaceChildren()
-      for(const line of $('notes').value.split(/[\n.!?।]+/u)){
+      for(const line of $('notes').value.split(/(?:[\r\n]+|[.!?।]+(?=\s|$))/u)){
         const detail=line.trim()
         if(!detail||detail.length>180||seen.has(normalize(detail)))continue
-        const kind=/goal|want to|plan to|ಲಕ್ಷ್ಯ|लक्ष्य/i.test(detail)?'Goal':
-          /project|building|built|ಯೋಜನೆ|परियोजना/i.test(detail)?'Project':
-          /skill|know|proficient|ಕೌಶಲ|कौशल/i.test(detail)?'Skill':null
+        const kind=/\b(?:goals?|want to|plan to|aim to)\b|ಲಕ್ಷ್ಯ|ಗುರಿ|लक्ष्य|चाहता हूँ|चाहती हूँ/i.test(detail)?'Goal':
+          /\b(?:projects?|building|built|developed)\b|ಯೋಜನೆ|ನಿರ್ಮಿಸಿದ|परियोजना|प्रोजेक्ट/i.test(detail)?'Project':
+          /\b(?:skills?|know|proficient|experienced in)\b|ಕೌಶಲ|ಬಲ್ಲೆ|कौशल|सीखा/i.test(detail)?'Skill':null
         if(!kind)continue
         seen.add(normalize(detail))
         const b=document.createElement('button')
