@@ -67,9 +67,9 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     return `<article><h2>Outside my circles</h2>
       <p>Search one public Greenhouse board for seven days. The server requests its public vacancies and filters titles and locations locally. All words must match across the title and location. No application is sent.</p>
       ${w?`<p>${esc(w.board)} · ${esc(w.keyword)}</p>
-        <p>${w.checked?'Last checked '+when(w.checked):'Check pending'} · Ends ${when(w.expires)}</p>
+        <p>${w.checked?'Last successful check '+when(w.checked):w.state==='pending'?'Check pending':'No successful check'} · Ends ${when(w.expires)}</p>
         ${btn('Stop and clear search','stopWatch')}
-        ${w.state==='unavailable'?'<p>Board unavailable. Check the board token or try again later.</p>':''}
+        ${w.state==='unavailable'?`<p role="status">Board unavailable. ${w.results.length?'Showing previous matches. Listings may have closed.':'Check the board token or try again later.'}</p>`:''}
         ${w.results.map(r=>`<section class="entry">${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
       <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
       <label>Words in title or location<input placeholder="Python remote" name="keyword" minlength="2" maxlength="60" required></label>

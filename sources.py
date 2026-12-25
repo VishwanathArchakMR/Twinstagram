@@ -129,8 +129,10 @@ def process(db,key=None):
         matches=fetch_jobs(row["board"],row["keyword"])
         status="ready"
     except (httpx.HTTPError,ValueError,TypeError,RecursionError):
-        matches=[]
-        status="unavailable"
+        with db:
+            db.execute("""UPDATE job_watches SET state='unavailable'
+                WHERE owner=? AND version=? AND expires>unixepoch()""",(row["owner"],row["version"]))
+        return True
     with db:
         db.execute("""UPDATE job_watches SET checked=unixepoch(),state=?,results=?
             WHERE owner=? AND version=? AND expires>unixepoch()""",
