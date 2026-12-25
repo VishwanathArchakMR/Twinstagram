@@ -282,7 +282,7 @@ function feedView(){
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
     <div class="row">${['personal','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
     ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
-    ${!pid?`<form id="search"  class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="# …" maxlength="100"><button>${tr('Search')}</button></form>
+    ${!pid?`<form id="search"  class="inline"><input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="Topic, #tag, @handle" maxlength="100"><button>${tr('Search')}</button></form>
     ${q?control('tag','Clear'):''}
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}

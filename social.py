@@ -116,9 +116,26 @@ def interact(db,user,pid,action,value):
     return {}
 
 
+def folded(text):
+    return unicodedata.normalize("NFC", text.casefold())
+
+
+def matches_query(terms, text, hashtags, author):
+    for term in terms:
+        if term.startswith("#"):
+            if term not in hashtags:
+                return False
+        elif term.startswith("@"):
+            if term[1:] != folded(author):
+                return False
+        elif term not in text:
+            return False
+    return True
+
+
 def tags(text):
     result=set()
-    for part in text.casefold().split():
+    for part in folded(text).split():
         if part.startswith("#"):
             tag=""
             for ch in part[1:]:
@@ -154,7 +171,7 @@ def feed(db,user,mode,q,folder,pid,page=0):
     posts=rows(db,sql+" ORDER BY p.published DESC,p.rowid DESC LIMIT 300",*args)
     trends=Counter()
     matches=[]
-    q=q.casefold().strip()
+    terms=folded(q).split()
     result["folders"]=sorted({p["folder"] for p in posts if p["folder"]})
     for p in posts:
         text=p["topic"]+" "+p["body"]
@@ -163,10 +180,8 @@ def feed(db,user,mode,q,folder,pid,page=0):
             trends.update(sorted(hashtags))
         peer=people_map.get(p["author"],{})
         p["display"]=peer.get("display",result["profile"]["display"] if p["author"]==user else p["author"])
-        if q.startswith("#"):
-            if q not in hashtags:
-                continue
-        elif q not in (text+" "+p["display"]+" @"+p["author"]+" "+p["title"]).casefold():
+        searchable=folded(" ".join((text,p["display"],p["author"],p["title"])))
+        if not matches_query(terms,searchable,hashtags,p["author"]):
             continue
         if folder and p["folder"]!=folder:
             continue
