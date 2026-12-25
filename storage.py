@@ -46,7 +46,7 @@ def snapshot(source, destination):
                         "PRAGMA foreign_key_check").fetchone():
                     raise ValueError("Snapshot failed verification")
                 # Restored sessions must never reauthenticate a previous device.
-                    copy.execute("PRAGMA foreign_keys=ON")
+                copy.execute("PRAGMA foreign_keys=ON")
                 with copy:
                     if copy.execute("SELECT 1 FROM sqlite_master WHERE name='devices'").fetchone():
                         copy.execute("DELETE FROM devices")

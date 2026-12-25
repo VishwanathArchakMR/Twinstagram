@@ -65,3 +65,30 @@ class Mobile(unittest.TestCase):
             self.assertEqual(self.phone.get("/api/notebook").status_code,401)
             self.b.post(chat,json={"body":"after revoke"}).raise_for_status()
             send.assert_called_once()
+
+
+class Recovery(unittest.TestCase):
+    def test_snapshot_preserves_work_and_scrubs_push(self):
+        import sqlite3
+        import tempfile
+        import storage
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as tmp:
+            path=tmp+"/phase8.db"
+            with patch.object(storage,"MIGRATIONS",storage.MIGRATIONS[:8]):
+                storage.initialize(path)
+            with closing(sqlite3.connect(path)) as db,db:
+                db.execute("INSERT INTO users VALUES('pilot',?,?)",(b'x',b'y'))
+                db.execute("INSERT INTO sessions VALUES('test','pilot',unixepoch()+1000)")
+                db.execute("INSERT INTO push_devices VALUES('test.example','test','{}')")
+            storage.initialize(path)
+            storage.initialize(path)
+            with closing(sqlite3.connect(path)) as db,db:
+                db.execute("INSERT INTO native_push VALUES('test','example')")
+                db.execute("INSERT INTO notebooks VALUES('pilot','trial',5,'unpublished')")
+            storage.snapshot(path,tmp+"/clean.db")
+            with closing(sqlite3.connect(tmp+"/clean.db")) as db:
+                self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
+                self.assertEqual(db.execute("SELECT body FROM notebooks").fetchone()[0],"unpublished")
+                for table in ("sessions","push_devices","native_push"):
+                    self.assertFalse(db.execute("SELECT * FROM "+table).fetchall())
