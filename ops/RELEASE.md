@@ -1,6 +1,6 @@
 # Private beta operator guide
 
-This build is for controlled evaluation. The [release checklist](../BACKLOG.md) distinguishes implemented functions from the remaining work. Existing deployments should back up, rehearse migration 011 on a disposable copy, and update API processes and the worker together. The release does not start a public service or collect payments.
+This build is for controlled evaluation. The [release checklist](../BACKLOG.md) distinguishes implemented functions from the remaining work. Existing deployments should back up, rehearse migrations 011 and 012 on a disposable copy, and update API processes and the worker together. The release does not start a public service or collect payments.
 
 ## Provisioning
 
@@ -27,3 +27,15 @@ Run the repository tests and the following checks from its root with Python depe
 - `python ops/beta_check.py` uses Playwright Chromium for directory visibility, career tracking, note extraction and ticket submission.
 - `python ops/socket_drill.py --clients 32 --rounds 25` starts a disposable loopback service on port 8431. In one local run, 32 sockets for one account received 800 ordered deliveries. p95 was 1,055 ms and the maximum was 1,074 ms. This does not predict capacity for distinct users, media calls or multiple regions.
 - Follow [the staging guide](README.md) for PostgreSQL, Redis, TLS and recovery checks. Run the [release gates](BETA.md) on actual infrastructure before widening access.
+
+## Career provider checks
+
+Career → Profile can request public repository metadata from api.github.com. The member reviews the returned name and link, describes their contribution and submits it separately. The lookup cannot verify identity or ownership.
+
+Career → Jobs supports one seven-day Greenhouse watch per member. The server requests a public board from boards-api.greenhouse.io over HTTPS, filters titles and locations locally, and keeps at most 25 matches. Only the board token goes to Greenhouse. Each successful setup replaces the previous watch. The worker polls one due watch per heartbeat, with an hour between attempts for a watch. A backlog can delay refreshes. Stop removes the stored search and results. Responses from a superseded or cancelled search are discarded. Expired searches are hidden and the worker removes them. Watches are omitted from the supplied backup and migration procedures. No application is sent.
+
+Test both providers with public sample data and outbound DNS and HTTPS available before enabling a pilot. Confirm the preview, a background refresh, expiry and cancellation. Automated checks use simulated responses. Neither provider is required for manual entry.
+
+## Benchmarking
+
+Run python ops/benchmark.py for serial timings of local sparse vector construction and JPEG poster rendering. Add --live with TWIN_EMBED_MODEL and TWIN_MODEL configured for two additional workloads against local Ollama. Use --samples 50 for a longer run. The inputs are synthetic. Results include the first request and report median, 95th percentile and maximum latency. Measure concurrent production traffic separately.

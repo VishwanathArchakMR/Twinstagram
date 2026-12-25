@@ -20,7 +20,7 @@ The harness runs a SQLite application, creates sample users, a circle, posts, an
 
 ## Move a local installation
 
-1. Stop writers and take a verified snapshot with `python storage.py twinstagram.sqlite frozen.sqlite`. Keep the original unchanged. The importer accepts version 1 through 11 snapshots. For older versions upgrade a separate copy via `storage.initialize` first.
+1. Stop writers and take a verified snapshot with `python storage.py twinstagram.sqlite frozen.sqlite`. Keep the original unchanged. The importer accepts version 1 through 12 snapshots. For older versions upgrade a separate copy via `storage.initialize` first.
 2. Set TWIN_DATABASE_URL to a fresh PostgreSQL database using an account with schema creation permission. Use a separate, empty Redis instance for the target. Keep URLs in a secret manager. For remote databases require verified TLS and for remote Redis use rediss.
 3. Run `python migrate.py frozen.sqlite`. It runs migrations and copies data inside a transaction, compares all imported values and duplicate counts, then rolls back. Memory usage grows with the largest table. Sessions and throttle counters are intentionally excluded. The import refuses nonempty targets.
 4. Run `python migrate.py frozen.sqlite --commit` once. Compare counts and test sign-in, circle access, chat and memory with writes still fenced. Apply future migrations through application startup. Schema changes run under a database advisory lock.

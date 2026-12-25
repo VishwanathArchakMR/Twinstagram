@@ -1,6 +1,7 @@
 """Circle-only professional networking. Only user-declared work facts enter ranking."""
 import json
 import secrets
+import sources
 import time
 from collections import Counter
 from typing import Literal
@@ -207,7 +208,7 @@ def dashboard(db,user):
         JOIN opportunities o ON o.id=a.role JOIN members m ON m.name=a.owner AND m.circle=o.circle
         WHERE a.owner=? AND NOT EXISTS(SELECT 1 FROM excluded e WHERE e.owner=a.owner AND e.target=o.owner)
         ORDER BY a.updated DESC,a.role""",user)
-    return dict(applications=applications,profile=me,portfolio=work,people=people,roles=roles,gaps=gaps.most_common(3),projects=projects)
+    return dict(watch=sources.current(db,user),applications=applications,profile=me,portfolio=work,people=people,roles=roles,gaps=gaps.most_common(3),projects=projects)
 
 
 def resume(db,user):

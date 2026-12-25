@@ -33,7 +33,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 18 | Automatic memory extraction with consent | Partial |
 | 19 | Intelligent memory consolidation and forgetting | Partial |
 | 20 | Advanced personalized recommendations | Partial |
-| 21 | Autonomous opportunity discovery beyond private circles | Open |
+| 21 | Autonomous opportunity discovery beyond private circles | Partial |
 | 22 | Multi-step autonomous task execution | Partial |
 | 23 | Advanced Twin-to-Twin communication | Partial |
 | 24 | Context-aware automatic replies | Partial |
@@ -93,7 +93,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 63 | Advanced carousel generation | Partial |
 | 64 | Independent likeness verification | External |
 | 65 | Consent-based voice and face cloning safeguards | Partial |
-| 66 | Synthetic media detection | Partial |
+| 66 | Synthetic media detection | Open |
 | 67 | GPU inference infrastructure | External |
 | 68 | Isolated media transcoding | Open |
 | 69 | Production media storage and delivery | Partial |
@@ -118,12 +118,12 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 | ID | Work | Status |
 |---:|---|---|
-| 81 | External job and internship integrations | Open |
+| 81 | External job and internship integrations | Partial |
 | 82 | Employer and recruiter verification | External |
 | 83 | Advanced skill-based recommendations | Partial |
 | 84 | AI-powered resume optimization | Partial |
 | 85 | Professional PDF resume generation | Pilot |
-| 86 | Portfolio integrations with GitHub | Open |
+| 86 | Portfolio integrations with GitHub | Partial |
 | 87 | Advanced co-founder matching | Partial |
 | 88 | Multi-member collaboration workspaces | Partial |
 | 89 | Project management and task tracking | Partial |
@@ -211,8 +211,8 @@ The 181 original work items are tracked below. Pilot means the named function is
 |---:|---|---|
 | 147 | Real payment gateway integration | External |
 | 148 | Subscription management | Partial |
-| 149 | Automated recurring billing | Partial |
-| 150 | Payment verification and reconciliation | Partial |
+| 149 | Automated recurring billing | Open |
+| 150 | Payment verification and reconciliation | Open |
 | 151 | Refund management | Open |
 | 152 | Premium AI feature entitlements | Open |
 | 153 | Usage-based AI billing | Open |
@@ -246,7 +246,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 171 | Production CI/CD deployment | Partial |
 | 172 | Sustained load and stress testing | Partial |
 | 173 | Concurrent WebSocket capacity testing | Pilot |
-| 174 | AI and media workload benchmarking | Open |
+| 174 | AI and media workload benchmarking | Partial |
 | 175 | External monitoring and on-call alerting | Partial |
 | 176 | Regional failover rehearsal | External |
 | 177 | Production rollback verification | Partial |

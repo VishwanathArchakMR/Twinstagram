@@ -23,6 +23,10 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <small>Going private cancels pending project invitations. Accepted workspaces stay available.</small>
       <p><button class="primary">Save profile</button></p></form>
       </article><div>${wrap('Portfolio',p.headline?`${sources(career.portfolio,true)}
+      <details><summary>Look up a public GitHub project</summary>
+      <form data-growth="github"><label>Repository<input required name="repo" placeholder="owner/repository" maxlength="140"></label>
+      <label><input name="consent" type="checkbox" required> Ask GitHub for this public repository. Fill the project and link fields for my review.</label>
+      <button>Check repository</button></form><small>Describe your contribution yourself. A public link does not establish authorship.</small></details>
       <form data-growth="work"><label>Project name<input name="title" required maxlength="80"></label>
       <label>What you contributed<textarea name="claim" rows="2" required maxlength="300" placeholder="One specific, verifiable contribution"></textarea></label>
       <label>Evidence link<input type="url" name="link" required placeholder="https://…" maxlength="500"></label>
@@ -58,6 +62,20 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <small>Visible only to you. Tracking does not send an application. Closing or removing the listing may delete these notes.</small>
       <button>Update tracker</button></form></details>`
   }
+  function opportunities(){
+    const w=career.watch
+    return `<article><h2>Outside my circles</h2>
+      <p>Search one public Greenhouse board for seven days. The server requests its public vacancies and filters titles and locations locally. No application is sent.</p>
+      ${w?`<p>${esc(w.board)} · ${esc(w.keyword)}</p>
+        <p>${w.checked?'Last checked '+when(w.checked):'Check pending'} · Ends ${when(w.expires)}</p>
+        ${btn('Stop and clear search','stopWatch')}
+        ${w.state==='unavailable'?'<p>Board unavailable. Check the board token or try again later.</p>':''}
+        ${w.results.map(r=>`<section class="entry">${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
+      <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
+      <label>Title or location contains<input name="keyword" minlength="2" maxlength="60" required></label>
+      <label><input type="checkbox" name="consent" required> Search now and check hourly with the background worker.</label>
+      <button>Start seven-day search</button></form>`}</article>`
+  }
   function roles(){
     return `<div class="grid"><section>
       <label>Filter openings<input type="search" id="skillFilter" placeholder="Internship, company, skill…"></label>
@@ -69,7 +87,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
        ${tracker(r.id)}<small>Listing expires ${when(r.expires)}</small>
        <div class="row">${link(r.link,'View opening') }${r.owner===account.name?btn('Close listing','remove:roles:'+r.id):''}</div></article>`).join('')||
        '<article>No active openings in your circles yet.</article>'}</section>
-       <aside>${wrap('My applications',career.applications.map(a=>`<p>${esc(a.title)} · ${esc(a.company)} · ${esc(a.status)}</p>
+       <aside>${opportunities()}${wrap('My applications',career.applications.map(a=>`<p>${esc(a.title)} · ${esc(a.company)} · ${esc(a.status)}</p>
          ${career.roles.some(r=>r.id===a.role)?'':tracker(a.role)}`).join('')||'Track an opening to start your list.')}
        ${wrap('Skills to explore',career.gaps.map(([skill,n])=>`<p>${esc(skill)} · ${n} listing${n===1?'':'s'}</p>`).join('')||'Missing skills from current openings will appear here.')}
        <article><h2>Share an opening</h2><small>Community listings are unverified. Check the employer and application details.</small>
@@ -145,6 +163,16 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'profile':
         await api('career/profile',{...data,skills:split(data.skills),seeking:split(data.seeking),visible:!!data.visible},'PUT')
         break
+      case 'watch':await api('career/watch',{...data,consent:!!data.consent},'PUT');break
+      case 'github':{
+        const work=document.querySelector('[data-growth=work]')
+        if((work.elements.title.value||work.elements.link.value)&&!confirm('Replace the project name and link?'))return 'stay'
+        const meta=await api('career/github',{...data,consent:!!data.consent})
+        work.elements.title.value=meta.title
+        work.elements.link.value=meta.link
+        work.elements.claim.focus()
+        return 'stay'
+      }
       case 'track':await api('applications/'+form.dataset.key,data,'PUT');break
       case 'work':await api('career/work',data);break
       case 'role':await api('career/roles',{...data,days:+data.days,skills:split(data.skills)});break
@@ -164,6 +192,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
   async function act(id){
     const [action,a,b,c]=id.split(':')
     switch(action){
+      case 'stopWatch':await api('career/watch',undefined,'DELETE');break
       case 'section':section=a;break
       case 'resume':resume=await api('career/resume');return 'resume'
       case 'print':window.print();return 'stay'

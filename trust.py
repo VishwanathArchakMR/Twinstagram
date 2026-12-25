@@ -68,7 +68,7 @@ def export(db,user,token):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
     for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
-    for table in ("careers","portfolio","opportunities","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory"):
+    for table in ("careers","portfolio","opportunities","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","job_watches"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
     data["workspaces"]=rows(db,"SELECT * FROM workspaces WHERE creator=? OR peer=?",user,user)
     data["work_items"]=rows(db,"SELECT * FROM work_items WHERE author=?",user)

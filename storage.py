@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql"]
 
 
 def initialize(path):
@@ -52,6 +52,8 @@ def snapshot(source, destination):
                         copy.execute("DELETE FROM devices")
                         copy.execute("DELETE FROM challenges")
                     copy.execute("DELETE FROM sessions")
+                    if copy.execute("SELECT 1 FROM sqlite_master WHERE name='job_watches'").fetchone():
+                        copy.execute("DELETE FROM job_watches")
         except BaseException:
             dest.unlink(missing_ok=True)
             raise

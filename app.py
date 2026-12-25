@@ -15,6 +15,7 @@ import live
 from fastapi import WebSocket, BackgroundTasks
 import studio
 import career
+import sources
 import mobile_api
 import orbit
 import operations
@@ -1114,6 +1115,21 @@ def member_listing(data: operations.Listing,user: User,db: Db):
 @app.put("/api/directory/{handle}/{action}")
 def moderate_listing(handle: str,action: Literal["hide","restore"],user: User,db: Db):
     return operations.visibility(db,user,handle,action=="hide")
+
+
+@app.post("/api/career/github")
+def public_repo(data: sources.Repository,user: User,db: Db):
+    return sources.repository(db,user,data)
+
+
+@app.put("/api/career/watch")
+def watch_jobs(data: sources.Watch,user: User,db: Db):
+    return sources.watch(db,user,data)
+
+
+@app.delete("/api/career/watch")
+def stop_jobs(user: User,db: Db):
+    return sources.stop(db,user)
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

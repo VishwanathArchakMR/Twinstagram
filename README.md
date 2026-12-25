@@ -218,3 +218,7 @@ Try a two-member vote, sign an original text card, verify it from the other acco
 - **Mobile** now includes a paginated feed, photo selection, camera capture, post review, Twin topic editing, standard chat, Studio previews and job tracking. Chat refresh is manual. Protected conversations still require the web client. SecureStore can retain a short draft copy for recovery after signing in. Signing out locally clears that copy. Remote revocation cannot erase disconnected devices.
 
 See [deployment and limitations](ops/RELEASE.md) and [the full release checklist](BACKLOG.md).
+
+### Public career sources
+
+In Career, look up a public GitHub repository before adding portfolio evidence, or enable a seven-day Greenhouse job search. Both are optional. The search can be stopped at any time. See [provider access and local benchmarks](ops/RELEASE.md#career-provider-checks).

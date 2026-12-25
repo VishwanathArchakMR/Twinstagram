@@ -47,6 +47,14 @@ def exercise(browser):
         page.check("[name=visible]")
         click(page,"Save profile")
         page.locator("[data-growth=work]").wait_for()
+    desktop.route("**/api/career/github",lambda r:r.fulfill(json={"title":"tool","link":"https://github.com/example/tool"}))
+    desktop.get_by_text("Look up a public GitHub project",exact=True).click()
+    desktop.fill("[name=repo]","example/tool")
+    desktop.check("[data-growth=github] [name=consent]")
+    click(desktop,"Check repository")
+    desktop.wait_for_function("""() => document.querySelector('[data-growth=work] [name=title]').value==='tool'""")
+    assert desktop.input_value("[data-growth=work] [name=link]")=="https://github.com/example/tool"
+    assert desktop.input_value("[data-growth=work] [name=claim]")==""
     click(desktop,"Explore")
     desktop.fill("#directory input[name=headline]","Finding designers")
     desktop.fill("#directory textarea","Working on a prototype")

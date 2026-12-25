@@ -7,6 +7,7 @@ import database
 import discovery
 import automation
 import studio
+import sources
 
 
 def enqueue(db, pid):
@@ -56,6 +57,7 @@ if __name__ == "__main__":
                     conn.execute("""INSERT INTO pulse VALUES('worker',unixepoch())
                         ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")
                 last=time.monotonic()
+                sources.process(conn)
             worked = automation.process(conn)
             worked = process(conn) or worked
             worked = studio.process(conn) or worked

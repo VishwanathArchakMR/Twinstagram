@@ -39,6 +39,7 @@ jobs:
       - run: python -m pip install -r requirements.txt -r requirements-ops.txt 'moto[s3]==5.2.7'
       - run: python check.py
       - run: python ops/evaluate.py
+      - run: python ops/benchmark.py
       - run: python ops/drill.py
       - run: python ops/socket_drill.py
       - name: Verify passkeys and desktop-to-mobile event sharing

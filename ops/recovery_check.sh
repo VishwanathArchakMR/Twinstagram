@@ -14,5 +14,5 @@ for table in users messages posts memories notebooks trials trial_receipts orbit
   test "$(psql -XAt -c "SELECT count(*) FROM $table")" = "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")"
 done
 test "$(psql -XAt -d "$RESTORE_DB" -c 'SELECT count(*) FROM sessions')" = 0
-for table in native_push push_devices orbit_links orbit_presence semantic_cache pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
+for table in native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
 echo "Restored table counts verified"
