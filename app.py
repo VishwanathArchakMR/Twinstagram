@@ -488,6 +488,11 @@ def renew_memory(mid: str,user: User,db: Db):
     return memory.renew(db,user,mid)
 
 
+@app.post("/api/memory-tools/forget")
+def forget_selection(data: memory.Selection,user: User,db: Db):
+    return memory.forget_selected(db,user,data)
+
+
 @app.post("/api/memory-tools/consolidate")
 def consolidate_memory(user: User,db: Db,review: memory.Selection|None=None):
     return memory.consolidate(db,user,review)

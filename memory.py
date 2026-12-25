@@ -151,3 +151,15 @@ def renew(db,user,mid):
 class Selection(BaseModel):
     model_config=ConfigDict(extra="forbid")
     ids: list[str]=Field(min_length=1,max_length=24)
+
+
+def forget_selected(db,user,selection):
+    ids=set(selection.ids)
+    if any(not mid or len(mid)>64 or "\x00" in mid for mid in ids):
+        raise HTTPException(422,"Invalid memory selection.")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        for mid in sorted(ids):
+            remove(db,user,mid)
+        log(db,user,f"Forgot {len(ids)} selected memories")
+    return dict(removed=len(ids))
