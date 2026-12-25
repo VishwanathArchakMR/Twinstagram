@@ -1,0 +1,9 @@
+{
+  "expo":{
+    "name":"Twinstagram Pocket","slug":"twinstagram-pocket","version":"0.9.0",
+    "platforms":["android","ios"],
+    "android":{"package":"com.twinstagram.pocket"},
+    "ios":{"bundleIdentifier":"com.twinstagram.pocket","supportsTablet":true},
+    "plugins":["expo-notifications"]
+  }
+}

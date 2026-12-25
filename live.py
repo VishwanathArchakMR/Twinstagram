@@ -79,7 +79,7 @@ def send(db,room,user,data,background):
             from automation import incoming
             incoming(db,room,peers[0],body,seq)
         db.execute("UPDATE chat_presence SET typing_until=0 WHERE room=? AND owner=?",(room,user))
-    if push_key() and peers:
+    if peers and (push_key() or os.getenv("TWIN_EXPO_ACCESS_TOKEN")):
         background.add_task(notify,room,user)
     return {"seq":seq}
 
@@ -182,6 +182,22 @@ def notify(room,user):
             return
         devices=[d for peer in peers for d in rows(db,"""SELECT endpoint,keys_json FROM push_devices JOIN sessions USING(token)
             WHERE name=? AND expires>unixepoch()""",peer)]
+        native=[d["address"] for peer in peers for d in rows(db,"""SELECT address FROM native_push JOIN sessions USING(token)
+            WHERE name=? AND expires>unixepoch()""",peer)]
+    secret=os.getenv("TWIN_EXPO_ACCESS_TOKEN")
+    if secret and native:
+        import httpx
+        for start in range(0,len(native),100):
+            try:
+                result=httpx.post("https://exp.host/--/api/v2/push/send",
+                    headers={"Authorization":"Bearer "+secret},timeout=4,trust_env=False,
+                    json=[dict(to=address,title="Twinstagram",body="New activity",ttl=60)
+                          for address in native[start:start+100]])
+                result.raise_for_status()
+                if any(t.get("status")!="ok" for t in result.json()["data"]):
+                    print("Native notification ticket failed",flush=True)
+            except (httpx.HTTPError,ValueError,TypeError,KeyError,AttributeError):
+                print("Native notification request failed",flush=True)
     for d in devices:
         try:
             webpush({"endpoint":d["endpoint"],"keys":json.loads(d["keys_json"])},data="new",

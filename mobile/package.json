@@ -1,0 +1,14 @@
+{
+  "name":"twinstagram-pocket",
+  "version":"0.9.0",
+  "private":true,
+  "main":"node_modules/expo/AppEntry.js",
+  "scripts":{"start":"expo start","android":"expo run:android","ios":"expo run:ios","check":"expo export --platform all"},
+  "dependencies":{
+    "expo":"~54.0.33",
+    "expo-constants":"~18.0.13",
+    "expo-notifications":"~0.32.16",
+    "react":"19.1.0",
+    "react-native":"0.81.5"
+  }
+}

@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql"]
 
 
 def initialize(path):
@@ -46,6 +46,7 @@ def snapshot(source, destination):
                         "PRAGMA foreign_key_check").fetchone():
                     raise ValueError("Snapshot failed verification")
                 # Restored sessions must never reauthenticate a previous device.
+                    copy.execute("PRAGMA foreign_keys=ON")
                 with copy:
                     if copy.execute("SELECT 1 FROM sqlite_master WHERE name='devices'").fetchone():
                         copy.execute("DELETE FROM devices")

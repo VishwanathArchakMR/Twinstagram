@@ -169,6 +169,16 @@ def run():
         assert a.get("/api/wellbeing").raise_for_status().json()["moods"]
         assert before==b.get("/api/career").raise_for_status().json()
         print("PostgreSQL collaboration, resume and wellbeing isolation passed")
+        note=a.get("/api/notebook").raise_for_status().json()
+        note.pop("owner")
+        note["body"]="Private draft"
+        a.put("/api/notebook",json=note).raise_for_status()
+        assert a.put("/api/notebook",json=note).status_code==409
+        assert b.put("/api/notebook",json=note).status_code==409
+        for revision,action in enumerate(("limit","subscribe","cancel")):
+            plan=a.post("/api/trial",json=dict(action=action,revision=revision,ceiling=100)).raise_for_status().json()
+        assert plan["spent"]==99 and not plan["active"]
+        print("PostgreSQL offline conflict and simulated cancellation passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

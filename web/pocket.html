@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#145549">
+<title>Pocket · Twinstagram</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/install.js"></script>
+<script defer src="/pocket.js"></script>
+</head>
+<body>
+<header><strong><span>∞</span> twinstagram</strong><a href="/">Back to Twinstagram</a></header>
+<main>
+<div class="hero"><small>Pocket · Private draft</small><h1>Pick up where you left off</h1>
+<p id="offlineStatus">Connect once to prepare offline access.</p></div>
+<p role="status" id="result"></p>
+<div class="grid"><article>
+<h2 id="who">Draft</h2>
+<label>Message<textarea id="note" rows="8" maxlength="1200" disabled></textarea></label>
+<p id="saved"></p>
+<div class="row">
+<button id="sync" class="primary">Sync draft</button><button id="copy">Copy for Canvas</button>
+</div>
+<section id="conflict" hidden>
+<h3>Another device made changes</h3><p>Compare both versions before choosing. You can edit your draft above to combine them.</p>
+<label>Server version<textarea rows="5" readonly id="other"></textarea></label>
+<button id="take">Use server version</button> <button id="keep">Save my version instead</button>
+</section>
+</article>
+<div><article>
+<h2>Offline access</h2>
+<p>Save a copy only on a personal device. Anyone using this browser can reopen it after sign-out or account deletion. Remove the copy before sharing the device.</p>
+<div class="row"><button id="store">Save on this device</button><button id="forget">Remove local copy</button></div>
+<p><small>Sync is manual. Copy a message into Canvas to preview and publish it.</small></p>
+</article>
+<article id="billing" hidden><small>Billing simulator · No real payments</small><h2>Plus trial</h2>
+<p id="plan"></p>
+<label>Total test spending cap in ₹<input type="number" min="0" max="10000" id="cap"></label>
+<div class="row"><button id="limit">Set cap</button><button id="subscribe">Subscribe</button><button id="renew">Renew</button><button id="cancel">Cancel plan</button></div>
+<ol id="receipts"></ol></article></div></div>
+</main></body></html>

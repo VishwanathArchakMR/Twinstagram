@@ -195,3 +195,9 @@ Run `python check.py` and the browser exercise in `ops/social_check.py`. The tes
 Step imports need separate permission. Choose a daily JSON export such as `{"day":"2026-12-25","steps":3400}` using a date within the last 30 UTC days. There is no live device connection. Revoking step permission clears imports. Disabling Wellbeing erases all its stored entries from the active database. Entries otherwise persist beyond their dashboard display windows.
 
 Run `python check.py` for the API suite and `python ops/growth_check.py` with Playwright Chromium for the two-browser flow. Set CHROMIUM to use an installed browser. The PostgreSQL integration suite repeats collaboration and checks career visibility across two servers.
+
+## Phase 9 · Pocket and beta rehearsals
+
+Open **Pocket** from the signed-in navigation. The installable web app has a private draft editor with optional offline storage, manual sync and conflict review. Copy into Canvas to preview a post. A billing simulator exercises a spending cap, renewal and cancellation with no real charges.
+
+The Expo project in [mobile](mobile/) is an Android and iOS companion for existing accounts, private draft sync and opt-in notifications. See the [private beta runbook](ops/BETA.md) for setup, measured local load, failover limits and remaining release gates. Public enrollment and live billing have not been launched.

@@ -15,6 +15,7 @@ import live
 from fastapi import WebSocket, BackgroundTasks
 import studio
 import career
+import mobile_api
 import wellbeing
 import social
 import trust
@@ -955,6 +956,50 @@ def import_steps(data: wellbeing.Activity,user: User,db: Db):
 @app.post("/api/wellbeing/support")
 def encouragement(data: wellbeing.Support,user: User,db: Db):
     return wellbeing.change(db,user,data)
+
+
+@app.get("/icons/{size}.png")
+def launch_icon(size: int):
+    from io import BytesIO
+    from PIL import Image, ImageDraw
+    require(size in (192,512))
+    icon=Image.new("RGB",(1024,1024),"#145549")
+    canvas=ImageDraw.Draw(icon)
+    for x,color in ((152,"#d8f598"),(464,"white")):
+        canvas.ellipse((x,308,x+408,716),outline=color,width=80)
+    output=BytesIO()
+    icon.resize((size,size),Image.Resampling.LANCZOS).save(output,"PNG")
+    return Response(output.getvalue(),media_type="image/png")
+
+
+@app.get("/api/notebook")
+def read_note(user: User,db: Db):
+    return mobile_api.notebook(db,user)
+
+
+@app.put("/api/notebook")
+def save_note(edit: mobile_api.Edit,user: User,db: Db):
+    return mobile_api.notebook(db,user,edit)
+
+
+@app.put("/api/native-push")
+def register_native(request: Request,info: mobile_api.Address,user: User,db: Db):
+    return mobile_api.native(db,digest(request.cookies["sid"]),info)
+
+
+@app.delete("/api/native-push")
+def revoke_native(request: Request,user: User,db: Db):
+    return mobile_api.native(db,digest(request.cookies["sid"]))
+
+
+@app.get("/api/trial")
+def read_trial(user: User,db: Db):
+    return mobile_api.trial(db,user)
+
+
+@app.post("/api/trial")
+def change_trial(data: mobile_api.Billing,user: User,db: Db):
+    return mobile_api.trial(db,user,data)
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

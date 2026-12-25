@@ -80,6 +80,8 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 
 ## 9 · Mobile clients and public beta
 
+[Private beta runbook](ops/BETA.md) · Client bundles and rehearsal tools. Public release is gated on device testing, provider setup and independent review.
+
 - Ship a progressive web app with offline draft editing and sync conflict handling. Build Android and iOS clients with platform push integration. Run real-device and cross-browser tests.
 - Expand integration, load, stress, monitoring and alerting coverage. Rehearse disaster recovery and region failover. Add multi-region deployment where demand and data residency permit.
 - Add subscriptions, billing and spend controls. Release a public beta after privacy, reliability, moderation and security review.
