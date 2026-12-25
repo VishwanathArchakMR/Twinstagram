@@ -205,7 +205,14 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
         p["priority"]=2 if peer.get("relation")=="friends" else int(peer.get("followed",0))
         matches.append(p)
     if mode=="personal":
-        matches.sort(key=lambda p:-p["priority"])
+        # Keep reverse chronology for ties. Give each author a first turn.
+        turns=Counter()
+        def rank(post):
+            author=post["author"]
+            turn=turns[author]
+            turns[author]+=1
+            return (-post["priority"],turn)
+        matches.sort(key=rank)
     if mode=="events":
         matches.sort(key=lambda p:p["starts"])
     result["page"]=page

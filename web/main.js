@@ -261,7 +261,8 @@ function feedCard(p){
   const own=p.author===home.name
   return `<article class="post" data-expires="${p.expires||''}">
     <div class="row"><span class="tag">${esc(tr(p.kind))}</span><b>${esc(p.title)}</b><small>${when(p.published)}</small></div>
-    <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}</small>
+    <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}
+      ${!pid&&mode==='personal'&&p.priority?' · '+tr(p.priority===2?'Friends':'following'):''}</small>
     <p class="body">${esc(p.body)}</p>
     ${p.photo?`<img class="postPhoto" src="/api/photos/post/${p.id}" alt="${esc(p.photo)}" loading="lazy">`:''}
     ${p.assets?gallery(p,p.assets):''}
