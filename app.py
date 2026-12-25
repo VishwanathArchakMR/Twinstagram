@@ -814,13 +814,13 @@ def unlink(cid: str,user: User,db: Db):
 
 @app.get("/api/social")
 def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels"]="personal",
-                q: str="", folder: str="", pid: str="", page: int=0, scope: str=""):
+                q: str="", folder: str="", pid: str="", page: int=0, scope: str="", days: int=0):
     with db:
         db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
     db.execute("BEGIN")
     trust.ensure(0<=page<20 and len(q)<=100 and len(folder)<=40 and len(pid)<=64
-                 and len(scope)<=64 and "\x00" not in q+folder+pid+scope,422)
-    return social.feed(db,user,mode,q,folder,pid,page,scope)
+                 and days in (0,1,7,30) and len(scope)<=64 and "\x00" not in q+folder+pid+scope,422)
+    return social.feed(db,user,mode,q,folder,pid,page,scope,days)
 
 
 @app.put("/api/profile")
