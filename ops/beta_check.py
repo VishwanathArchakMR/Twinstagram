@@ -1,4 +1,5 @@
 """Private job tracking, memory consent and support ticket browser tests."""
+import json
 import os
 import subprocess
 import sys
@@ -78,15 +79,45 @@ def exercise(browser):
     click(mobile,"Update tracker")
     mobile.get_by_text("Application · Applied",exact=True).wait_for()
     assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    mobile.select_option("#applicationStage","Applied")
+    assert mobile.inner_text("#applicationCount")=="1 tracked"
+    with mobile.expect_download() as download:
+        click(mobile,"Export applications")
+    records=json.loads(download.value.path().read_text())
+    assert len(records)==1 and records[0]["notes"]=="Interview next week"
+    click(mobile,"Feed")
+    mobile.select_option("#search [name=scope]",label="Mysuru club")
+    mobile.select_option("#search [name=days]","7")
+    mobile.fill("#search [name=q]","@desktop4 #city")
+    click(mobile,"Search")
+    mobile.get_by_role("button",name="Clear",exact=True).wait_for()
+    assert mobile.input_value("#search [name=days]")=="7"
+    click(mobile,"Clear")
+    mobile.get_by_role("button",name="Clear",exact=True).wait_for(state="detached")
+    assert mobile.input_value("#search [name=days]")=="0"
+    click(mobile,"My events")
+    mobile.locator('[data-id=attending][aria-pressed=true]').wait_for()
+    assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
     click(mobile,"Memory")
     mobile.get_by_text("Find memories in my notes").click()
-    mobile.fill("#notes","Goal to build a library. Skill in Python.")
+    mobile.fill("#notes","Goal to build a library. Skill in Python. Built Node.js 2.0.")
     click(mobile,"Find suggestions")
+    mobile.get_by_text("Project · Built Node.js 2.0",exact=True).wait_for()
     click(mobile,"Skill · Skill in Python")
     assert mobile.input_value("#card textarea")=="Skill in Python"
     assert not mobile.context.request.get(origin+"/api/memory").json()["cards"]
     click(mobile,"Remember this")
     mobile.get_by_text("Skill in Python",exact=True).wait_for()
+    mobile.check(".forgetChoice")
+    mobile.fill("#cardSearch","missing")
+    assert mobile.inner_text("#cardCount")=="0 of 1 details"
+    assert not mobile.is_visible(".forgetChoice")
+    mobile.fill("#cardSearch","python")
+    assert not mobile.is_checked(".forgetChoice")
+    mobile.check(".forgetChoice")
+    click(mobile,"Forget selected")
+    mobile.get_by_text("Start with one goal",exact=False).wait_for()
+    assert not mobile.context.request.get(origin+"/api/memory").json()["cards"]
     mobile.get_by_role("link",name="Support",exact=True).click()
     mobile.fill("#ticket textarea","Please check the activity view")
     click(mobile,"Submit ticket")
