@@ -221,6 +221,9 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
         matches.sort(key=rank)
     if mode=="events":
         matches.sort(key=lambda p:p["starts"])
+    result["matched"]=len(matches)
+    result["at_limit"]=len(posts)==300
+    page=min(page,max(0,(len(matches)-1)//15))
     result["page"]=page
     result["more"]=len(matches)>(page+1)*15
     result["posts"]=matches[page*15:page*15+15]

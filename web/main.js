@@ -280,6 +280,7 @@ function feedCard(p){
 }
 function feedView(){
   const {folders,trends}=socialData
+  feedPage=socialData.page??0
   const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
     <div class="row">${['personal','following','latest','reels','events','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
@@ -292,7 +293,7 @@ function feedView(){
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · ${feedDays===1?'1':'7'} d</summary><small>Recent contributors determine order. Counts show posts.</small><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
     </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}</article>`:''}</aside>
-    <section>${posts.map(feedCard).join('')}<div class="row">
+    <section>${!pid?`<p role="status">${socialData.matched??posts.length} posts · Page ${feedPage+1} of ${Math.max(1,Math.ceil((socialData.matched||0)/15))}${socialData.at_limit?' · Latest 300 searched':''}</p>`:''}${posts.map(feedCard).join('')}<div class="row">
       ${feedPage?button('feedPage','Previous',feedPage-1):''}
       ${socialData.more?button('feedPage','Next',feedPage+1):''}</div>
       <p class="end" ${socialData.more?'hidden':''}>${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
