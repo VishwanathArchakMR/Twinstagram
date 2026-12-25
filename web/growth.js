@@ -77,6 +77,16 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <label><input type="checkbox" name="consent" required> Search now and check hourly with the background worker.</label>
       <button>Start seven-day search</button></form>`}</article>`
   }
+  function applications(){
+    if(!career.applications.length)return 'Track an opening to start your list.'
+    const stages=[...new Set(career.applications.map(a=>a.status))].sort()
+    return `<label>Filter by stage<select id="applicationStage"><option value="">All stages</option>${options(stages)}</select></label>
+      <small id="applicationCount" role="status">${career.applications.length} tracked</small>
+      ${career.applications.map(a=>`<section class="entry" data-stage="${esc(a.status)}">
+        <b>${esc(a.title)}</b><p>${esc(a.company)} · ${esc(a.status)}</p>
+        <small>Updated ${when(a.updated)}${a.expires*1000<=Date.now()?' · Expired':''}</small>
+        ${career.roles.some(r=>r.id===a.role)?'':tracker(a.role)}</section>`).join('')}`
+  }
   function roles(){
     return `<div class="grid"><section>
       <label>Filter openings<input type="search" id="skillFilter" placeholder="Internship, company, skill…"></label>
@@ -88,8 +98,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
        ${tracker(r.id)}<small>Listing expires ${when(r.expires)}</small>
        <div class="row">${link(r.link,'View opening') }${r.owner===account.name?btn('Close listing','remove:roles:'+r.id):''}</div></article>`).join('')||
        '<article>No active openings in your circles yet.</article>'}</section>
-       <aside>${opportunities()}${wrap('My applications',career.applications.map(a=>`<p>${esc(a.title)} · ${esc(a.company)} · ${esc(a.status)}</p>
-         ${career.roles.some(r=>r.id===a.role)?'':tracker(a.role)}`).join('')||'Track an opening to start your list.')}
+       <aside>${opportunities()}${wrap('My applications',applications())}
        ${wrap('Skills to explore',career.gaps.map(([skill,n])=>`<p>${esc(skill)} · ${n} listing${n===1?'':'s'}</p>`).join('')||'Missing skills from current openings will appear here.')}
        <article><h2>Share an opening</h2><small>Community listings are unverified. Check the employer and application details.</small>
        ${account.circles.length?`<form data-growth="role">
@@ -257,6 +266,14 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     if($('breakTip')&&elapsed>=1200)$('breakTip').textContent='You’ve been here a while. Consider a screen break.'
   },1000)
   document.addEventListener('input',e=>{
+    if(e.target.id==='applicationStage'){
+      let count=0
+      document.querySelectorAll('[data-stage]').forEach(row=>{
+        row.hidden=!!e.target.value&&e.target.value!==row.dataset.stage
+        if(!row.hidden)count++
+      })
+      $('applicationCount').textContent=count+' tracked'
+    }
     if(e.target.id==='skillFilter'){
       const q=e.target.value.trim().toLowerCase()
       document.querySelectorAll('[data-search]').forEach(card=>card.hidden=!card.dataset.search.includes(q))
