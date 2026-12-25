@@ -31,7 +31,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         ${btn('Build resume','resume','primary')}`):''}</div></div>
       ${resume.length?`<article id="resumeView" tabindex="-1"><h2>Resume · @${esc(account.name)}</h2>
       ${resume.map((r,i)=>`<div class="entry"><p>${esc(r.text)}</p><small>[${i+1}] ${r.source.startsWith('https://')?link(r.source,r.source):esc(r.source)}</small></div>`).join('')}
-      ${btn('Download with sources','download')}</article>`:''}`
+      ${btn('Download with sources','download')+btn('Print or save PDF','print')}</article>`:''}`
   }
   function network(){
     return `<label>Filter by skill or collaboration goal<input id="skillFilter" type="search" placeholder="Co-founder, Python…"></label>
@@ -49,6 +49,15 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         <button>Send project invite</button></form></details>`:'<small>Share your professional profile to invite a partner.</small>'}</article>`).join('')||
       '<article>No shared profiles yet. Members can opt in from Profile.</article>'}</div>`
   }
+  function tracker(id){
+    const item=career.applications.find(a=>a.role===id)
+    return `<details><summary>${item?'Application · '+esc(item.status):'Track application'}</summary>
+      <form data-growth="track" data-key="${id}">
+      <label>Stage<select name="status">${options(['Interested','Applied','Interview','Offer','Closed','Remove'],item?.status)}</select></label>
+      <label>Private notes<textarea maxlength="500" name="notes">${esc(item?.notes||'')}</textarea></label>
+      <small>Visible only to you. Tracking does not send an application. Closing or removing the listing may delete these notes.</small>
+      <button>Update tracker</button></form></details>`
+  }
   function roles(){
     return `<div class="grid"><section>
       <label>Filter openings<input type="search" id="skillFilter" placeholder="Internship, company, skill…"></label>
@@ -57,10 +66,12 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
        <p>${esc(r.company)}</p><p>${tags(r.skills)}</p>
        <p>${r.match.length?'Matched skills · '+esc(r.match.join(', ')):'No skills matched yet'}</p>
        ${r.gaps.length?`<p>Explore · ${esc(r.gaps.join(', '))}</p>`:''}
-       <small>Listing expires ${when(r.expires)}</small>
+       ${tracker(r.id)}<small>Listing expires ${when(r.expires)}</small>
        <div class="row">${link(r.link,'View opening') }${r.owner===account.name?btn('Close listing','remove:roles:'+r.id):''}</div></article>`).join('')||
        '<article>No active openings in your circles yet.</article>'}</section>
-       <aside>${wrap('Skills to explore',career.gaps.map(([skill,n])=>`<p>${esc(skill)} · ${n} listing${n===1?'':'s'}</p>`).join('')||'Missing skills from current openings will appear here.')}
+       <aside>${wrap('My applications',career.applications.map(a=>`<p>${esc(a.title)} · ${esc(a.company)} · ${esc(a.status)}</p>
+         ${career.roles.some(r=>r.id===a.role)?'':tracker(a.role)}`).join('')||'Track an opening to start your list.')}
+       ${wrap('Skills to explore',career.gaps.map(([skill,n])=>`<p>${esc(skill)} · ${n} listing${n===1?'':'s'}</p>`).join('')||'Missing skills from current openings will appear here.')}
        <article><h2>Share an opening</h2><small>Community listings are unverified. Check the employer and application details.</small>
        ${account.circles.length?`<form data-growth="role">
         <label>Circle<select name="circle">${circleOptions(account.circles)}</select></label>
@@ -111,6 +122,9 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <div class="row">${['Low','Tired','Okay','Good','Great'].map(m=>btn(m,'mood:'+m,current===m?'active':'')).join('')}</div>
       <p id="breakTip">${minutes>=20?'You’ve been here a while. Consider a screen break.':current==='Tired'||current==='Low'?'You could close the feed and check in with someone you trust.':'Choose one thing you want to do here, then take a pause.'}</p>
       ${btn(well.calm?'Use standard display':'Use calm display','calm')}
+      <h3>Your monthly check-ins</h3>
+      ${well.months.map(m=>`<p>${esc(m.month)} · ${m.days} check-ins</p>
+       <small>${Object.entries(m.feelings).map(([label,n])=>esc(label)+' '+n).join(' · ')}</small>`).join('')||'<p>No entries yet.</p>'}
       <details><summary>Last 30 days</summary>${moods.map(m=>`<p>${m.day} · ${esc(m.feeling)}</p>`).join('')||'No check-ins yet.'}</details></article>
       <article><h2>Help me respond</h2><p>Choose a starting point. Edit it privately here and copy it when ready.</p>
       <div class="row">${['Listen','Encourage','Offer help'].map((label,i)=>btn(label,'phrase:'+i)).join('')}</div>
@@ -131,6 +145,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'profile':
         await api('career/profile',{...data,skills:split(data.skills),seeking:split(data.seeking),visible:!!data.visible},'PUT')
         break
+      case 'track':await api('applications/'+form.dataset.key,data,'PUT');break
       case 'work':await api('career/work',data);break
       case 'role':await api('career/roles',{...data,days:+data.days,skills:split(data.skills)});break
       case 'invite':await api('career/projects',data);section='Projects';break
@@ -151,6 +166,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     switch(action){
       case 'section':section=a;break
       case 'resume':resume=await api('career/resume');return 'resume'
+      case 'print':window.print();return 'stay'
       case 'download':{
         const doc=resume.map((line,i)=>line.text+' ['+(i+1)+']').join('\n\n')+'\n\nSources\n'+resume.map((line,i)=>'['+(i+1)+'] '+line.source).join('\n')
         const link=document.createElement('a')

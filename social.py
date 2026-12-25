@@ -1,4 +1,5 @@
 """Social graph and circle-authorized feeds."""
+import media
 import secrets
 import time
 import unicodedata
@@ -14,11 +15,15 @@ class Form(BaseModel):
 
 
 class Profile(Form):
+    avatar: str|None=Field(None,max_length=64)
+    cover: str|None=Field(None,max_length=64)
     display: str = Field(min_length=1,max_length=48)
     bio: str = Field(default="",max_length=240)
 
 
 class Moment(Form):
+    photo: str|None=Field(None,max_length=64)
+    alt: str=Field("",max_length=240)
     kind: Literal["Story","Event"]
     title: str = Field(min_length=1,max_length=42)
     body: str = Field(min_length=1,max_length=500)
@@ -66,6 +71,7 @@ def publish(db,user,cid,data):
         ensure(db.execute("SELECT 1 FROM members WHERE circle=? AND name=?",(cid,user)).fetchone())
         ensure(db.execute("SELECT count(*) FROM posts WHERE author=? AND published>unixepoch()-60",(user,)).fetchone()[0]<30,429)
         db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,'Original',?)",(pid,cid,user,data.kind,data.title,data.body,now))
+        media.attach(db,user,pid,data)
         db.execute("INSERT INTO moments VALUES(?,?,?)",(pid,data.starts,None if event else now+86400))
         if event:
             import runtime,worker,discovery
@@ -124,11 +130,16 @@ def tags(text):
     return result
 
 
-def feed(db,user,mode,q,folder,pid):
+def feed(db,user,mode,q,folder,pid,page=0):
     peers=people(db,user)
     me=db.execute("SELECT display,bio FROM profiles WHERE owner=?",(user,)).fetchone()
     result=dict(profile=dict(me) if me else dict(display=user,bio=""),people=peers)
     people_map={p["name"]:p for p in peers}
+    for r in rows(db,"""SELECT owner,slot FROM portraits WHERE owner=? OR owner IN
+          (SELECT a.name FROM members a JOIN members b ON a.circle=b.circle WHERE b.name=?)""",user,user):
+        target=result["profile"] if r["owner"]==user else people_map.get(r["owner"])
+        if target is not None:
+            target[r["slot"]]=True
     sql="SELECT p.id,p.body,p.topic,p.author,p.kind,p.published,p.engine,c.title,t.starts,t.expires,s.folder"+ACCESS
     args=[user]
     if pid:
@@ -165,13 +176,17 @@ def feed(db,user,mode,q,folder,pid):
         matches.sort(key=lambda p:-p["priority"])
     if mode=="events":
         matches.sort(key=lambda p:p["starts"])
-    result["posts"]=matches[:15]
+    result["page"]=page
+    result["more"]=len(matches)>(page+1)*15
+    result["posts"]=matches[page*15:page*15+15]
     result["trends"]=trends.most_common(6)
     by_id={p["id"]:p for p in result["posts"]}
     for p in by_id.values():
         p.update(comments=[],counts={},mine="",going=False,total=0)
     if by_id:
         marks=",".join("?" for _ in by_id)
+        for a in rows(db,f"SELECT post,alt FROM post_photos WHERE post IN ({marks})",*by_id):
+            by_id[a["post"]]["photo"]=a["alt"]
         for a in rows(db,f"""SELECT p.post,p.alt,s.slot,s.mime FROM studio_projects p
              JOIN studio_assets s ON s.project=p.id WHERE p.post IN ({marks}) AND s.slot>=0
              AND p.state='published' ORDER BY s.slot""",*by_id):

@@ -96,3 +96,7 @@ See [trust controls and outstanding review](ops/TRUST.md). Verify real provider 
 - Explore portable digital content ownership, decentralized identity, community governance and cross-platform integrations. Preserve revocation and keep private content off immutable public ledgers.
 
 **Acceptance** — Users can join and leave a shared session, verify provenance, export and reimport supported content, revoke a connected service and participate in a documented community decision.
+
+## Private beta follow-through
+
+Track the [181 release items](BACKLOG.md) individually. The first expansion adds photo posts, opt-in member discovery, hybrid memory search, mobile features, moderation tools and operational checks. See the [operator guide](ops/RELEASE.md). Live rollout requires separate validation.

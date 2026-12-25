@@ -1,0 +1,147 @@
+import React,{useState} from 'react'
+import {View,Text,TextInput,Image,Pressable,StyleSheet,Alert} from 'react-native'
+import * as Picker from 'expo-image-picker'
+
+const sections=['Draft','Feed','Publish','Twin','Messages','Studio','Career']
+const terms=s=>s.split(',').map(t=>t.trim()).filter(Boolean)
+const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages:'home',Studio:'studio',Career:'career'}
+
+export default function Community({api,run,owner,busy,host,children}){
+  const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
+  const [room,setRoom]=useState(''),[input,setInput]=useState(''),[title,setTitle]=useState('')
+  const [circle,setCircle]=useState(null),[draft,setDraft]=useState(null),[photo,setPhoto]=useState(null)
+  const [alt,setAlt]=useState(''),[reply,setReply]=useState('')
+  function button(label,fn,key=label){
+    return <Pressable key={key} disabled={busy} accessibilityRole="button" style={s.button} onPress={run(fn)}>
+      <Text style={s.label}>{label}</Text></Pressable>
+  }
+  function field(label,value,onChangeText,maxLength=240){
+    return <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#46605a" value={value}
+      onChangeText={onChangeText} editable={!busy} style={s.field} multiline maxLength={maxLength}/>
+  }
+  async function open(next){
+    const d=next==='Draft'?null:await api(path[next])
+    setRoom('');setReply('');setCircle(null);setDraft(null);setPhoto(null);setAlt('')
+    setInput(next==='Twin'?d.profile?.seeking.join(', ')||'':'')
+    setTitle(next==='Twin'?d.profile?.offering.join(', ')||'':'')
+    setData(d);setSection(next)
+  }
+  async function pick(camera){
+    if(camera&&!(await Picker.requestCameraPermissionsAsync()).granted)throw Error('Camera permission declined.')
+    const result=await (camera?Picker.launchCameraAsync:Picker.launchImageLibraryAsync)({mediaTypes:['images'],quality:.65})
+    if(!result.canceled)setPhoto(result.assets[0])
+  }
+  async function preview(){
+    if(!circle||!title.trim()||!input.trim())throw Error('Select a circle and enter a topic and message.')
+    const item={topic:title,body:input,kind:'Update'}
+    if(photo){
+      if(!alt.trim())throw Error('Add an image description.')
+      const blob=await (await fetch(photo.uri)).blob()
+      if(blob.size>2097152)throw Error('Choose an image smaller than 2 MiB.')
+      const r=await fetch(host+'/api/photos',{method:'POST',credentials:'include',
+        headers:{'Content-Type':blob.type||photo.mimeType||'image/jpeg','X-Twin':'web'},body:blob})
+      if(!r.ok)throw Error('Photo upload failed. Try a small JPEG or PNG.')
+      item.photo=(await r.json()).id
+      item.alt=alt
+    }
+    setDraft(await api('circles/'+circle.id+'/drafts','POST',item))
+  }
+  async function conversation(id){
+    const messages=await api('chat/'+id)
+    if(room!==id)setReply('')
+    setRoom(id)
+    setData({...data,messages})
+  }
+  const image=(uri,description)=><Image source={{uri:host+'/api/'+uri,cache:'reload'}} accessibilityLabel={description} style={s.photo}/>
+  return <>
+    <View style={s.row}>{sections.map(n=>button(n,()=>open(n)))}</View>
+    {section!=='Draft'&&<Text style={s.heading}>{section}</Text>}
+    {section==='Draft'&&children}
+    {section==='Feed'&&<>
+      {data.posts.map(p=><View key={p.id} style={s.entry}>
+        <Text>{p.title} · @{p.author}</Text><Text style={s.heading}>{p.topic}</Text>
+        <Text>{p.body}</Text>
+        {p.photo&&image('photos/post/'+p.id,p.photo)}
+        {p.assets?.filter(a=>a.mime==='image/jpeg').map(a=><View key={a.slot}>{image('studio/'+a.post+'/asset/'+a.slot,a.alt)}</View>)}
+        <Text>{p.comments.length} recent comments</Text>
+        {p.comments.slice(0,3).map(c=><Text key={c.id}>@{c.owner} · {c.body}</Text>)}
+        {button(p.mine==='Support'?'Remove support':'Support',async()=>{
+          await api('social/'+p.id+'/react','POST',p.mine==='Support'?'':'Support')
+          setData(await api('social?mode=latest&page='+data.page))
+        })}
+      </View>)}
+      {!data.posts.length&&<Text>No visible posts yet.</Text>}
+      {!!data.page&&button('Previous',async()=>setData(await api('social?mode=latest&page='+(data.page-1))))}
+      {data.more&&button('Next',async()=>setData(await api('social?mode=latest&page='+(data.page+1))))}
+    </>}
+    {section==='Publish'&&<>
+      {photo&&<Image source={{uri:photo.uri}} style={s.photo} accessibilityLabel={alt}/>}
+      {draft?<>
+        <Text>Review for {circle.title} · {title}</Text><Text>{draft.body}</Text>
+        {button('Approve and publish',async()=>{await api('posts/'+draft.id+'/approve','POST',{});await open('Feed')})}
+        {button('Discard preview',async()=>{await api('posts/'+draft.id,'DELETE');setDraft(null)})}
+      </>:<>
+        <Text>Visible to current and future circle members</Text>
+        <View style={s.row}>{data.circles.map(c=>button((circle?.id===c.id?'✓ ':'')+c.title,()=>setCircle(c),c.id))}</View>
+        {field('Topic',title,setTitle,42)}{field('Message',input,setInput,1200)}
+        {data.photos&&<View style={s.row}>{button('Camera',()=>pick(true))}{button('Photo library',()=>pick(false))}</View>}
+        {photo&&<>{field('Describe image',alt,setAlt)}{button('Remove photo',()=>setPhoto(null))}</>}
+        {button('Preview privately',preview)}
+      </>}
+    </>}
+    {section==='Twin'&&<>
+      {field('Skills I need',input,setInput)}{field('Skills I offer',title,setTitle)}
+      {button('Update my topics',()=>Alert.alert('Change matching topics?','This resets your previous matching preferences and sharing permission.',[
+        {text:'Cancel'},{text:'Save',onPress:run(async()=>{
+          await api('twin','PUT',{seeking:terms(input),offering:terms(title),scope:data.profile?.scope||null})
+          await open('Twin')
+        })}]))}
+      {data.matches.map(m=><Text key={m.id}>@{m.author} · {m.topic}{'\n'}{m.body}</Text>)}
+    </>}
+    {section==='Messages'&&<>
+      <View style={s.row}>{data.circles.map(c=>button(c.title,()=>conversation('g.'+c.id),c.id))}
+      {data.intros.filter(i=>i.state==='accepted').map(i=>button('@'+(owner===i.author?i.guest:i.author)+' · '+i.topic,()=>conversation(i.id),i.id))}</View>
+      {room!==''&&<>
+        <Text>Standard chat · server-readable. Use the web client for protected messages.</Text>
+        {button('Refresh conversation',()=>conversation(room))}
+        {data.messages.map((m,i)=><Text key={m.seq+'-'+i}>@{m.author} · {m.body.startsWith('protected.v1.')?'Protected message':m.body||'Attachment'}</Text>)}
+        {field('Message',reply,setReply,1200)}
+        {button('Send standard message',async()=>{
+          if(!reply.trim())return
+          await api('chat/'+room,'POST',{body:reply})
+          setReply('')
+          await conversation(room)
+        })}
+      </>}
+    </>}
+    {section==='Career'&&<>
+      <Text style={s.heading}>{data.profile.headline||'Your network'}</Text>
+      <Text>{data.profile.skills.join(' · ')}</Text>
+      {data.roles.map(r=><View key={r.id} style={s.entry}>
+        <Text>{r.title} · {r.company} · {r.kind}</Text><Text>Skills matched · {r.match.join(', ')}</Text>
+        <Text selectable>{r.link}</Text>
+        {data.applications.find(a=>a.role===r.id)?<Text>{data.applications.find(a=>a.role===r.id).status}</Text>:
+          button('Track privately',async()=>{await api('applications/'+r.id,'PUT',{status:'Interested'});await open('Career')})}
+      </View>)}
+      {data.projects.map(p=><Text key={p.id}>{p.title} · {p.state}</Text>)}
+    </>}
+    {section==='Studio'&&<>
+      <Text>Review your projects. Use the web editor to create or publish.</Text>
+      {data.projects.map(p=><View style={s.entry} key={p.id}><Text>{p.title} · {p.state}</Text>
+        {p.assets.filter(a=>a.slot>=0&&a.mime==='image/jpeg').map(a=><View key={a.slot}>{image('studio/'+p.id+'/asset/'+a.slot,p.alt)}</View>)}
+        {p.owner===owner&&p.state==='draft'&&button('Render preview',async()=>{
+          await api('studio/'+p.id+'/render','POST',{})
+          await open('Studio')
+        })}
+      </View>)}
+    </>}
+  </>
+}
+const s=StyleSheet.create({
+ row:{flexDirection:'row',gap:6,flexWrap:'wrap'},label:{fontWeight:'600',color:'#144838'},
+ button:{padding:12,borderRadius:12,backgroundColor:'#e0f2dc'},
+ heading:{fontWeight:'700',fontSize:21,color:'#18352e'},
+ entry:{borderTopWidth:1,borderColor:'#d3e2d9',paddingVertical:14,gap:10},
+ field:{borderWidth:1,borderColor:'#adc6b9',padding:12,borderRadius:10,color:'#18352e'},
+ photo:{width:'100%',height:210,resizeMode:'contain'}
+})

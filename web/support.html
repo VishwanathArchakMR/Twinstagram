@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Support · Twinstagram</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/support.js"></script>
+</head>
+<body>
+<header><strong><span>∞</span> twinstagram</strong><a href="/">Back to Twinstagram</a></header>
+<main>
+<section class="hero"><small>PRIVATE BETA</small><h1>Support desk</h1><p>Report a problem or tell us what would make your next visit better.</p></section>
+<p role="status" id="status"></p>
+<div class="grid">
+<article><h2>New ticket</h2>
+<form id="ticket"><label>Category<select name="category"><option>Feedback</option><option>Problem</option><option>Incident</option></select></label>
+<label>What happened?<textarea name="body" maxlength="1000" required></textarea></label>
+<p><small>Moderators can read your handle and report. Leave out passwords, recovery codes, chat text and sensitive details.</small></p>
+<button class="primary">Submit ticket</button></form></article>
+<article><h2>Your recent tickets</h2><div id="mine"></div></article></div>
+<section id="admin" hidden>
+<h1>Operations</h1>
+<p>Active accounts opened the signed-in home API during the period. Returning accounts were active in both consecutive 30-day periods. Only data collected since the upgrade is available.</p>
+<div class="stats" id="metrics"></div>
+<article><h2>Feature rollout</h2>
+<p>Set the percentage of accounts allowed to add photos, create Studio briefs or approve new automation rules. Existing content and previously granted rules remain in effect.</p>
+<div id="switches"></div></article>
+<article><h2>Member introductions</h2>
+<form id="visibility"><label>Member handle<input name="handle" pattern="[a-z0-9_]{3,24}" required></label>
+<label>Decision<select name="action"><option value="hide">Hide</option><option value="restore">Restore</option></select></label>
+<button>Apply decision</button></form></article>
+<h2>Support and incidents</h2>
+<div id="queue"></div>
+</section>
+</main></body></html>

@@ -19,6 +19,7 @@ class Examples(BaseModel):
 
 
 class Search(BaseModel):
+    semantic: bool=Field(default=False,strict=True)
     query: str = Field(min_length=1,max_length=1300)
 
 
@@ -127,3 +128,62 @@ def overview(db,user):
         WHERE owner=? ORDER BY created DESC,message_seq DESC LIMIT 20""",user)
     return dict(style=dict(style) if style else None,pairing=pairing[0] if pairing else None,
                 partners=partners(db,user) if pairing else [],grants=grants,receipts=receipts)
+
+
+def semantic_retrieve(db,user,cid,query):
+    """Opt-in hybrid search on the caller's eligible, immutable memory IDs."""
+    from fastapi import HTTPException
+    model=related.model_name()
+    ensure(model,409)
+
+    def candidates():
+        ensure(db.execute("SELECT 1 FROM members WHERE name=? AND circle=?",(user,cid)).fetchone())
+        ensure(not memory.settings(db,user)["paused"],409)
+        return rows(db,"""SELECT m.id,m.detail,m.kind,v.embedding FROM memories m
+            LEFT JOIN semantic_cache v ON v.memory=m.id AND v.model=?
+            WHERE m.owner=? AND m.expires>unixepoch() AND (m.scope IS NULL OR m.scope=?)
+            ORDER BY m.rowid DESC LIMIT 24""",model,user,cid)
+
+    with db:
+        eligible=candidates()
+    if not eligible:
+        return []
+    try:
+        # No database transaction or write lock during inference.
+        target=related.embed([query])[query]
+        vectors={}
+        missing=[]
+        for card in eligible:
+            if card["embedding"]:
+                cached=related.unit(json.loads(card["embedding"]))
+                if len(cached)==len(target):
+                    vectors[card["id"]]=cached
+                    continue
+            missing.append(card)
+        for start in range(0,len(missing),16):
+            batch=missing[start:start+16]
+            answers=related.embed([c["detail"] for c in batch])
+            for card in batch:
+                v=answers[card["detail"]]
+                if len(v)!=len(target):
+                    raise ValueError("Embedding dimension changed")
+                vectors[card["id"]]=v
+    except related.MODEL_ERRORS as exc:
+        raise HTTPException(502,"Embedding model unavailable. Try standard suggestions.") from exc
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        latest=candidates()
+        ensure(model==related.model_name() and [c["id"] for c in latest]==[c["id"] for c in eligible],409)
+        for card in missing:
+            db.execute("""INSERT INTO semantic_cache VALUES(?,?,?) ON CONFLICT(memory)
+                DO UPDATE SET model=excluded.model,embedding=excluded.embedding""",
+                (card["id"],model,json.dumps(vectors[card["id"]])))
+        lexical=vector(query)
+        results=[]
+        for card in latest:
+            card.pop("embedding")
+            exact=similarity(lexical,vector(card["detail"]))
+            cosine=sum(x*y for x,y in zip(target,vectors[card["id"]]))
+            if exact>0 or cosine>=.78:
+                results.append(dict(card,score=round(.45*exact+.55*max(0,cosine),4)))
+        return sorted(results,key=lambda m:-m["score"])[:3]

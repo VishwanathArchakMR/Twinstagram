@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 import database
 import runtime
+import scanning
 from trust import ensure, rows
 
 
@@ -61,6 +62,8 @@ def send(db,room,user,data,background):
         except ValueError:
             raise HTTPException(422,"Invalid file")
         ensure(0<len(raw)<=2097152,413)
+        audience(db,room,user)
+        scanning.check(raw)
     else:
         ensure(not data.filename and not data.mime,422)
     group=room.startswith("g.")
@@ -206,3 +209,38 @@ def notify(room,user):
         except Exception:
             # Do not log endpoints, key material or subscription data.
             continue
+
+
+def orbit_snapshot(path,token,cid,account):
+    import orbit
+    with database.connect(path) as db:
+        db.execute("BEGIN")
+        row=db.execute("SELECT name FROM sessions WHERE token=? AND expires>unixepoch()",(token,)).fetchone()
+        ensure(row and row[0]==account and (not runtime.SHARED or runtime.cache().get(runtime.session(token))==account),401)
+        state=orbit.board(db,cid,account,token,started=True)
+        ensure(state["joined"],403)
+        return state
+
+
+async def orbit_stream(socket,path,token,cid,account):
+    scheme="https" if socket.url.scheme=="wss" else "http"
+    if socket.headers.get("origin")!=scheme+"://"+socket.headers.get("host",""):
+        return await socket.close(code=4403)
+    previous=None
+    try:
+        while True:
+            value=await run_in_threadpool(orbit_snapshot,path,token,cid,account)
+            if previous is None:
+                await socket.accept()
+            if previous!=value:
+                await socket.send_json(value)
+                previous=value
+            try:
+                await asyncio.wait_for(socket.receive_text(),timeout=1)
+                return await socket.close(code=1008)
+            except asyncio.TimeoutError:
+                continue
+    except HTTPException:
+        await socket.close(code=4403)
+    except (WebSocketDisconnect,OSError):
+        pass

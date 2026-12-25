@@ -110,8 +110,8 @@ Use sample data for local and staging checks. Invitations point back to the curr
 1. Create an account and a circle. Share its private invitation with a second person. Joining grants access to prior circle posts.
 2. Open **People** to edit your display name and bio, follow a member or request friendship. These relationships only affect ranking. Each person must still belong to the audience circle.
 3. In **Feed**, choose **Event**, pick the audience and enter a future time in your local time zone. Publish and use **Copy link**. Members can RSVP until the start time. A post link never grants membership.
-4. **For you** puts friends before followed accounts, then everyone else. **Latest** orders by publication time. Each view shows up to 15 results from 300 recent eligible posts. Search names, circles, text or an exact hashtag. Trends count posts over seven days in that view.
-5. Use **Collection** to file a post in one private collection at a time. Stories are text only. They expire after 24 hours, cannot be saved and are purged on the next social feed request. Existing screenshots and database backups can outlast expiry.
+4. **For you** puts friends before followed accounts, then everyone else. **Latest** orders by publication time. Each page shows up to 15 results from 300 recent eligible posts. Search names, circles, text or an exact hashtag. Trends count posts over seven days in that view.
+5. Use **Collection** to file a post in one private collection at a time. Stories can include a described photo when storage is enabled. They expire after 24 hours, cannot be saved and are purged on the next social feed request. Existing screenshots and database backups can outlast expiry.
 6. Select the language and theme in the header. Navigation, social controls and key onboarding fields support English, Kannada and Hindi. Some older screens, prompts and server errors remain in English. Theme and language preferences stay in the current browser.
 
 Run `python check.py` locally. With Playwright installed, run `CHROMIUM=/path/to/chrome python ops/social_check.py` for a desktop and emulated 360px mobile Chromium flow. Test real iOS and Android devices and assistive technologies before public rollout.
@@ -122,7 +122,7 @@ Open **Inbox** in two signed-in windows. Choose a shared circle for group chat o
 
 - The active room uses an authenticated, same-origin WebSocket. The server reads committed changes about once a second and checks the session and audience on each pass. Reconnect requests use the last displayed sequence number and fetch batches of 100. Repeating a send with the same client ID returns the original sequence. Reloading the whole page starts a new visit with the latest 100 items.
 - A typing indication expires after four seconds. Read receipts are optional for each visit. The latest shared position remains until cleared. A receipt requires the conversation to be focused and scrolled to the end.
-- Attach a PNG, JPEG, PDF, plain text, WebM, MP4 or Ogg file up to 2 MiB. Voice recording stops after one minute. Attachments are stored in the database and checked against room access on download. They are unscanned. Use trusted test files until scanning and storage quotas are deployed.
+- Attach a PNG, JPEG, PDF, plain text, WebM, MP4 or Ogg file up to 2 MiB. Voice recording stops after one minute. Attachments are stored in the database and checked against room access on download. Shared staging and production require ClamAV for new uploads. Use trusted fixtures locally.
 - **On-device help** uses up to 20 recent messages for a recap or the latest incoming text for a reply draft. If a compatible browser model is already available, the browser runs it locally. Otherwise the tab selects excerpts or suggests a template. No chat text goes to a remote AI API. Review each suggestion before sending.
 
 ### Private text preview
@@ -207,3 +207,14 @@ The Expo project in [mobile](mobile/) is an Android and iOS companion for existi
 Open **Orbit** in the signed-in navigation and join a circle room. Move around the 5×5 board, change your avatar gesture and pin a short idea. The keyboard-accessible board works without WebGL. **Show 3D** adds a rotatable scene. Supported WebXR browsers can offer an immersive view. Headset and real-device validation remain open.
 
 Try a two-member vote, sign an original text card, verify it from the other account and export it before archiving. A one-hour connection can read one signed card. Revoking access stops subsequent requests. See [Orbit setup, limits and acceptance checks](ops/ORBIT.md).
+
+## Private beta expansion
+
+- **People** supports circle-only profile photos and covers with object storage enabled. **Canvas** and **Feed** support described photos in updates, events and stories. Page through the latest 300 eligible results.
+- **Explore** is a separate, optional introduction for signed-in members. It never republishes the circle profile or private content. Authors see their own 30-day post interactions. Blocking and moderator hiding apply to discovery.
+- **Memory** extracts suggestions from pasted notes using local language rules. Review each before saving. Consolidation removes identical details within one category and scope and preserves the earliest expiry. **Canvas** can opt into hybrid local embedding retrieval.
+- **Career** tracks a listing through application stages and includes private notes. Removing the listing deletes associated tracker entries. Build a resume and select Print or save PDF to use the browser print dialog. Wellbeing offers private check-in counts by month over the preceding year.
+- **Support** provides member tickets, an incident queue and moderator controls. Orbit streams updates to authorized members with a polling fallback.
+- **Mobile** now includes a paginated feed, photo selection, camera capture, post review, Twin topic editing, standard chat, Studio previews and job tracking. Chat refresh is manual. Protected conversations still require the web client. SecureStore can retain a short draft copy for recovery after signing in. Signing out locally clears that copy. Remote revocation cannot erase disconnected devices.
+
+See [deployment and limitations](ops/RELEASE.md) and [the full release checklist](BACKLOG.md).

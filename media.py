@@ -36,6 +36,8 @@ def reserve(db,user,uid,data):
 
 
 def clean_image(data,mime):
+    import scanning
+    scanning.check(data)
     from PIL import Image, UnidentifiedImageError
     try:
         with Image.open(io.BytesIO(data),formats=["JPEG","PNG"]) as im:
@@ -99,3 +101,44 @@ def download(db,user,uid):
     s3,bucket=client()
     return {"url":s3.generate_presigned_url("get_object",
         Params={"Bucket":bucket,"Key":key},ExpiresIn=60)}
+
+
+def check_photo(db,user,uid):
+    import operations
+    from trust import ensure
+    ensure(operations.enabled(db,user,"photos"),403)
+    ensure(db.execute("SELECT 1 FROM uploads WHERE id=? AND owner=? AND state='ready'",(uid,user)).fetchone())
+
+
+def attach(db,user,post,data):
+    if data.photo:
+        from trust import ensure
+        ensure(data.alt.strip(),422)
+        check_photo(db,user,data.photo)
+        db.execute("INSERT INTO post_photos VALUES(?,?,?,?)",(post,user,data.photo,data.alt.strip()))
+
+
+def read_clean(uid):
+    from fastapi import Response
+    s3,bucket=client()
+    obj=s3.get_object(Bucket=bucket,Key="clean/"+uid+".jpg")
+    try:
+        return Response(obj["Body"].read(),media_type="image/jpeg")
+    finally:
+        obj["Body"].close()
+
+
+def upload(db,user,uid,mime,raw):
+    from trust import ensure
+    import operations
+    ensure(operations.enabled(db,user,"photos"),403)
+    ensure(mime in ("image/jpeg","image/png"),422)
+    payload=clean_image(raw,mime)
+    s3,bucket=client()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        ensure(db.execute("SELECT count(*) FROM uploads WHERE owner=? AND created>unixepoch()-3600",(user,)).fetchone()[0]<20,429)
+        db.execute("INSERT INTO uploads(id,owner,mime,bytes,state) VALUES(?,?,?,?,'ready')",
+                   (uid,user,mime,len(raw)))
+        s3.put_object(Bucket=bucket,Key="clean/"+uid+".jpg",Body=payload,ContentType="image/jpeg")
+    return {"id":uid}

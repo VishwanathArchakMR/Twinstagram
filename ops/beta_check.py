@@ -1,0 +1,109 @@
+"""Private job tracking, memory consent and support ticket browser tests."""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+
+def click(page,label):
+    page.get_by_role("button",name=label,exact=True).click()
+
+
+def register(browser,name,width):
+    page=browser.new_page(viewport={"width":width,"height":840},is_mobile=width<500,
+                          has_touch=width<500,reduced_motion="reduce",
+                          permissions=[])
+    page.set_default_timeout(6000)
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.goto(origin)
+    click(page,"Create account")
+    page.fill("[name=name]",name)
+    page.fill("[name=password]","example secret only")
+    click(page,"Create account")
+    page.locator("#create").wait_for()
+    return page
+
+
+
+def exercise(browser):
+    desktop=register(browser,"desktop4",1220)
+    mobile=register(browser,"mobile4",360)
+    desktop.fill("#create input","Mysuru club")
+    click(desktop,"Create circle")
+    desktop.locator("#compose").wait_for()
+    click(desktop,"Circles")
+    mobile.fill("#join input",desktop.locator("input[readonly]").input_value())
+    click(mobile,"Join circle")
+    mobile.locator("#compose").wait_for()
+    for page in (desktop,mobile):
+        page.on("dialog",lambda d:d.accept())
+        click(page,"Career")
+        page.fill("[data-growth=profile] [name=headline]","Engineer")
+        page.fill("[name=skills]","Python")
+        page.check("[name=visible]")
+        click(page,"Save profile")
+        page.locator("[data-growth=work]").wait_for()
+    click(desktop,"Explore")
+    desktop.fill("#directory input[name=headline]","Finding designers")
+    desktop.fill("#directory textarea","Working on a prototype")
+    desktop.check("#directory [name=listed]")
+    click(desktop,"Share introduction")
+    desktop.get_by_text("Remove introduction",exact=True).wait_for()
+    click(mobile,"Explore")
+    mobile.get_by_text("Finding designers",exact=True).wait_for()
+    click(desktop,"Career")
+    click(mobile,"Career")
+    click(desktop,"Jobs")
+    for field,value in dict(title="Engineer",company="Lab",skills="Python",link="https://example.org/job").items():
+        desktop.fill(f"[data-growth=role] [name={field}]",value)
+    click(desktop,"Share listing")
+    desktop.get_by_text("Engineer",exact=True).last.wait_for()
+    desktop.get_by_text("Track application",exact=True).wait_for()
+    click(mobile,"Jobs")
+    mobile.get_by_text("Track application",exact=True).click()
+    mobile.select_option("[data-growth=track] select","Applied")
+    mobile.fill("[data-growth=track] textarea","Interview next week")
+    click(mobile,"Update tracker")
+    mobile.get_by_text("Application · Applied",exact=True).wait_for()
+    assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    click(mobile,"Memory")
+    mobile.get_by_text("Find memories in my notes").click()
+    mobile.fill("#notes","Goal to build a library. Skill in Python.")
+    click(mobile,"Find suggestions")
+    click(mobile,"Skill · Skill in Python")
+    assert mobile.input_value("#card textarea")=="Skill in Python"
+    assert not mobile.context.request.get(origin+"/api/memory").json()["cards"]
+    click(mobile,"Remember this")
+    mobile.get_by_text("Skill in Python",exact=True).wait_for()
+    mobile.get_by_role("link",name="Support",exact=True).click()
+    mobile.fill("#ticket textarea","Please check the activity view")
+    click(mobile,"Submit ticket")
+    mobile.locator("#mine",has_text="Please check").wait_for()
+    assert not mobile.locator("#admin").is_visible()
+    assert not errors,errors
+
+
+errors=[]
+origin="http://localhost:8388"
+with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
+    env={k:v for k,v in os.environ.items() if not k.startswith("TWIN_")}
+    proc=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--port","8388","--log-level","warning"],
+                          env=dict(env,TWIN_DB=d+"/browser.sqlite"))
+    try:
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(origin,timeout=1):
+                    break
+            except OSError:
+                time.sleep(.1)
+        browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=["--disable-gpu"])
+        exercise(browser)
+        browser.close()
+        print("Tracker, consent and support flow passed")
+    finally:
+        proc.terminate()
+        proc.wait()

@@ -20,7 +20,7 @@ The harness runs a SQLite application, creates sample users, a circle, posts, an
 
 ## Move a local installation
 
-1. Stop writers and take a verified snapshot with `python storage.py twinstagram.sqlite frozen.sqlite`. Keep the original unchanged. The importer accepts phase 1, 2 or 3 snapshots. For older versions upgrade a separate copy via `storage.initialize` first.
+1. Stop writers and take a verified snapshot with `python storage.py twinstagram.sqlite frozen.sqlite`. Keep the original unchanged. The importer accepts version 1 through 11 snapshots. For older versions upgrade a separate copy via `storage.initialize` first.
 2. Set TWIN_DATABASE_URL to a fresh PostgreSQL database using an account with schema creation permission. Use a separate, empty Redis instance for the target. Keep URLs in a secret manager. For remote databases require verified TLS and for remote Redis use rediss.
 3. Run `python migrate.py frozen.sqlite`. It runs migrations and copies data inside a transaction, compares all imported values and duplicate counts, then rolls back. Memory usage grows with the largest table. Sessions and throttle counters are intentionally excluded. The import refuses nonempty targets.
 4. Run `python migrate.py frozen.sqlite --commit` once. Compare counts and test sign-in, circle access, chat and memory with writes still fenced. Apply future migrations through application startup. Schema changes run under a database advisory lock.
@@ -50,7 +50,7 @@ Set TWIN_BUCKET and AWS_DEFAULT_REGION and provide an IAM workload role. Block p
 1. POST /api/uploads with JSON fields mime and size (PNG or JPEG, up to 5 MiB). Use the same session, origin and X-Twin header as the web client.
 2. Submit the signed multipart fields and file to the returned S3 URL within five minutes. Grant the staging origin the necessary bucket CORS policy for direct browser uploads.
 3. POST /api/uploads/{id}/finish within 15 minutes. The server validates metadata, decodes the image, limits pixel count, strips metadata and writes a new JPEG. This is image validation only. Add malware scanning and content moderation before public upload access.
-4. GET /api/uploads/{id} as the owner to obtain a 60-second signed URL. For CloudFront, configure a private distribution with origin access control restricted to clean/, trusted key group and HTTPS. Supply TWIN_CDN_HOST, TWIN_CDN_KEY_ID and TWIN_CDN_KEY (mounted private RSA key path) via a private Compose override for both APIs. Without CDN settings, the service signs an S3 download. Never expose quarantine/ on the CDN. The upload endpoints do not yet attach media to posts.
+4. GET /api/uploads/{id} as the owner to obtain a 60-second signed URL. For CloudFront, configure a private distribution with origin access control restricted to clean/, trusted key group and HTTPS. Supply TWIN_CDN_HOST, TWIN_CDN_KEY_ID and TWIN_CDN_KEY (mounted private RSA key path) via a private Compose override for both APIs. Without CDN settings, the service signs an S3 download. Never expose quarantine/ on the CDN. Clean uploads may be attached to posts and profiles through the authenticated photo routes. See RELEASE.md.
 
 ## Backup and recovery
 

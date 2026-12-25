@@ -108,3 +108,15 @@ class Orbit(unittest.TestCase):
         self.act(self.b,"verify",key,409,package=p)
         self.act(self.a,"erase",key)
         self.act(self.a,"restore",key,404,package=p)
+
+    def test_live_board(self):
+        from starlette.websockets import WebSocketDisconnect
+        ws=self.path+"/live?account=orbit10"
+        with self.a.websocket_connect(ws,headers={"origin":"http://testserver"}) as sock:
+            self.assertTrue(sock.receive_json()["joined"])
+            self.act(self.b,"move",cell=22)
+            people=sock.receive_json()["people"]
+            self.assertEqual(next(x["cell"] for x in people if x["owner"]=="peer10"),22)
+            self.act(self.a,"leave")
+            with self.assertRaises(WebSocketDisconnect):
+                sock.receive_json()

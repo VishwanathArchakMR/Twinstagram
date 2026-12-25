@@ -1,5 +1,6 @@
 """Small SQL adapter for the application's fixed SQLite/PostgreSQL queries."""
 import os
+import settings_secrets  # Resolve mounted connection URLs before constructing pools.
 import re
 import sqlite3
 from contextlib import closing, contextmanager

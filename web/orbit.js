@@ -4,7 +4,11 @@ const $=id=>document.getElementById(id)
 const position=n=>'ABCDE'[n%5]+(Math.floor(n/5)+1)
 const notice=text=>$('message').textContent=text
 let user,cid,data,stage,busy=false,beat=0,polling
+let socket,missed=false
 function reset(){
+  const active=socket
+  socket=null
+  active?.close()
   stage?.stop()
   data=null
   $('room').hidden=true
@@ -165,7 +169,26 @@ function links(){
   }))
 }
 async function refresh(){
-  const next=await call('orbit/'+cid)
+  applyBoard(await call('orbit/'+cid))
+}
+function subscribe(){
+  if(!window.WebSocket||!data)return
+  const url=new URL('/api/orbit/'+cid+'/live',location.origin)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  url.searchParams.set('account',user)
+  const connection=socket=new WebSocket(url)
+  connection.onmessage=event=>{
+    if(connection!==socket)return
+    if(busy){missed=true;return}
+    applyBoard(JSON.parse(event.data))
+  }
+  connection.onclose=event=>{
+    if(socket!==connection)return
+    socket=null
+    if(event.code===4403){reset();notice('Room access ended.')}
+  }
+}
+function applyBoard(next){
   if(!next.joined){reset();notice('Your session ended. Join again to continue.');return}
   const prev=data
   data=next
@@ -182,7 +205,8 @@ $('join').onclick=run(async()=>{
   await send('join',avatar(12))
   beat=Date.now()
   await refresh()
-  notice('Joined. The board updates every four seconds.')
+  subscribe()
+  notice('Joined. Board changes appear automatically.')
 })
 $('leave').onclick=run(async()=>{
   try{await send('leave');notice('Left room.')}finally{reset()}
@@ -210,7 +234,11 @@ for(const id of ['verifyFile','restore']){
 const update=run(async()=>{
   if(!data||document.hidden&&!stage?.immersive())return
   if(Date.now()-beat>=16000){await send('ping').catch(async e=>{await refresh();throw e});beat=Date.now()}
-  await refresh()
+  if(!socket||socket.readyState!==1||missed){
+    missed=false
+    await refresh()
+    if(!socket)subscribe()
+  }
 })
 setInterval(()=>{
   if(busy||polling||!data)return

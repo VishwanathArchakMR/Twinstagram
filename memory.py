@@ -107,3 +107,23 @@ def append_context(body, cards):
         return body
     labels = {"Goal":"My goal", "Project":"My project", "Skill":"I can help with"}
     return body + "\n\n" + "\n".join(f"{labels[c['kind']]} — {c['detail']}" for c in cards)
+
+
+def consolidate(db,user):
+    """Remove exact duplicate details only within the same kind and scope."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        purge(db)
+        seen=set()
+        removed=0
+        cards=db.execute("""SELECT * FROM memories WHERE owner=?
+            ORDER BY expires ASC,rowid ASC""",(user,)).fetchall()
+        for card in cards:
+            group=(card["scope"],card["kind"],card["detail"])
+            if group in seen:
+                remove(db,user,card["id"])
+                removed+=1
+            seen.add(group)
+        if removed:
+            log(db,user,f"Removed {removed} duplicate memories")
+    return dict(removed=removed)

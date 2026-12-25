@@ -1,5 +1,7 @@
 import React,{useState} from 'react'
 import {SafeAreaView,ScrollView,View,Text,TextInput,Pressable,Platform,Alert,StyleSheet} from 'react-native'
+import Community from './Community'
+import * as SecureStore from 'expo-secure-store'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 
@@ -60,7 +62,22 @@ export default function App(){
       setStatus('Private draft saved.')
     }catch(e){if(e.status!==409)throw e;await refresh()}
   }
+  const backupKey='draft.'+note?.notebook
+  async function backup(){
+    if(text.length>400)throw Error('Use up to 400 characters for this secure device copy.')
+    await SecureStore.setItemAsync(backupKey,JSON.stringify({revision:note.revision,body:text}))
+    setStatus('Saved to this device. Remove this copy before sharing the device.')
+  }
+  async function recover(){
+    const saved=JSON.parse(await SecureStore.getItemAsync(backupKey)||'null')
+    if(!saved)throw Error('No saved device copy.')
+    Alert.alert('Replace current edits?',saved.body,[{text:'Cancel'},{text:'Load copy',onPress:()=>{
+      setText(saved.body)
+      if(saved.revision!==note.revision)setOther(note)
+    }}])
+  }
   async function logout(){
+    await SecureStore.deleteItemAsync(backupKey)
     await api('logout','POST',{})
     setSigned(false);setName('');setNote(null);setText('');setOther(null)
   }
@@ -70,9 +87,10 @@ export default function App(){
   }
   return <SafeAreaView style={s.base}><ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
     <Text style={s.brand}>∞  TWINSTAGRAM POCKET</Text>
-    <Text style={s.title}>{signed?'Private draft':'Welcome back'}</Text>
+    <Text style={s.title}>{signed?'My space':'Welcome back'}</Text>
     <Text accessibilityLiveRegion="polite">{busy?'Working…':status}</Text>
     {signed?<View style={s.card}>
+      <Community api={api} host={host} busy={busy} run={run} owner={note.owner}>
       <Text>@{note.owner} · Version {note.revision} · {text===note.body?'Saved':'Unsaved edits'}</Text>
       <TextInput accessibilityLabel="Message" multiline editable={!busy} style={[s.field,{minHeight:148}]} maxLength={1200} value={text} onChangeText={setText}/>
       <Text>Keep this screen open until you save. Publishing stays in Canvas.</Text>
@@ -81,6 +99,10 @@ export default function App(){
         {button('Replace with my edits',()=>save(other))}
       </View>:button('Save privately',()=>save(note))}
       {button('Refresh draft',refresh)}
+      {button('Save secure device copy',backup)}
+      {button('Recover device copy',recover)}
+      {button('Erase device copy',async()=>{await SecureStore.deleteItemAsync(backupKey);setStatus('Device copy erased.')})}
+      </Community>
       {button('Enable notifications',async()=>{await enable();setStatus('Notifications enabled.')})}
       {button('Disable notifications',async()=>{await api('native-push','DELETE');setStatus('Notifications disabled.')})}
       {button('Sign out',()=>text===note.body?logout():Alert.alert('Discard unsaved changes?','',[

@@ -5,7 +5,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
 
-let socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
+let feedPage=0,socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
 let lang='en'
 const words={
   Career:['ವೃತ್ತಿ','करियर'],Wellbeing:['ಯೋಗಕ್ಷೇಮ','कल्याण'],Studio:['ಸ್ಟುಡಿಯೋ','स्टूडियो'],
@@ -101,18 +101,56 @@ const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',latest:'Latest',
 const control=(action,label,id='',selected=false)=>button(action,tr(label),id,selected?'active':'')
 const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
 function resetFeed(){
+  feedPage=0
   pid=q=folder=''
   if(location.hash.startsWith('#post='))history.replaceState(null,'',location.pathname)
+}
+function photoInput(){
+  return home.photos?`<label>Photo · JPEG or PNG up to 2 MiB<input type="file" accept="image/jpeg,image/png" name="photo"></label>
+    <label>Image description<input name="alt" maxlength="240"></label>`:''
+}
+function portraits(p,name){
+  return ['cover','avatar'].map(slot=>p[slot]?`<img class="${slot}" src="/api/photos/profile/${esc(name)}/${slot}" alt="${esc(name)} · ${slot}" loading="lazy">`:'').join('')
+}
+async function upload(file){
+  if(file.size>2097152)throw Error('Choose an image up to 2 MiB.')
+  const r=await fetch('/api/photos',{method:'POST',body:file,headers:{'X-Twin':'web','Content-Type':file.type}})
+  if(!r.ok)throw Error('Photo unavailable. Check the format, storage and upload quota.')
+  return (await r.json()).id
+}
+let directory,searchMembers='',memberPage=0
+function explore(){
+  const {listing:l,people,stats,more}=directory
+  return `<div class="grid"><section><article><h1>Explore</h1>
+    <p>Introductions shared with all signed-in members.</p>
+    <form id="memberSearch" class="inline"><input aria-label="Find members" name="q" maxlength="80" value="${esc(searchMembers)}" placeholder="Skill, interest or handle"><button>Search</button></form></article>
+    ${people.map(p=>`<article><small>@${esc(p.owner)}</small><h2>${esc(p.headline)}</h2>
+      <p>${esc(p.bio)}</p><div class="row">${control('block','Block',p.owner)}
+      ${button('directoryReport','Report introduction',p.owner)}</div></article>`).join('')||'<article>No matching introductions yet.</article>'}
+    <div class="row">${memberPage?button('memberPage','Previous',memberPage-1):''}${more?button('memberPage','Next',memberPage+1):''}</div></section>
+    <aside><article><h2>My introduction</h2>
+    <p>Only your handle and these two fields appear here. Circle posts, photos and private profiles keep their original audiences.</p>
+    ${l?.hidden?'<p>Hidden by moderation. Contact Support to appeal.</p>':''}
+    <form id="directory"><label>Headline<input name="headline" required maxlength="60" value="${esc(l?.headline||'')}"></label>
+    <label>What are you working on?<textarea name="bio" required maxlength="300">${esc(l?.bio||'')}</textarea></label>
+    <label><input name="listed" type="checkbox" required> Show this introduction to all signed-in members</label>
+    <button class="primary">Share introduction</button></form>
+    ${l?.listed?button('unlist','Remove introduction'):''}</article>
+    <article><h2>My last 30 days</h2><p>On your visible posts</p>
+      <div class="stats">${Object.entries(stats).map(([k,n])=>`<div><b>${n}</b>${esc(k)}</div>`).join('')}</div>
+    </article></aside></div>`
 }
 function peopleView(){
   const {profile,people}=socialData
   return `<div class="grid"><div><article><h1>${tr('Profile')}</h1><small>${tr('Circle members only')}</small>
-    <form id="profile"><label>${tr('Name')}<input name="display" maxlength="48" required value="${esc(profile.display)}"></label>
+    ${portraits(profile,home.name)}<form id="profile">
+    ${home.photos?['avatar','cover'].map(slot=>`<label>New ${slot}<input name="${slot}" type="file" accept="image/png,image/jpeg"></label>
+      ${profile[slot]?`<label><input type="checkbox" name="remove_${slot}"> Remove ${slot}</label>`:''}`).join(''):''}<label>${tr('Name')}<input name="display" maxlength="48" required value="${esc(profile.display)}"></label>
     <label>${tr('Bio')}<textarea name="bio" maxlength="240">${esc(profile.bio)}</textarea></label>
     <button class="primary">${tr('Save')}</button></form></article></div>
     <section><h2>${tr('People')} · ${people.length}</h2>${people.map(p=>{
       const state=p.relation
-      return `<article><h2>${esc(p.display)}</h2><small>@${esc(p.name)} ${state==='friends'?tr('Friends'):''}</small>
+      return `<article>${portraits(p,p.name)}<h2>${esc(p.display)}</h2><small>@${esc(p.name)} ${state==='friends'?tr('Friends'):''}</small>
       <p class="body">${esc(p.bio)}</p><div class="row">
       ${p.followed?control('unfollow','Unfollow',p.name,true):control('follow','Follow',p.name)}
       ${!state?control('request','Add friend',p.name):state==='incoming'?control('friend','Accept',p.name,true)+control('remove','Decline',p.name):control('remove',state==='sent'?'Cancel':'Unfriend',p.name)}
@@ -124,7 +162,7 @@ function momentForm(kind){
   <form id="${kind}"><label>${tr('Circle')}<select name="cid">${home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
   <label>${tr('Title')}<input name="title" required maxlength="42"></label>
   <label>${tr('Details')}<textarea name="body" required maxlength="500"></textarea></label>
-  ${kind==='Event'?`<label>${tr('Starts')}<input type="datetime-local" name="starts" required></label>`:''}
+  ${photoInput()}${kind==='Event'?`<label>${tr('Starts')}<input type="datetime-local" name="starts" required></label>`:''}
   <button class="primary">${tr('Publish')}</button> <small>${tr('Circle members only')}</small></form></details>`
 }
 let workspace
@@ -224,6 +262,7 @@ function feedCard(p){
     <div class="row"><span class="tag">${esc(tr(p.kind))}</span><b>${esc(p.title)}</b><small>${when(p.published)}</small></div>
     <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}</small>
     <p class="body">${esc(p.body)}</p>
+    ${p.photo?`<img class="postPhoto" src="/api/photos/post/${p.id}" alt="${esc(p.photo)}" loading="lazy">`:''}
     ${p.assets?gallery(p,p.assets):''}
     ${p.expires?`<p>${tr('Expires')} · ${when(p.expires)}</p>`:''}
     ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
@@ -248,7 +287,10 @@ function feedView(){
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · 7 d</summary><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
     </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}</article>`:''}</aside>
-    <section>${posts.map(feedCard).join('')}<p class="end">${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
+    <section>${posts.map(feedCard).join('')}<div class="row">
+      ${feedPage?button('feedPage','Previous',feedPage-1):''}
+      ${socialData.more?button('feedPage','Next',feedPage+1):''}</div>
+      <p class="end" ${socialData.more?'hidden':''}>${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
 }
 if(document.documentElement){
   const root=document.documentElement
@@ -293,6 +335,7 @@ function login(register=false) {
   growth?.reset()
   globalThis.liveChat?.stop()
   workspace=null
+  directory=null;memberPage=0;searchMembers=''
   socialData=null
   safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
@@ -309,16 +352,17 @@ function login(register=false) {
     <form id="${register?'register':'login'}">
     <label>${tr('Handle')}<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>${tr('Password')}<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
-    ${register?'':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
+    ${register?'<label>Beta invitation if required<input name="enrollment" type="password" autocomplete="off" maxlength="128"></label>':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
     <div class="row"><button class="primary">${register?tr('Create account'):tr('Sign in')}</button>
     ${register?button('signin',tr('Sign in instead')):control('signup','Create account')}</div></form></article></div>`
 }
 async function refresh() {
   home = await api('home')
   if(pid)tab='Feed'
-  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid}))
+  if(tab==='Explore')directory=await api('directory?'+new URLSearchParams({q:searchMembers,page:memberPage}))
+  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,page:feedPage}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
-  if ((code || !circle) && !['Memory','Safety','Feed','People','Career','Wellbeing'].includes(tab)) tab = 'Circles'
+  if ((code || !circle) && !['Memory','Safety','Feed','People','Explore','Career','Wellbeing'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
@@ -338,10 +382,10 @@ function render() {
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread}
-  app.innerHTML = `<nav><a href="/orbit.html">Orbit</a><a href="/pocket.html">Pocket</a>${['Feed','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<nav><a href="/support.html">Support</a><a href="/orbit.html">Orbit</a><a href="/pocket.html">Pocket</a>${['Feed','Explore','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+    ${tab==='Explore'?explore():tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
   if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
@@ -425,6 +469,10 @@ function memoryView() {
     <h1>${tr('What should Twin remember?')}</h1>
     <p>${tr('Save what matters. Choose exactly which details to share in each post.')}</p></div>
     <div class="grid"><div>
+    ${selected?'':`<article><details><summary>Find memories in my notes</summary>
+      <p>Paste your own notes. Suggestions stay in this browser until you review and save one.</p>
+      <label>Notes<textarea id="notes" maxlength="6000"></textarea></label>
+      ${button('extract','Find suggestions')}<div id="suggestions"></div></details></article>`}
     <article><h2>${selected?'Edit memory':'New memory'}</h2>
       <form id="card">
       <label>${tr('Category')} <select name="kind">${options(['Goal','Skill','Project'],selected?.kind)}</select></label>
@@ -442,7 +490,7 @@ function memoryView() {
       <p><small>Pausing removes pending drafts that include memory details. Discovery has its own controls.</small></p>
       <button>${tr('Save preferences')}</button></form></article>
     </div><div>
-      <h2>${tr('Saved details')}</h2>
+      <h2>${tr('Saved details')}</h2>${journal.cards.length>1?button('consolidate','Remove exact duplicates'):''}
       ${journal.cards.map(c=>`<article><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
         <p class="body">${esc(c.detail)}</p>
         <p><small>Added by you · Expires ${new Date(c.expires*1000).toLocaleDateString()}</small></p>
@@ -473,8 +521,8 @@ function canvas() {
     <label>${tr('Topic')}<input name="topic" required maxlength="42" placeholder="Kannada"></label>
     <label>${tr('Message')}<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
     <label><input name="assist" type="checkbox"> ${tr('Help me phrase it with Twin')}</label>
-    ${memoryOptions()}
-    ${journal.cards.length&&!journal.paused?button('retrieve','Suggest relevant memories')+'<div id="retrieved" role="status"></div>':''}
+    ${photoInput()}${memoryOptions()}
+    ${journal.cards.length&&!journal.paused?button('retrieve','Suggest relevant memories')+(home.embedding?button('semantic','Search with local embeddings'):'')+'<div id="retrieved" role="status"></div>':''}
     <button class="primary">${tr('Preview for')} ${esc(circle.title)}</button></form></article>
     <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
     <div>${posts.map(p=>`<article><div class="row"><span class="tag">${p.kind}</span>
@@ -622,6 +670,20 @@ function inbox() {
 async function submit(form) {
   const entries = [...new FormData(form)]
   const data = Object.fromEntries(entries)
+  if(form.id==='profile'){
+    for(const slot of ['avatar','cover']){
+      if(data['remove_'+slot])data[slot]=''
+      else if(data[slot]?.size)data[slot]=await upload(data[slot])
+      else delete data[slot]
+      delete data['remove_'+slot]
+    }
+  }
+  if(['Story','Event','compose'].includes(form.id)){
+    if(data.photo?.size){
+      if(!data.alt?.trim())throw Error('Describe the attached image for screen readers.')
+      data.photo=await upload(data.photo)
+    }else{delete data.photo;delete data.alt}
+  }
   if(form.dataset?.growth){await growth.submit(form,data);return refresh()}
   if(form.id==='studioBrief'){
     const result=await saveBrief(form,data)
@@ -651,11 +713,13 @@ async function submit(form) {
       await api('intelligence/grants',{...data,mode,approve:true,limit:+data.limit,delay:+data.delay,minutes:+data.minutes})
       break
     }
+    case 'memberSearch':searchMembers=data.q;memberPage=0;break
+    case 'directory':await api('directory',{...data,listed:!!data.listed},'PUT');break
     case 'profile':await api('profile',data,'PUT');break
-    case 'search':q=data.q;break
+    case 'search':feedPage=0;q=data.q;break
     case 'Event':case 'Story':{
       const {cid,title,body,starts}=data
-      await api('moments/'+cid,{title,body,kind:form.id,starts:starts?new Date(starts).getTime()/1000:null})
+      await api('moments/'+cid,{title,body,kind:form.id,photo:data.photo,alt:data.alt,starts:starts?new Date(starts).getTime()/1000:null})
       resetFeed();mode='latest'
       break
     }
@@ -702,7 +766,7 @@ async function submit(form) {
         <small>${d.engine} · ${esc(data.topic)} · ${data.kind}</small>
         ${data.assist?`<p><small>Tone · ${esc(d.tone)}</small></p>`:''}
         ${d.sources.length?`<p class="alert">This post shares saved details · ${esc(d.sources.join(', '))}</p>`:''}
-        <p class="body">${esc(d.body)}</p><p>Visible to current and future circle members after approval.</p>
+        <p class="body">${esc(d.body)}</p>${data.photo?`<p>Photo · ${esc(data.alt)}</p>`:''}<p>Visible to current and future circle members after approval.</p>
         <div class="row">${button('approve','Approve & publish',d.id,'primary')}${button('discard','Discard & revise',d.id)}</div>
         <p id="dialogError" role="alert"></p>`
       dialog.showModal()
@@ -714,6 +778,34 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
+    case 'extract':{
+      const normalize=s=>s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
+      const seen=new Set(journal.cards.map(c=>normalize(c.detail)))
+      const choices=$('suggestions')
+      choices.replaceChildren()
+      for(const line of $('notes').value.split(/[\n.!?।]+/u)){
+        const detail=line.trim()
+        if(!detail||detail.length>180||seen.has(normalize(detail)))continue
+        const kind=/goal|want to|plan to|ಲಕ್ಷ್ಯ|लक्ष्य/i.test(detail)?'Goal':
+          /project|building|built|ಯೋಜನೆ|परियोजना/i.test(detail)?'Project':
+          /skill|know|proficient|ಕೌಶಲ|कौशल/i.test(detail)?'Skill':null
+        if(!kind)continue
+        seen.add(normalize(detail))
+        const b=document.createElement('button')
+        b.type='button'
+        b.textContent=kind+' · '+detail
+        b.onclick=()=>{
+          const fields=$('card').elements
+          fields.kind.value=kind
+          fields.detail.value=detail
+          fields.detail.focus()
+        }
+        choices.append(b)
+        if(choices.childElementCount===12)break
+      }
+      if(!choices.childElementCount)choices.textContent='No new goals, projects or skills found.'
+      return
+    }
     case 'growth':{
       const result=await growth.act(id)
       if(result==='stay')return
@@ -739,11 +831,19 @@ async function act(action,id) {
       if(!confirm('Remove the project, its schedule and any published post?'))return
       await api('studio/'+id,undefined,'DELETE');break
     case 'viewStudio':resetFeed();pid=id;tab='Feed';break
-    case 'retrieve':{
+    case 'consolidate':{
+      if(!confirm('Remove exact duplicates in each category and circle? The earliest expiry stays. Drafts linked to removed copies will be deleted.'))return
+      const result=await api('memory-tools/consolidate',{})
+      $('notice').textContent='Duplicate memories removed · '+result.removed
+      break
+    }
+    case 'semantic':case 'retrieve':{
       const fields=$('compose').elements
       const query=[fields.topic.value,fields.body.value].join(' ').trim()
       if(!query)throw Error('Enter a topic or draft first.')
-      const found=await api('intelligence/search/'+circle.id,{query})
+      const semantic=action==='semantic'
+      if(semantic&&!confirm('Send the current draft and eligible memories for this circle to the configured local embedding model? Vectors stay with saved memories until they expire or are deleted.'))return
+      const found=await api('intelligence/search/'+circle.id,{query,semantic})
       $('retrieved').innerHTML=found.length?'<small>Review these before including them.</small>'+found.map(m=>`<p>${esc(m.detail)} ${button('include','Include',m.id)}</p>`).join(''):'No matching memories.'
       return
     }
@@ -806,8 +906,18 @@ async function act(action,id) {
     case 'signup':return login(true)
     case 'signin':return login()
     case 'mode':resetFeed();mode=id;break
-    case 'tag':q=id;break
-    case 'folder':folder=id;break
+    case 'memberPage':memberPage=Number(id);break
+    case 'unlist':await api('directory',{listed:false,headline:'',bio:''},'PUT');break
+    case 'directoryReport':{
+      const reason=prompt('Why are you reporting this introduction?')
+      if(!reason?.trim())return
+      await api('support',{category:'Problem',body:('Introduction @'+id+' · '+reason).slice(0,1000)})
+      $('notice').textContent='Report sent to moderators.'
+      return
+    }
+    case 'feedPage':feedPage=Number(id);break
+    case 'tag':feedPage=0;q=id;break
+    case 'folder':feedPage=0;folder=id;break
     case 'follow':case 'unfollow':case 'request':case 'remove':case 'friend':
       await api('network/'+id+'/'+(action==='friend'?'accept':action),{});break
     case 'eraseComment':await api('comments/'+id,undefined,'DELETE');break

@@ -164,3 +164,18 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
  .growth .stats b{font-size:23px}
  .growth .sections button{padding:10px}
 }
+.postPhoto,.cover{display:block;width:100%;border-radius:16px;margin:12px 0;object-fit:contain;max-height:520px}
+.cover{aspect-ratio:3/1;object-fit:cover}
+.avatar{height:80px;width:80px;border:3px solid var(--paper,white);border-radius:50%;object-fit:cover}
+.cover+.avatar{display:block;margin:-52px 0 10px 15px;position:relative}
+#suggestions button{display:block;margin-top:8px;text-align:left}
+@media print{
+ @page{margin:18mm}
+ body:has(#resumeView){background:white;color:#172c29}
+ body:has(#resumeView) :is(header,nav,button,#notice,#error,.growth>.hero,.growth>.sections,.growth>.grid){display:none}
+ #resumeView{background:white;color:#172c29;padding:0;border:0;box-shadow:none}
+ #resumeView h2{font-size:25pt}
+ #resumeView .entry{break-inside:avoid;margin-top:12pt;padding:8pt 0}
+ #resumeView p{font-size:12pt}
+ #resumeView :is(small,a){color:#145549;overflow-wrap:anywhere;font-size:9pt}
+}

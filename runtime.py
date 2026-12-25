@@ -1,5 +1,6 @@
 """Shared authentication and throttling for multi-instance service mode."""
 import os
+import settings_secrets  # Resolve mounted connection URLs before constructing pools.
 from functools import lru_cache
 
 from fastapi import HTTPException

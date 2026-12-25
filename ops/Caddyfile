@@ -1,6 +1,6 @@
 {$TWIN_HOSTS} {
-    @uploads path_regexp ^/api/(chat/[^/]+|studio/brief)$
-    @other not path_regexp ^/api/(chat/[^/]+|studio/brief)$
+    @uploads path_regexp ^/api/(chat/[^/]+|studio/brief|photos)$
+    @other not path_regexp ^/api/(chat/[^/]+|studio/brief|photos)$
     request_body @uploads {
         max_size 3MB
     }

@@ -17,6 +17,7 @@ import studio
 import career
 import mobile_api
 import orbit
+import operations
 import wellbeing
 import social
 import trust
@@ -115,6 +116,7 @@ class Input(BaseModel):
 
 
 class Credentials(Input):
+    enrollment: str = Field(default="",max_length=128)
     code: str = Field(default="", max_length=12)
     name: str = Field(pattern=r"^[a-z0-9_]{3,24}$")
     password: str = Field(min_length=12, max_length=128)
@@ -141,6 +143,10 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
                                 headers={"Retry-After":str(max(1,remaining))})
     if runtime.SHARED and action=="register":
         runtime.limit("registration/"+bucket,5)
+    if action=="register":
+        enrollment=os.getenv("TWIN_ENROLLMENT_KEY")
+        if enrollment and not secrets.compare_digest(data.enrollment.encode(),enrollment.encode()):
+            raise HTTPException(403,"A current beta invitation is required.")
     row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
     salt = row["salt"] if row else secrets.token_bytes(16)
     hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
@@ -219,13 +225,14 @@ def member(db, cid, user):
 
 @app.get("/api/home")
 def home(user: User, db: Db):
+    operations.visit(db,user)
     circles = db.execute("""SELECT id,title,owner,CASE WHEN owner=? THEN invite END AS invite,
         (SELECT count(*) FROM members WHERE circle=id) AS size
         FROM circles JOIN members ON circle=id WHERE name=? ORDER BY title""", (user, user))
     intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
         FROM intros i JOIN visible_posts p ON i.post=p.id
         WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,))
-    return {"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+    return {"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
 @app.get("/api/memory")
@@ -265,6 +272,8 @@ def clear_memory(user: User, db: Db):
 
 
 class Post(Input):
+    photo: str | None = Field(None,max_length=64)
+    alt: str = Field("",max_length=240)
     kind: Literal["Request", "Offer", "Update"]
     topic: Short
     body: Text
@@ -328,6 +337,7 @@ def propose(cid: str, data: Post, user: User, db: Db):
             raise HTTPException(409,"Your settings changed. Preview again.")
         db.execute("INSERT INTO posts VALUES(?,?,?,?,?,?,?,NULL)",
                    (pid,cid,user,data.kind,data.topic,body,engine))
+        media.attach(db,user,pid,data)
         trust.audit(db,user,"Created draft via "+engine)
         if cards:
             db.executemany("INSERT INTO draft_context VALUES(?,?)", [(pid,c["id"]) for c in cards])
@@ -466,7 +476,15 @@ def disable_push(request: Request,user: User,db: Db):
 
 @app.post("/api/intelligence/search/{cid}")
 def suggest_context(cid: str,data: intelligence.Search,user: User,db: Db):
+    if data.semantic:
+        reserve_model(db,user)
+        return intelligence.semantic_retrieve(db,user,cid,data.query)
     return intelligence.retrieve(db,user,cid,data.query)
+
+
+@app.post("/api/memory-tools/consolidate")
+def consolidate_memory(user: User,db: Db):
+    return memory.consolidate(db,user)
 
 
 @app.post("/api/intelligence/style")
@@ -476,6 +494,7 @@ def learn_tone(data: intelligence.Examples,user: User,db: Db):
 
 @app.post("/api/intelligence/grants")
 def approve_rule(data: automation.Approval,user: User,db: Db):
+    trust.ensure(operations.enabled(db,user,"automation"),403)
     return automation.allow(db,user,data)
 
 
@@ -607,6 +626,7 @@ def seen(pid: str, user: User, db: Db):
 
 @app.post("/api/uploads")
 def reserve_upload(data: media.Upload, user: User, db: Db):
+    trust.ensure(operations.enabled(db,user,"photos"),403)
     return media.reserve(db,user,key(),data)
 
 
@@ -793,16 +813,25 @@ def unlink(cid: str,user: User,db: Db):
 
 @app.get("/api/social")
 def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels"]="personal",
-                q: str="", folder: str="", pid: str=""):
+                q: str="", folder: str="", pid: str="", page: int=0):
     with db:
         db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
     db.execute("BEGIN")
-    return social.feed(db,user,mode,q,folder,pid)
+    trust.ensure(0<=page<20,422)
+    return social.feed(db,user,mode,q,folder,pid,page)
 
 
 @app.put("/api/profile")
 def profile(data: social.Profile,user: User,db: Db):
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        for slot in ("avatar","cover"):
+            uid=getattr(data,slot)
+            if uid is not None:
+                db.execute("DELETE FROM portraits WHERE owner=? AND slot=?",(user,slot))
+                if uid:
+                    media.check_photo(db,user,uid)
+                    db.execute("INSERT INTO portraits VALUES(?,?,?)",(user,slot,uid))
         db.execute("""INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(owner)
             DO UPDATE SET display=excluded.display,bio=excluded.bio""",(user,data.display,data.bio))
     return {}
@@ -840,6 +869,7 @@ def studio_list(user: User,db: Db):
 
 @app.post("/api/studio/brief")
 def studio_brief(data: studio.Brief,user: User,db: Db):
+    trust.ensure(operations.enabled(db,user,"studio"),403)
     return studio.create(db,user,data)
 
 
@@ -1016,6 +1046,74 @@ def orbit_command(cid: str,data: orbit.Command,request: Request,user: User,db: D
 @app.get("/api/connected-card")
 def connected_card(request: Request,db: Db):
     return orbit.shared(db,request.headers.get("authorization",""))
+
+
+@app.get("/api/operations")
+def operations_home(user: User,db: Db):
+    return operations.dashboard(db,user)
+
+
+@app.post("/api/support")
+def send_feedback(data: operations.Ticket,user: User,db: Db):
+    return operations.ticket(db,user,data)
+
+
+@app.put("/api/support/{ticket}")
+def resolve_feedback(ticket: str,data: operations.Resolve,user: User,db: Db):
+    return operations.moderate(db,user,data,ticket)
+
+
+@app.put("/api/rollout")
+def update_rollout(data: operations.Rollout,user: User,db: Db):
+    return operations.moderate(db,user,data)
+
+
+@app.put("/api/applications/{role}")
+def track_application(role: str,data: operations.Application,user: User,db: Db):
+    return operations.track(db,user,role,data)
+
+
+@app.post("/api/photos")
+def upload_photo(request: Request,user: User,db: Db,raw: bytes=Body(media_type="application/octet-stream")):
+    trust.ensure(0<len(raw)<=2097152,413)
+    return media.upload(db,user,key(),request.headers.get("content-type"),raw)
+
+
+@app.get("/api/photos/post/{post}")
+def view_photo(post: str,user: User,db: Db):
+    photo=require(db.execute("SELECT a.photo FROM post_photos a JOIN visible_posts p ON p.id=a.post "
+        "JOIN members m ON m.circle=p.circle WHERE m.name=? AND a.post=? AND NOT EXISTS "
+        "(SELECT 1 FROM excluded e WHERE e.owner=m.name AND e.target=p.author)",(user,post)).fetchone())
+    return media.read_clean(photo[0])
+
+
+@app.get("/api/photos/profile/{handle}/{slot}")
+def portrait(handle: str,slot: Literal["avatar","cover"],user: User,db: Db):
+    if user!=handle:
+        require(db.execute("""SELECT 1 FROM members a JOIN members b ON a.circle=b.circle
+            WHERE a.name=? AND b.name=? AND NOT EXISTS
+            (SELECT 1 FROM excluded e WHERE e.owner=a.name AND e.target=b.name)""",(user,handle)).fetchone())
+    return media.read_clean(require(db.execute("SELECT photo FROM portraits WHERE owner=? AND slot=?",(handle,slot)).fetchone())[0])
+
+
+@app.websocket("/api/orbit/{cid}/live")
+async def orbit_updates(socket: WebSocket,cid: str,account: str):
+    await live.orbit_stream(socket,DB,digest(socket.cookies.get("sid","")),cid,account)
+
+
+@app.get("/api/directory")
+def member_directory(user: User,db: Db,q: str="",page: int=0):
+    return operations.directory(db,user,q,page)
+
+
+@app.put("/api/directory")
+def member_listing(data: operations.Listing,user: User,db: Db):
+    return operations.list_profile(db,user,data)
+
+
+@app.put("/api/directory/{handle}/{action}")
+def moderate_listing(handle: str,action: Literal["hide","restore"],user: User,db: Db):
+    return operations.visibility(db,user,handle,action=="hide")
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web",html=True))

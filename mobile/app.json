@@ -4,6 +4,6 @@
     "platforms":["android","ios"],
     "android":{"package":"com.twinstagram.pocket"},
     "ios":{"bundleIdentifier":"com.twinstagram.pocket","supportsTablet":true},
-    "plugins":["expo-notifications"]
+    "plugins":["expo-notifications","expo-secure-store",["expo-image-picker",{"photosPermission":"Choose a photo for your private circle post.","cameraPermission":"Take a photo for your private circle post.","microphonePermission":false}]]
   }
 }

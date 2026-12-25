@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 import media
+import scanning
 import studio_render
 from trust import audit, ensure, rows
 
@@ -96,6 +97,7 @@ def create(db,user,data):
             sources.append(("image/jpeg",raw))
         else:
             ensure(raw[4:8]==b"ftyp" if source.mime=="video/mp4" else raw.startswith(b"\x1aE\xdf\xa3"),422)
+            scanning.check(raw)
             sources.append((source.mime,raw))
     engine="AI" if data.ai else "Synthetic" if data.synthetic or not sources else "Edited"
     with db:

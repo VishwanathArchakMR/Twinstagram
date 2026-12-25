@@ -195,6 +195,23 @@ def run():
         command(b,"leave")
         assert len(a.get(room).raise_for_status().json()["people"])==1
         print("Two PostgreSQL instances agreed on Orbit state and decision")
+        a.post("/api/support",json=dict(category="Feedback",body="Synthetic feedback")).raise_for_status()
+        assert a.get("/api/operations").raise_for_status().json()["mine"]
+        assert not b.get("/api/operations").raise_for_status().json()["mine"]
+        with database.connect(None) as db:
+            with db:
+                db.execute("INSERT INTO moderators VALUES(?) ON CONFLICT DO NOTHING",("builder",))
+        dashboard=b.get("/api/operations").raise_for_status().json()
+        assert dashboard["metrics"]["Active today (UTC)"]>=2
+        ticket=dashboard["queue"][0]["id"]
+        b.put("/api/support/"+ticket,json=dict(state="Resolved",response="Reviewed")).raise_for_status()
+        assert a.get("/api/operations").json()["mine"][0]["response"]=="Reviewed"
+        a.post("/api/career/roles",json=dict(circle=cid,company="Lab",title="Writer",link="https://example.org",
+                skills=["Writing"],kind="Job",days=1)).raise_for_status()
+        role=b.get("/api/career").json()["roles"][0]["id"]
+        b.put("/api/applications/"+role,json=dict(status="Applied")).raise_for_status()
+        assert b.get("/api/career").json()["applications"][0]["status"]=="Applied"
+        print("Support queue, private application tracking and usage metrics passed")
         cache=runtime.cache()
         cache.set("twin:rate:api/artist",239,ex=60)
         b.cookies.clear()

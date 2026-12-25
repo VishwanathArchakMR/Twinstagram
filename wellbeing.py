@@ -100,5 +100,12 @@ def dashboard(db,user):
     wall=rows(db,"""SELECT topic,phrase,count(*) AS total FROM encouragement e
         WHERE created>unixepoch()-604800 AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=e.owner)
         GROUP BY topic,phrase ORDER BY topic,phrase""",user)
-    return dict(enabled=True,calm=bool(prefs["calm"]),wearable=bool(prefs["wearable"]),
+    months={}
+    for item in rows(db,"""SELECT substr(day,1,7) AS month,feeling,count(*) AS n FROM moods
+          WHERE owner=? AND day>=? GROUP BY substr(day,1,7),feeling ORDER BY month DESC,feeling""",
+          user,(today()-timedelta(days=365)).isoformat()):
+        month=months.setdefault(item["month"],dict(month=item["month"],days=0,feelings={}))
+        month["feelings"][item["feeling"]]=item["n"]
+        month["days"]+=item["n"]
+    return dict(months=list(months.values()),enabled=True,calm=bool(prefs["calm"]),wearable=bool(prefs["wearable"]),
                 today=today().isoformat(),moods=moods,activity=activity,wall=wall,topics=TOPICS,phrases=PHRASES)

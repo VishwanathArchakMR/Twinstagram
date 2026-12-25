@@ -203,7 +203,11 @@ def dashboard(db,user):
     projects=rows(db,"SELECT w.*,c.title AS audience"+ACCESS+" ORDER BY w.title,w.id",user)
     for p in projects:
         p["tasks"]=rows(db,"SELECT * FROM work_items WHERE project=? ORDER BY created,id",p["id"])
-    return dict(profile=me,portfolio=work,people=people,roles=roles,gaps=gaps.most_common(3),projects=projects)
+    applications=rows(db,"""SELECT a.*,o.title,o.company,o.expires FROM applications a
+        JOIN opportunities o ON o.id=a.role JOIN members m ON m.name=a.owner AND m.circle=o.circle
+        WHERE a.owner=? AND NOT EXISTS(SELECT 1 FROM excluded e WHERE e.owner=a.owner AND e.target=o.owner)
+        ORDER BY a.updated DESC,a.role""",user)
+    return dict(applications=applications,profile=me,portfolio=work,people=people,roles=roles,gaps=gaps.most_common(3),projects=projects)
 
 
 def resume(db,user):

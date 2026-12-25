@@ -83,8 +83,9 @@ def access(db,cid,user):
 VISIBLE=""" AND NOT EXISTS(SELECT 1 FROM excluded e WHERE e.owner=? AND e.target=t.owner)"""
 
 
-def board(db,cid,user,token):
-    db.execute("BEGIN")
+def board(db,cid,user,token,started=False):
+    if not started:
+        db.execute("BEGIN")
     access(db,cid,user)
     people=rows(db,"""SELECT t.owner,t.cell,t.color,t.gesture,t.token=? AS current FROM orbit_presence t
         JOIN sessions s ON s.token=t.token WHERE t.circle=? AND t.expires>unixepoch() AND s.expires>unixepoch()"""

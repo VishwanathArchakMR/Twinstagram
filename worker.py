@@ -48,8 +48,14 @@ def process(db):
 if __name__ == "__main__":
     path = os.getenv("TWIN_DB","twinstagram.sqlite")
     database.initialize(path)
+    last=0
     while True:
         with database.connect(path) as conn:
+            if time.monotonic()-last>=30 or not last:
+                with conn:
+                    conn.execute("""INSERT INTO pulse VALUES('worker',unixepoch())
+                        ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")
+                last=time.monotonic()
             worked = automation.process(conn)
             worked = process(conn) or worked
             worked = studio.process(conn) or worked
