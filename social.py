@@ -166,6 +166,9 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
         sql+=" AND EXISTS(SELECT 1 FROM following f WHERE f.owner=m.name AND f.target=p.author)"
     elif mode=="saved":
         sql+=" AND s.folder IS NOT NULL"
+        if folder:
+            sql+=" AND s.folder=?"
+            args.append(folder)
     elif mode=="reels":
         sql+=" AND p.kind='Reel'"
     elif mode=="events":
@@ -184,6 +187,9 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
     matches=[]
     terms=folded(q).split()
     result["folders"]=sorted({p["folder"] for p in posts if p["folder"]})
+    if mode=="saved" and not pid:
+        result["folders"]=[r[0] for r in db.execute("SELECT DISTINCT s.folder"+ACCESS+
+            " AND s.folder IS NOT NULL ORDER BY s.folder",(user,))]
     for p in posts:
         text=p["topic"]+" "+p["body"]
         hashtags=tags(text)
