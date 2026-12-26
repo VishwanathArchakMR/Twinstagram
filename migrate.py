@@ -13,7 +13,7 @@ import database
 
 TABLES = ("users","circles","members","posts","intros","messages","twin_preferences",
           "twin_hidden","twin_watch","twin_alerts","memory_settings","memories",
-          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence","memory_vectors","twin_styles","twin_receipts","studio_projects","studio_assets","careers","portfolio","opportunities","workspaces","work_items","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","switches")
+          "draft_context","memory_events","alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence","memory_vectors","twin_styles","twin_receipts","studio_projects","studio_assets","careers","portfolio","opportunities","workspaces","work_items","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","switches","curation","reposts","circle_options","public_notes")
 ORDERED = {"posts","intros","messages","memories","memory_events"}
 
 
@@ -24,7 +24,7 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity checks failed")
-        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13,14):
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if tables - set(TABLES) - {"sqlite_sequence","request_limits","sessions","devices","challenges","moderators","call_signals","push_devices","native_push","orbit_presence","orbit_links","pulse","job_watches","semantic_cache","twin_pairing","twin_grants","twin_tasks"}:
@@ -40,7 +40,7 @@ def transfer(source, target, commit=False):
                     if name in ("sessions","request_limits"):
                         continue
                     if name not in tables:
-                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence","memory_vectors","twin_styles","twin_receipts","studio_projects","studio_assets","careers","portfolio","opportunities","workspaces","work_items","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","switches"):
+                        if name in ("alert_jobs","uploads","blocks","reports","bans","factors","credentials","actions","profiles","following","friendships","moments","comments","reactions","saved","attendance","live_messages","chat_presence","memory_vectors","twin_styles","twin_receipts","studio_projects","studio_assets","careers","portfolio","opportunities","workspaces","work_items","wellness","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","switches","curation","reposts","circle_options","public_notes"):
                             continue
                         raise ValueError("Missing source table")
                     fields = [r[1] for r in src.execute(f"PRAGMA table_info({name})")]

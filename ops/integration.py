@@ -117,6 +117,17 @@ def run():
         pid=event.json()["id"]
         b.post("/api/social/"+pid+"/rsvp",json="yes").raise_for_status()
         assert a.get("/api/social",params={"pid":pid}).raise_for_status().json()["posts"][0]["total"]==1
+        a.put(f"/api/circles/{cid}/settings",json=dict(locked=False,guidelines="Be kind")).raise_for_status()
+        a.post(f"/api/feed/{pid}/pin").raise_for_status()
+        b.post(f"/api/feed/{pid}/repost").raise_for_status()
+        b.put("/api/feed/preferences",json=dict(interests=["meet"],muted=[])).raise_for_status()
+        shared=b.get("/api/social?mode=reposts").raise_for_status().json()["posts"][0]
+        assert shared["pinned"] and shared["interests"]==["#meet"]
+        assert a.get("/api/creator/analytics").raise_for_status().json()[0]["reposts"]==1
+        a.put("/api/directory",json=dict(headline="Artist",bio="Local studio",listed=True)).raise_for_status()
+        key=a.post("/api/explore",json=dict(body="Class #meet",publish=True)).raise_for_status().json()["id"]
+        assert b.get("/api/explore?q=Class").raise_for_status().json()["items"][0]["id"]==key
+        a.delete("/api/explore/"+key).raise_for_status()
         print("Cross-instance social feed passed")
         chat="/api/chat/g."+cid
         sent=a.post(chat,json={"body":"from server one","nonce":"server_one"}).raise_for_status().json()

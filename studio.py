@@ -60,6 +60,7 @@ class Brief(Form):
 
 
 class Review(Form):
+    story: StrictBool=False
     approve: StrictBool
     due: int|None=None
 
@@ -122,7 +123,8 @@ def create(db,user,data):
 
 def listing(db,user):
     data=rows(db,"""SELECT p.*,c.title AS audience FROM studio_projects p JOIN circles c ON c.id=p.circle
-        WHERE p.owner=? OR p.subject=? ORDER BY p.created DESC,p.id""",user,user)
+        WHERE (p.owner=? OR p.subject=?) AND NOT EXISTS
+        (SELECT 1 FROM moments WHERE post=p.post AND expires<=unixepoch()) ORDER BY p.created DESC,p.id""",user,user)
     for p in data:
         p["assets"]=rows(db,"SELECT slot,mime FROM studio_assets WHERE project=? ORDER BY slot",p["id"])
     return dict(projects=data,ai=studio_render.ai_enabled())
@@ -203,13 +205,15 @@ def render(db,user,key,queue=False):
     return {}
 
 
-def publish(db,p):
+def publish(db,p,story=False):
     ensure(permitted(db,p),409)
     ensure(db.execute("SELECT count(*) FROM posts WHERE author=? AND published>unixepoch()-60",
                       (p["owner"],)).fetchone()[0]<30,429)
     db.execute("""INSERT INTO posts(id,circle,author,kind,topic,body,engine,published)
         VALUES(?,?,?,?,?,?,?,unixepoch())""",
-        (p["id"],p["circle"],p["owner"],p["kind"],p["title"],p["brief"],p["engine"]))
+        (p["id"],p["circle"],p["owner"],"Story" if story else p["kind"],p["title"],p["brief"],p["engine"]))
+    if story:
+        db.execute("INSERT INTO moments SELECT id,NULL,published+86400 FROM posts WHERE id=?",(p["id"],))
     db.execute("UPDATE studio_projects SET state='published',post=id,due=NULL WHERE id=?",(p["id"],))
     audit(db,p["owner"],"Published studio project "+p["id"])
 
@@ -219,6 +223,7 @@ def review(db,user,key,data):
         db.execute("BEGIN IMMEDIATE")
         p=lookup(db,key)
         ensure(p["owner"]==user)
+        ensure(not data.story or (data.approve and data.due is None),422)
         if not data.approve:
             ensure(p["state"]=="scheduled",409)
             db.execute("UPDATE studio_projects SET state='ready',due=NULL WHERE id=?",(key,))
@@ -226,7 +231,7 @@ def review(db,user,key,data):
         else:
             ensure(p["state"]=="ready" and permitted(db,p),409)
             if data.due is None:
-                publish(db,p)
+                publish(db,p,data.story)
             else:
                 ensure(time.time()<data.due<=time.time()+2592000,422)
                 db.execute("UPDATE studio_projects SET state='scheduled',due=? WHERE id=?",(data.due,key))
@@ -263,6 +268,8 @@ def process(db):
 def asset(db,user,key,slot):
     db.execute("BEGIN")
     p=lookup(db,key)
+    if p["post"]:
+        ensure(not db.execute("SELECT 1 FROM moments WHERE post=? AND expires<=unixepoch()",(p["post"],)).fetchone())
     if user not in (p["owner"],p["subject"]):
         ensure(slot>=0 and p["state"]=="published" and permitted(db,p))
         ensure(db.execute("""SELECT 1 FROM visible_posts p JOIN members m ON p.circle=m.circle

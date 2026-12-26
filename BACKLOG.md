@@ -47,22 +47,24 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 3. Social networking
 
+[Phase 13 pilot scope](README.md#phase-13--social-networking-pilot) · Public means visible to signed-in members who can access Explore. Feed search uses cursor batches. Production-scale load testing remains open.
+
 | ID | Work | Status |
 |---:|---|---|
-| 30 | Advanced user profiles and profile customization | Partial |
+| 30 | Advanced user profiles and profile customization | Pilot |
 | 31 | Profile pictures and cover images | Pilot |
-| 32 | Rich photo and video posts | Partial |
-| 33 | Public and private account visibility controls | Partial |
-| 34 | Public content discovery | Partial |
-| 35 | Advanced personalized feed ranking | Partial |
-| 36 | Explore and recommendation engine | Partial |
-| 37 | Image and video stories | Partial |
-| 38 | Advanced reels discovery and playback | Partial |
-| 39 | Content resharing and reposting | Partial |
-| 40 | Advanced hashtag and trending algorithms | Partial |
-| 41 | Scalable search and pagination | Partial |
-| 42 | Advanced community administration | Partial |
-| 43 | Creator profiles and analytics | Partial |
+| 32 | Rich photo and video posts | Pilot |
+| 33 | Public and private account visibility controls | Pilot |
+| 34 | Public content discovery | Pilot |
+| 35 | Advanced personalized feed ranking | Pilot |
+| 36 | Explore and recommendation engine | Pilot |
+| 37 | Image and video stories | Pilot |
+| 38 | Advanced reels discovery and playback | Pilot |
+| 39 | Content resharing and reposting | Pilot |
+| 40 | Advanced hashtag and trending algorithms | Pilot |
+| 41 | Scalable search and pagination | Pilot |
+| 42 | Advanced community administration | Pilot |
+| 43 | Creator profiles and analytics | Pilot |
 
 ## 4. Messaging and communication
 

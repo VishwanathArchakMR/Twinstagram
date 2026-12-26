@@ -179,3 +179,16 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
  #resumeView p{font-size:12pt}
  #resumeView :is(small,a){color:#145549;overflow-wrap:anywhere;font-size:9pt}
 }
+
+/* Social discovery and the single-item media player */
+.creator {border-top:4px solid #208465}
+.creator.Plum {border-color:#ac67aa}
+.creator.Ocean {border-color:#3583bc}
+.update {border-top:1px solid currentColor;margin-top:1rem;padding-top:1rem;overflow-wrap:anywhere}
+.update button {white-space:normal;overflow-wrap:anywhere}
+#screening {min-width:0;border-radius:22px;padding:12px;background:linear-gradient(145deg,#459db428,#b265b41c)}
+#screening .strip {display:flex;gap:.6rem;overflow:auto;padding:6px 3px 12px;scroll-snap-type:x proximity}
+#screening .strip button {flex:none;border-radius:2rem;scroll-snap-align:start}
+#screening .strip .active {outline:2px solid #358e92;outline-offset:2px}
+#screening .post {margin:12px 0 0}
+#screening video,#screening .postPhoto {width:100%;max-height:62vh;object-fit:contain;background:#131921;border-radius:16px}

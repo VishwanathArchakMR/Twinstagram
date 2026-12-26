@@ -92,3 +92,111 @@ class Social(unittest.TestCase):
         self.assertEqual(dict(data["trends"])["#city"],5)
         self.assertEqual([p["author"] for p in data["posts"][:2]],["peer4","host4"])
         self.assertEqual(self.host.get("/api/social",params=dict(params,mode="latest")).json()["posts"][1]["author"],"peer4")
+
+
+class Community(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.host,cls.peer,cls.other=map(account,["maker13","fan13","reader13"])
+
+    def setUp(self):
+        self.cid=self.host.post("/api/circles",json={"title":"Gallery"}).raise_for_status().json()["id"]
+        self.code=next(c["invite"] for c in self.host.get("/api/home").json()["circles"] if c["id"]==self.cid)
+        self.peer.post("/api/join",json={"code":self.code}).raise_for_status()
+
+    publish=Social.publish
+
+    def test_circle_access_and_attribution(self):
+        path=f"/api/circles/{self.cid}/settings"
+        rules=dict(guidelines="Credit artists",locked=True)
+        self.assertEqual(self.peer.put(path,json=rules).status_code,403)
+        self.host.put(path,json=rules).raise_for_status()
+        self.assertFalse(self.other.post("/api/join",json={"code":self.code}).is_success)
+        self.host.put(path,json=dict(rules,locked=False)).raise_for_status()
+        self.other.post("/api/join",json={"code":self.code}).raise_for_status()
+        pid=self.publish(self.host)
+        action=f"/api/feed/{pid}/"
+        self.assertEqual(self.peer.post(action+"pin").status_code,403)
+        self.host.post(action+"pin").raise_for_status()
+        self.peer.post(action+"repost").raise_for_status()
+        path="/api/social?mode=reposts&scope="+self.cid
+        post=self.other.get(path).json()["posts"][0]
+        self.assertTrue(post["pinned"])
+        self.assertEqual(post["shared_by"],"fan13")
+        self.assertEqual(self.host.get("/api/creator/analytics").json()[0]["reposts"],1)
+        self.assertFalse(self.other.get("/api/creator/analytics").json())
+        self.peer.post(action+"undo").raise_for_status()
+        self.assertFalse(self.other.get(path).json()["posts"])
+        self.peer.post(action+"repost").raise_for_status()
+        self.host.delete(f"/api/circles/{self.cid}/members/fan13").raise_for_status()
+        self.assertFalse(self.other.get(path).json()["posts"])
+        self.assertEqual(self.peer.post(action+"repost").status_code,404)
+
+    def test_member_updates_are_separate(self):
+        listing=dict(headline="Artist",bio="Watercolor",listed=True)
+        note=dict(body="Class #ink",publish=True)
+        self.assertEqual(self.host.post("/api/explore",json=note).status_code,403)
+        self.host.put("/api/directory",json=listing).raise_for_status()
+        self.publish(self.host)
+        self.assertEqual(self.host.post("/api/explore",json=dict(note,publish=False)).status_code,403)
+        key=self.host.post("/api/explore",json=note).raise_for_status().json()["id"]
+        self.assertFalse(self.other.get("/api/explore?q=City").json()["items"])
+        path="/api/explore?q=ink"
+        self.assertEqual(self.other.get(path).json()["items"][0]["id"],key)
+        self.assertFalse(self.other.delete("/api/explore/"+key).is_success)
+        self.other.post("/api/safety/block/maker13").raise_for_status()
+        self.assertFalse(self.other.get(path).json()["items"])
+        self.other.post("/api/safety/unblock/maker13").raise_for_status()
+        self.host.put("/api/directory",json=dict(listing,listed=False)).raise_for_status()
+        self.host.put("/api/directory",json=listing).raise_for_status()
+        self.assertFalse(self.other.get(path).json()["items"])
+
+    def test_preferences(self):
+        pid=self.publish(self.host,"Story")
+        self.assertEqual(self.peer.post(f"/api/feed/{pid}/repost").status_code,422)
+        path="/api/social?mode=stories&scope="+self.cid
+        prefs="/api/feed/preferences"
+        self.peer.put(prefs,json=dict(interests=["City"],muted=[])).raise_for_status()
+        self.assertEqual(self.peer.get(path).json()["posts"][0]["interests"],["#city"])
+        self.assertEqual(self.peer.put(prefs,json=dict(interests=["City"],muted=["#city"])).status_code,422)
+        self.peer.put(prefs,json=dict(interests=[],muted=["city"])).raise_for_status()
+        self.assertFalse(self.peer.get(path).json()["posts"])
+        self.assertTrue(self.peer.get("/api/social?pid="+pid).json()["posts"])
+        self.peer.put(prefs,json=dict(interests=[],muted=[])).raise_for_status()
+
+    def test_search_across_tied_timestamps(self):
+        with sqlite3.connect(DB) as db:
+            db.executemany("""INSERT INTO posts(id,circle,author,kind,topic,body,engine,published)
+                VALUES(?,?,'maker13','Offer',?,'Body','Local',1234567890)""",
+                [(f"item{i}",self.cid,"needle" if i==0 else "hay") for i in range(305)])
+        params=dict(scope=self.cid,mode="latest",q="needle")
+        first=self.peer.get("/api/social",params=params).json()
+        self.assertFalse(first["posts"])
+        second=self.peer.get("/api/social",params=dict(params,**first["cursor"])).json()
+        self.assertEqual([p["id"] for p in second["posts"]],["item0"])
+        self.assertIsNone(second["cursor"])
+
+    def test_creator_profile_and_rank(self):
+        self.host.put("/api/profile",json=dict(display="Maker",bio="Ink",focus="Visual art",accent="Plum")).raise_for_status()
+        profile=next(p for p in self.peer.get("/api/social").json()["people"] if p["name"]=="maker13")
+        self.assertEqual((profile["focus"],profile["accent"]),("Visual art","Plum"))
+        first=self.publish(self.host)
+        newest=self.host.post("/api/moments/"+self.cid,json=dict(kind="Story",title="Work",body="Open studio")).raise_for_status().json()["id"]
+        params=dict(scope=self.cid)
+        self.peer.put("/api/feed/preferences",json=dict(interests=["city"],muted=[])).raise_for_status()
+        self.assertEqual(self.peer.get("/api/social",params=params).json()["posts"][0]["id"],first)
+        self.assertEqual(self.peer.get("/api/social",params=dict(params,mode="latest")).json()["posts"][0]["id"],newest)
+        self.peer.put("/api/feed/preferences",json=dict(interests=[],muted=[])).raise_for_status()
+
+    def test_member_update_cursor(self):
+        self.peer.put("/api/directory",json=dict(headline="Sketchbook",bio="Art",listed=True)).raise_for_status()
+        with sqlite3.connect(DB) as db:
+            db.executemany("INSERT INTO public_notes VALUES(?,'fan13','gallery13',1234567890)",
+                           [(f"key{i}",) for i in range(33)])
+        path="/api/explore?q=gallery13"
+        first=self.other.get(path).json()
+        second=self.other.get(path,params=dict(q="gallery13",**first["cursor"])).json()
+        self.assertEqual(len(first["items"]),30)
+        self.assertEqual(len(second["items"]),3)
+        self.assertEqual(len({n["id"] for n in first["items"]+second["items"]}),33)
+        self.assertIsNone(second["cursor"])

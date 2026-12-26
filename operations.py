@@ -137,6 +137,8 @@ def list_profile(db,user,data):
         db.execute("BEGIN IMMEDIATE")
         if data.listed:
             ensure(data.headline and data.bio,422)
+        else:
+            db.execute("DELETE FROM public_notes WHERE owner=?",(user,))
         db.execute("""INSERT INTO directory VALUES(?,?,?,?,0,unixepoch())
             ON CONFLICT(owner) DO UPDATE SET headline=excluded.headline,bio=excluded.bio,
             listed=excluded.listed,updated=excluded.updated""",

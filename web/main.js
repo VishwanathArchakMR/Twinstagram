@@ -10,7 +10,7 @@ let lang='en'
 const words={
   Career:['ವೃತ್ತಿ','करियर'],Wellbeing:['ಯೋಗಕ್ಷೇಮ','कल्याण'],Studio:['ಸ್ಟುಡಿಯೋ','स्टूडियो'],
   "Newest posts first.":["ಇತ್ತೀಚಿನ ಪೋಸ್ಟ್‌ಗಳು ಮೊದಲು.", "सबसे नई पोस्ट पहले।"],
-  "Friends first, then people you follow.":["ಮೊದಲು ಸ್ನೇಹಿತರು, ನಂತರ ನೀವು ಅನುಸರಿಸುವವರು.", "पहले दोस्त, फिर वे लोग जिन्हें आप फ़ॉलो करते हैं।"],
+  "Ranked by pins, interests, friends and follows.":["ಪಿನ್‌ಗಳು, ಆಸಕ್ತಿಗಳು, ಸ್ನೇಹಿತರು ಮತ್ತು ನೀವು ಅನುಸರಿಸುವವರ ಆಧಾರದ ಮೇಲೆ.", "पिन, रुचियों, दोस्तों और फ़ॉलो के आधार पर क्रम।"],
   "Add a topic to find a collaborator.":["ಸಹಯೋಗಿಯನ್ನು ಹುಡುಕಲು ವಿಷಯ ಸೇರಿಸಿ.", "सहयोगी खोजने के लिए विषय जोड़ें।"],
   "Active":["ಸಕ್ರಿಯ", "सक्रिय"],
   "Paused":["ವಿರಾಮ", "रुका हुआ"],
@@ -97,10 +97,12 @@ const words={
   'Shared post':['ಹಂಚಿದ ಪೋಸ್ಟ್','साझा पोस्ट'],'End of feed':['ಫೀಡ್ ಮುಗಿದಿದೆ','फ़ीड समाप्त'],
   'Circle members only':['ವಲಯದ ಸದಸ್ಯರಿಗೆ ಮಾತ್ರ','केवल समूह सदस्यों के लिए']
 }
-const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',following:'Following',latest:'Latest',events:'Events',attending:'My events',reels:'Reels',saved:'Saved'}[k]||k)
+const tr=k=>words[k]?.[{kn:0,hi:1}[lang]]||({personal:'For you',following:'Following',latest:'Latest',events:'Events',attending:'My events',reels:'Reels',stories:'Stories',reposts:'Reposts',saved:'Saved'}[k]||k)
 const control=(action,label,id='',selected=false)=>button(action,tr(label),id,selected?'active':'')
 const when=seconds=>new Date(seconds*1000).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'})
+let batches=[],notePages=[],board,insights,screenIndex=0
 function resetFeed(){
+  batches=[];screenIndex=0
   feedPage=0
   feedDays=0
   pid=q=folder=feedScope=''
@@ -125,12 +127,21 @@ function explore(){
   return `<div class="grid"><section><article><h1>Explore</h1>
     <p>Introductions shared with all signed-in members.</p>
     <form id="memberSearch" class="inline"><input aria-label="Find members" name="q" maxlength="80" value="${esc(searchMembers)}" placeholder="Skill, interest or handle"><button>Search</button></form></article>
+    <article><h2>Member updates</h2>
+    ${l?.listed&&!l.hidden?`<form id="publishNote"><label>New update<textarea required maxlength="500" name="body" placeholder="What are you making? Add a #topic"></textarea></label>
+      <label><input type="checkbox" required name="publish"> Share this update with all signed-in members</label>
+      <button>Publish update</button></form>`:'<p>Share your introduction to publish updates.</p>'}
+    ${board.items.map(n=>`<section class="update"><small>@${esc(n.owner)} · ${when(n.created)} · ${esc(n.headline)}</small>
+      <p class="body">${esc(n.body)}</p><div class="row">${esc(n.matched.join(' '))}
+      ${n.owner===home.name?button('removeNote','Delete update',n.id):button('noteReport','Report update',n.id)+control('block','Block',n.owner)}</div></section>`).join('')||'<p>No matching updates in this batch.</p>'}
+    <div class="row">${notePages.length?button('backNotes','Newer updates'):''}${board.cursor?button('olderNotes','Older updates'):''}</div></article>
+    <h2>Introductions</h2>
     ${people.map(p=>`<article><small>@${esc(p.owner)}</small><h2>${esc(p.headline)}</h2>
       <p>${esc(p.bio)}</p><div class="row">${control('block','Block',p.owner)}
       ${button('directoryReport','Report introduction',p.owner)}</div></article>`).join('')||'<article>No matching introductions yet.</article>'}
     <div class="row">${memberPage?button('memberPage','Previous',memberPage-1):''}${more?button('memberPage','Next',memberPage+1):''}</div></section>
     <aside><article><h2>My introduction</h2>
-    <p>Only your handle and these two fields appear here. Circle posts, photos and private profiles keep their original audiences.</p>
+    <p>Your handle, introduction and any updates you publish here are visible to signed-in members. Circle posts, photos and private profiles keep their original audiences.</p>
     ${l?.hidden?'<p>Hidden by moderation. Contact Support to appeal.</p>':''}
     <form id="directory"><label>Headline<input name="headline" required maxlength="60" value="${esc(l?.headline||'')}"></label>
     <label>What are you working on?<textarea name="bio" required maxlength="300">${esc(l?.bio||'')}</textarea></label>
@@ -139,6 +150,8 @@ function explore(){
     ${l?.listed?button('unlist','Remove introduction'):''}</article>
     <article><h2>My last 30 days</h2><p>On your visible posts</p>
       <div class="stats">${Object.entries(stats).map(([k,n])=>`<div><b>${n}</b>${esc(k)}</div>`).join('')}</div>
+    ${insights.length?`<h3>Top circle posts</h3><small>From your last 100 posts · excludes your own activity</small>
+      ${insights.map(p=>`<div class="update">${button('viewStudio',p.topic,p.id)}<p>${p.reactions} reactions · ${p.comments} comments · ${p.reposts} reposts</p></div>`).join('')}`:''}
     </article></aside></div>`
 }
 function peopleView(){
@@ -147,12 +160,14 @@ function peopleView(){
     ${portraits(profile,home.name)}<form id="profile">
     ${home.photos?['avatar','cover'].map(slot=>`<label>New ${slot}<input name="${slot}" type="file" accept="image/png,image/jpeg"></label>
       ${profile[slot]?`<label><input type="checkbox" name="remove_${slot}"> Remove ${slot}</label>`:''}`).join(''):''}<label>${tr('Name')}<input name="display" maxlength="48" required value="${esc(profile.display)}"></label>
+    <label>Creator focus<input name="focus" maxlength="64" value="${esc(profile.focus||'')}" placeholder="Film, street photography…"></label>
+    <label>Profile accent<select name="accent">${['Forest','Plum','Ocean'].map(a=>`<option ${a===profile.accent?'selected':''}>${a}</option>`).join('')}</select></label>
     <label>${tr('Bio')}<textarea name="bio" maxlength="240">${esc(profile.bio)}</textarea></label>
     <button class="primary">${tr('Save')}</button></form></article></div>
     <section><h2>${tr('People')} · ${people.length}</h2>${people.map(p=>{
       const state=p.relation
-      return `<article>${portraits(p,p.name)}<h2>${esc(p.display)}</h2><small>@${esc(p.name)} ${state==='friends'?tr('Friends'):''}</small>
-      <p class="body">${esc(p.bio)}</p><div class="row">
+      return `<article class="creator ${esc(p.accent||'Forest')}">${portraits(p,p.name)}<h2>${esc(p.display)}</h2><small>@${esc(p.name)} ${state==='friends'?tr('Friends'):''}</small>
+      <p><strong>${esc(p.focus||'')}</strong></p><p class="body">${esc(p.bio)}</p><div class="row">
       ${p.followed?control('unfollow','Unfollow',p.name,true):control('follow','Follow',p.name)}
       ${!state?control('request','Add friend',p.name):state==='incoming'?control('friend','Accept',p.name,true)+control('remove','Decline',p.name):control('remove',state==='sent'?'Cancel':'Unfriend',p.name)}
       ${control('block','Block',p.name)}</div></article>`
@@ -205,6 +220,7 @@ function showProject(p){
     ${p.state==='scheduled'?`<p>Scheduled for ${when(p.due)}</p>${own?button('cancelStudio','Cancel schedule',p.id):''}`:''}
     ${own&&p.state==='ready'?`<form id="review-${p.id}" data-project="${p.id}">
       <label>Schedule in local time, or leave empty to publish now<input type="datetime-local" name="due"></label>
+      <label><input type="checkbox" name="story"> Publish as a 24-hour story · leave schedule empty</label>
       <label><input type="checkbox" name="approve" required> I reviewed the preview, description and audience.</label>
       <button class="primary">Confirm publication</button></form>`:''}
     <div class="row">${p.state==='published'?button('viewStudio','View post',p.id):''}
@@ -261,6 +277,7 @@ function feedCard(p){
   const own=p.author===home.name
   return `<article class="post" data-expires="${p.expires||''}">
     <div class="row"><span class="tag">${esc(tr(p.kind))}</span><b>${esc(p.title)}</b><small>${when(p.published)}</small></div>
+    <div class="row"><small>${p.pinned?'Pinned · ':''}${p.shared_by?'Reposted by @'+esc(p.shared_by)+' · ':''}${esc((p.interests||[]).join(' '))}</small></div>
     <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}
       ${!pid&&mode==='personal'&&p.priority?' · '+tr(p.priority===2?'Friends':'following'):''}</small>
     <p class="body">${esc(p.body)}</p>
@@ -270,6 +287,8 @@ function feedCard(p){
     ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
       ${p.starts*1000>Date.now()?control('rsvp',p.going?'Cancel RSVP':'Going',p.id,p.going):''}</div>`:''}
     <div class="row">${['Thanks','Support','Celebrate'].map(r=>control('react',tr(r)+' '+(p.counts[r]||0),p.id+':'+r,p.mine===r)).join('')}
+    ${!p.expires&&!own?button(p.reposted?'undo':'repost',p.reposted?'Undo repost':'Repost in circle',p.id):''}
+    ${!p.expires&&p.manager?button(p.pinned?'unpin':'pin',p.pinned?'Unpin':'Pin in circle',p.id):''}
     ${control('share','Copy link',p.id)}${own?control('delete','Delete',p.id):control('report',p.assets?'Report rights or abuse':'Report',p.id)}</div>
     ${p.expires?'':`<details><summary>${tr('Collection')} ${esc(p.folder||'')}</summary>
       <form class="inline" data-post="${p.id}" data-op="save"><input name="value" aria-label="${tr('Collection')}" required maxlength="40" value="${esc(p.folder||'')}">
@@ -278,25 +297,52 @@ function feedCard(p){
     ${p.comments.map(c=>`<p><b>@${esc(c.owner)}</b> ${esc(c.body)} ${own||c.owner===home.name?control('eraseComment','Delete',c.id):''}</p>`).join('')}
     <form class="inline" data-post="${p.id}" data-op="comment"><input name="value" required maxlength="500" aria-label="${tr('Comment')}"><button>${tr('Comment')}</button></form></details></article>`
 }
+function screening(posts){
+  screenIndex=Math.max(0,Math.min(screenIndex,posts.length-1))
+  return `<section id="screening" aria-label="${tr(mode)}">
+    <div class="strip">${posts.map((p,i)=>button('screen',`${i+1} · @${p.author}`,i,i===screenIndex?'active':'')).join('')}</div>
+    <div class="row">${screenIndex?button('screen','Previous item',screenIndex-1):''}
+      <small role="status">${screenIndex+1} / ${posts.length}</small>
+      ${screenIndex+1<posts.length?button('screen','Next item',screenIndex+1):''}</div>
+    ${feedCard(posts[screenIndex])}</section>`
+}
+function livePosts(){
+  return socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
+}
+function selectItem(index){
+  const posts=livePosts()
+  screenIndex=index
+  $('screening').outerHTML=posts.length?screening(posts):'<p>Stories expired</p>'
+  document.querySelector('#screening .active')?.focus({preventScroll:true})
+}
+if(document.documentElement)document.addEventListener('ended',e=>{
+  if(e.target.closest?.('#screening')&&screenIndex+1<livePosts().length)selectItem(screenIndex+1)
+},true)
 function feedView(){
   const {folders,trends}=socialData
   feedPage=socialData.page??0
-  const posts=socialData.posts.filter(p=>!p.expires||p.expires*1000>Date.now())
+  const posts=livePosts()
   return `<section class="feed"><aside><article><h1>${tr(pid?'Shared post':'Feed')}</h1>
-    <div class="row">${['personal','following','latest','reels','events','attending','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
-    ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Friends first, then people you follow.':'Newest posts first.')}</small>`:''}
+    <div class="row">${['personal','following','latest','stories','reels','reposts','events','attending','saved'].map(m=>control('mode',m,m,!pid&&m===mode)).join('')}</div>
+    ${!pid && (mode==='personal'||mode==='latest')?`<small>${tr(mode==='personal'?'Ranked by pins, interests, friends and follows.':'Newest posts first.')}</small>`:''}
     ${!pid?`<form id="search"><label>Circle<select name="scope"><option value="">All circles</option>
       ${home.circles.map(c=>`<option value="${esc(c.id)}" ${feedScope===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
       <label>Posted<select name="days">${[0,1,7,30].map(n=>`<option value="${n}" ${feedDays===n?'selected':''}>${n?'Last '+n+(n===1?' day':' days'):'Any time'}</option>`).join('')}</select></label>
       <input aria-label="${tr('Search')}" name="q" value="${esc(q)}" placeholder="Topic, #tag, @handle" maxlength="100"><button>${tr('Search')}</button></form>
+    <details><summary>Personalize my feed</summary><form id="curation">
+    <small>Up to 12 tags per list, separated by commas. Muting also filters Explore updates.</small>
+    ${['interests','muted'].map(k=>`<label>${k==='muted'?'Mute tags':'My interests'}<input name="${k}" value="${esc((socialData.preferences?.[k]||[]).join(', '))}" placeholder="#music, #art"></label>`).join('')}
+    <button>Save preferences</button></form></details>
     ${q||feedDays||feedScope||folder?control('resetSearch','Clear'):''}
     ${mode==='saved'?`<div class="row">${control('folder','All collections')}${folders.map(f=>button('folder',f,f,f===folder?'active':'')).join('')}</div>`:''}
     ${trends.length?`<details open><summary>${tr('Trending')} · ${feedDays===1?'1':'7'} d</summary><small>Recent contributors determine order. Counts show posts.</small><div class="row">${trends.map(([t,n])=>button('tag',t+' · '+n,t)).join('')}</div></details>`:''}`:''}
-    </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}</article>`:''}</aside>
-    <section>${!pid?`<p role="status">${socialData.matched??posts.length} posts · Page ${feedPage+1} of ${Math.max(1,Math.ceil((socialData.matched||0)/15))}${socialData.at_limit?' · Search limited to 300 posts':''}</p>`:''}${posts.map(feedCard).join('')}<div class="row">
+    </article>${circle?`<article>${momentForm('Event')}${momentForm('Story')}${button('tab','Create video story','Studio')}</article>`:''}</aside>
+    <section>${!pid?`<p role="status">${socialData.matched??posts.length} posts · Page ${feedPage+1} of ${Math.max(1,Math.ceil((socialData.matched||0)/15))}${socialData.at_limit?' · More batches available':''}</p>`:''}${!pid&&posts.length&&['stories','reels'].includes(mode)?screening(posts):posts.map(feedCard).join('')}<div class="row">
+      ${batches.length?button('backBatch','Previous batch'):''}
+      ${!socialData.more&&socialData.cursor?button('nextBatch','Search next batch'):''}
       ${feedPage?button('feedPage','Previous',feedPage-1):''}
       ${socialData.more?button('feedPage','Next',feedPage+1):''}</div>
-      <p class="end" ${socialData.more?'hidden':''}>${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
+      <p class="end" ${socialData.more||socialData.cursor?'hidden':''}>${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
 }
 if(document.documentElement){
   const root=document.documentElement
@@ -312,7 +358,10 @@ if(document.documentElement){
   }
   window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#post='))location.reload()})
   setInterval(()=>document.querySelectorAll('[data-expires]').forEach(el=>{
-    if(el.dataset.expires && Number(el.dataset.expires)*1000<=Date.now())el.remove()
+    if(el.dataset.expires && Number(el.dataset.expires)*1000<=Date.now()){
+      if(el.closest('#screening'))selectItem(screenIndex)
+      else el.remove()
+    }
   }),1000)
 }
 
@@ -341,7 +390,7 @@ function login(register=false) {
   growth?.reset()
   globalThis.liveChat?.stop()
   workspace=null
-  directory=null;memberPage=0;searchMembers=''
+  directory=null;notePages=[];board=null;insights=[];memberPage=0;searchMembers=''
   socialData=null
   safety = journal = editing = twin = home = circle = thread = null
   posts = messages = []
@@ -365,8 +414,14 @@ function login(register=false) {
 async function refresh() {
   home = await api('home')
   if(pid)tab='Feed'
-  if(tab==='Explore')directory=await api('directory?'+new URLSearchParams({q:searchMembers,page:memberPage}))
-  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,scope:feedScope,days:feedDays,page:feedPage}))
+  if(tab==='Explore'){
+    [directory,board,insights]=await Promise.all([
+      api('directory?'+new URLSearchParams({q:searchMembers,page:memberPage})),
+      api('explore?'+new URLSearchParams({q:searchMembers,...notePages.at(-1)})),
+      api('creator/analytics')
+    ])
+  }
+  if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,scope:feedScope,days:feedDays,page:feedPage,...batches.at(-1)}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
   if ((code || !circle) && !['Memory','Safety','Feed','People','Explore','Career','Wellbeing'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
@@ -460,7 +515,11 @@ function circles() {
     ${home.circles.map(c=>`<article><h2>${esc(c.title)}</h2><p>${c.size} members · @${esc(c.owner)}</p>
       <div class="row">${button('open',tr('View canvas'),c.id,'primary')}
       ${c.invite?button('rotate',tr('Replace link'),c.id)+button('evict',tr('Remove member'),c.id):''}</div>
-      ${c.invite?`<label>${tr('Invite link · Share privately')}<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
+      ${c.locked?'<p>Invitations paused</p>':''}<p class="body">${esc(c.guidelines||'')}</p>
+      ${c.invite?`<details><summary>Circle settings</summary><form id="rules-${c.id}" data-rules="${c.id}">
+        <label>Community guidelines<textarea name="guidelines" maxlength="500">${esc(c.guidelines||'')}</textarea></label>
+        <label><input type="checkbox" name="locked" ${c.locked?'checked':''}> Pause new members</label><button>Update circle</button>
+      </form></details><label>${tr('Invite link · Share privately')}<input readonly value="${esc(location.origin)}/#invite=${c.invite}"></label><small>On a local server this link works only on the same computer.</small>`:''}
       </article>`).join('')}</div><div>
     <article><h2>${tr('Join a circle')}</h2><form id="join"><label>${tr('Invite link or code')}<input name="code" required value="${esc(code)}"></label><button class="primary">${tr('Join circle')}</button></form></article>
     <article><h2>${tr('Start a circle')}</h2><form id="create"><label>${tr('Circle name')}<input name="title" required maxlength="42" placeholder="Weekend builders"></label><button class="primary">${tr('Create circle')}</button></form></article>
@@ -762,10 +821,15 @@ async function submit(form) {
     $('project-'+result.id)?.focus()
     return
   }
+  if(form.dataset?.rules){
+    await api('circles/'+form.dataset.rules+'/settings',{locked:!!data.locked,guidelines:data.guidelines},'PUT')
+    return refresh()
+  }
   if(form.dataset?.project){
     const due=data.due?new Date(data.due).getTime()/1000:null
     if(due && (due<=Date.now()/1000||due>Date.now()/1000+2592000))throw Error('Choose a future time in the next 30 days.')
-    await api('studio/'+form.dataset.project+'/review',{approve:!!data.approve,due})
+    if(due&&data.story)throw Error('Clear the schedule to publish a story.')
+    await api('studio/'+form.dataset.project+'/review',{approve:!!data.approve,story:!!data.story,due})
     return refresh()
   }
   if(form.dataset?.post){
@@ -795,10 +859,16 @@ async function submit(form) {
       await api('intelligence/grants',{...data,mode,approve:true,limit:+data.limit,delay:+data.delay,minutes:+data.minutes})
       break
     }
-    case 'memberSearch':searchMembers=data.q;memberPage=0;break
+    case 'publishNote':await api('explore',{body:data.body,publish:!!data.publish});notePages=[];searchMembers='';memberPage=0;break
+    case 'curation':{
+      const tags=v=>v.split(',').map(x=>x.trim()).filter(Boolean)
+      await api('feed/preferences',{interests:tags(data.interests),muted:tags(data.muted)},'PUT')
+      batches=[];screenIndex=feedPage=0;break
+    }
+    case 'memberSearch':notePages=[];searchMembers=data.q;memberPage=0;break
     case 'directory':await api('directory',{...data,listed:!!data.listed},'PUT');break
     case 'profile':await api('profile',data,'PUT');break
-    case 'search':feedPage=0;q=data.q;feedScope=data.scope;feedDays=Number(data.days);break
+    case 'search':batches=[];screenIndex=feedPage=0;q=data.q;feedScope=data.scope;feedDays=Number(data.days);break
     case 'Event':case 'Story':{
       const {cid,title,body,starts}=data
       await api('moments/'+cid,{title,body,kind:form.id,photo:data.photo,alt:data.alt,starts:starts?new Date(starts).getTime()/1000:null})
@@ -1038,18 +1108,25 @@ async function act(action,id) {
     case 'signin':return login()
     case 'mode':resetFeed();mode=id;break
     case 'memberPage':memberPage=Number(id);break
-    case 'unlist':await api('directory',{listed:false,headline:'',bio:''},'PUT');break
-    case 'directoryReport':{
-      const reason=prompt('Why are you reporting this introduction?')
+    case 'screen':return selectItem(Number(id))
+    case 'nextBatch':batches.push(socialData.cursor);screenIndex=feedPage=0;break
+    case 'backBatch':batches.pop();screenIndex=feedPage=0;break
+    case 'olderNotes':notePages.push(board.cursor);break
+    case 'backNotes':notePages.pop();break
+    case 'removeNote':if(!confirm('Delete this member update?'))return;await api('explore/'+id,undefined,'DELETE');break
+    case 'pin':case 'unpin':case 'undo':case 'repost':await api('feed/'+id+'/'+action,{});break
+    case 'unlist':if(!confirm('Remove your introduction and delete all your member updates?'))return;await api('directory',{listed:false,headline:'',bio:''},'PUT');break
+    case 'noteReport':case 'directoryReport':{
+      const reason=prompt('Why are you reporting this content?')
       if(!reason?.trim())return
-      await api('support',{category:'Problem',body:('Introduction @'+id+' · '+reason).slice(0,1000)})
+      await api('support',{category:'Problem',body:((action==='noteReport'?'Member update ':'Introduction @')+id+' · '+reason).slice(0,1000)})
       $('notice').textContent='Report sent to moderators.'
       return
     }
-    case 'feedPage':feedPage=Number(id);break
+    case 'feedPage':screenIndex=0;feedPage=Number(id);break
     case 'resetSearch':resetFeed();break
-    case 'tag':feedPage=0;q=id;break
-    case 'folder':feedPage=0;folder=id;break
+    case 'tag':batches=[];screenIndex=feedPage=0;q=id;break
+    case 'folder':batches=[];screenIndex=feedPage=0;folder=id;break
     case 'follow':case 'unfollow':case 'request':case 'remove':case 'friend':
       await api('network/'+id+'/'+(action==='friend'?'accept':action),{});break
     case 'eraseComment':await api('comments/'+id,undefined,'DELETE');break

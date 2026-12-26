@@ -22,6 +22,7 @@ import orbit
 import operations
 import wellbeing
 import social
+import community
 import trust
 import federation
 import media
@@ -209,6 +210,7 @@ def join(data: Join, user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
         cid = require(db.execute("SELECT id FROM circles WHERE invite=?", (data.code,)).fetchone())[0]
+        trust.ensure(not db.execute("SELECT 1 FROM circle_options WHERE locked=1 AND circle=?",(cid,)).fetchone(),403)
         trust.ensure(not db.execute("SELECT 1 FROM bans WHERE target=? AND circle=?",(user,cid)).fetchone(),403)
         db.execute("INSERT OR IGNORE INTO members VALUES(?,?)", (cid, user))
     return {"id": cid}
@@ -229,6 +231,8 @@ def member(db, cid, user):
 def home(user: User, db: Db):
     operations.visit(db,user)
     circles = db.execute("""SELECT id,title,owner,CASE WHEN owner=? THEN invite END AS invite,
+        (SELECT guidelines FROM circle_options WHERE circle=id) AS guidelines,
+        (SELECT locked FROM circle_options WHERE circle=id) AS locked,
         (SELECT count(*) FROM members WHERE circle=id) AS size
         FROM circles JOIN members ON circle=id WHERE name=? ORDER BY title""", (user, user))
     intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
@@ -787,6 +791,8 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
                 JOIN posts p ON p.id=i.post WHERE g.state='active' AND
                 ((i.guest=? AND p.author=?) OR (i.guest=? AND p.author=?))""",user,target,target,user):
                 automation.close(db,grant,"blocked")
+            db.execute("""DELETE FROM reposts WHERE (owner=? AND post IN (SELECT id FROM posts WHERE author=?))
+                OR (owner=? AND post IN (SELECT id FROM posts WHERE author=?))""",(user,target,target,user))
             db.execute("INSERT OR IGNORE INTO blocks VALUES(?,?)",(user,target))
             db.execute("""UPDATE intros SET state='declined' WHERE
                 (guest=? AND post IN (SELECT id FROM posts WHERE author=?)) OR
@@ -868,14 +874,52 @@ def unlink(cid: str,user: User,db: Db):
 
 
 @app.get("/api/social")
-def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels","following","attending"]="personal",
-                q: str="", folder: str="", pid: str="", page: int=0, scope: str="", days: int=0):
+def social_feed(user: User, db: Db, mode: Literal["personal","latest","events","saved","reels","following","attending","stories","reposts"]="personal",
+                q: str="", folder: str="", pid: str="", page: int=0, scope: str="", days: int=0, boundary: int=0, offset_id: int=0):
     with db:
         db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
     db.execute("BEGIN")
+    trust.ensure(0<=boundary<=4102444800 and 0<=offset_id<2**63 and bool(boundary)==bool(offset_id),422)
     trust.ensure(0<=page<20 and len(q)<=100 and len(folder)<=40 and len(pid)<=64
                  and days in (0,1,7,30) and len(scope)<=64 and "\x00" not in q+folder+pid+scope,422)
-    return social.feed(db,user,mode,q,folder,pid,page,scope,days)
+    return social.feed(db,user,mode,q,folder,pid,page,scope,days,boundary,offset_id)
+
+
+@app.put("/api/feed/preferences")
+def feed_preferences(data: community.Preferences,user: User,db: Db):
+    return community.customize(db,user,data)
+
+
+@app.post("/api/feed/{pid}/{action}")
+def promote_post(pid: str,action: Literal["pin","unpin","repost","undo"],user: User,db: Db):
+    return community.promote(db,user,pid,action)
+
+
+@app.put("/api/circles/{cid}/settings")
+def circle_rules(cid: str,data: community.Guidelines,user: User,db: Db):
+    return community.manage(db,user,cid,data)
+
+
+@app.get("/api/explore")
+def explore_updates(user: User,db: Db,q: str="",before: int=0,anchor: str=""):
+    return community.explore(db,user,q,before,anchor)
+
+
+@app.post("/api/explore")
+def share_update(data: community.Note,user: User,db: Db):
+    return community.publish(db,user,data)
+
+
+@app.delete("/api/explore/{key}")
+def remove_update(key: str,user: User,db: Db):
+    with db:
+        require(db.execute("DELETE FROM public_notes WHERE id=? AND owner=?",(key,user)).rowcount)
+    return {}
+
+
+@app.get("/api/creator/analytics")
+def creator_analytics(user: User,db: Db):
+    return community.analytics(db,user)
 
 
 @app.put("/api/profile")
@@ -889,8 +933,9 @@ def profile(data: social.Profile,user: User,db: Db):
                 if uid:
                     media.check_photo(db,user,uid)
                     db.execute("INSERT INTO portraits VALUES(?,?,?)",(user,slot,uid))
-        db.execute("""INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(owner)
-            DO UPDATE SET display=excluded.display,bio=excluded.bio""",(user,data.display,data.bio))
+        db.execute("""INSERT INTO profiles(owner,display,bio,focus,accent) VALUES(?,?,?,?,?) ON CONFLICT(owner)
+            DO UPDATE SET display=excluded.display,bio=excluded.bio,focus=excluded.focus,accent=excluded.accent""",
+            (user,data.display,data.bio,data.focus,data.accent))
     return {}
 
 

@@ -164,3 +164,18 @@ class Studio(unittest.TestCase):
             item=self.subject.get("/api/social?pid="+self.key).json()["posts"][0]
             self.assertEqual(item["engine"],"AI")
             self.assertEqual(self.subject.get(self.asset).headers["content-type"],"image/jpeg")
+
+    def test_expiring_video(self):
+        self.create(kind="Reel",brief="Today\nOnly")
+        self.render()
+        scheduled=dict(approve=True,story=True,due=int(time.time())+300)
+        self.assertEqual(self.owner.post(self.path+"/review",json=scheduled).status_code,422)
+        self.review(story=True)
+        item=self.subject.get("/api/social?mode=stories&scope="+self.cid).json()["posts"][0]
+        self.assertEqual(item["expires"]-item["published"],86400)
+        self.assertEqual(self.subject.get(self.asset,headers={"Range":"bytes=4-7"}).content,b"ftyp")
+        with sqlite3.connect(DB) as db:
+            db.execute("UPDATE moments SET expires=1 WHERE post=?",(self.key,))
+        for client in (self.owner,self.subject):
+            self.assertEqual(client.get(self.asset).status_code,404)
+        self.assertFalse(self.owner.get("/api/social?pid="+self.key).json()["posts"])

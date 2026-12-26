@@ -15,6 +15,8 @@ class Form(BaseModel):
 
 
 class Profile(Form):
+    focus: str=Field(default="",max_length=64,pattern=r"^[^\x00]*$")
+    accent: Literal["Forest","Plum","Ocean"]="Forest"
     avatar: str|None=Field(None,max_length=64)
     cover: str|None=Field(None,max_length=64)
     display: str = Field(min_length=1,max_length=48)
@@ -31,7 +33,7 @@ class Moment(Form):
 
 
 def people(db,user):
-    return rows(db,"""SELECT DISTINCT a.name,coalesce(p.display,a.name) AS display,coalesce(p.bio,'') AS bio,
+    return rows(db,"""SELECT DISTINCT a.name,coalesce(p.display,a.name) AS display,coalesce(p.bio,'') AS bio,p.focus,p.accent,
         EXISTS(SELECT 1 FROM following f WHERE f.owner=? AND f.target=a.name) AS followed,
         (SELECT CASE WHEN status='friends' THEN status WHEN sender=a.name THEN 'incoming' ELSE 'sent' END
          FROM friendships WHERE (sender=a.name AND recipient=?) OR (recipient=a.name AND sender=?) LIMIT 1) AS relation
@@ -147,17 +149,25 @@ def tags(text):
     return result
 
 
-def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
+def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0,boundary=0,offset_id=0):
+    import community
+    prefs=community.settings(db,user)
     peers=people(db,user)
-    me=db.execute("SELECT display,bio FROM profiles WHERE owner=?",(user,)).fetchone()
-    result=dict(profile=dict(me) if me else dict(display=user,bio=""),people=peers)
+    me=db.execute("SELECT display,bio,focus,accent FROM profiles WHERE owner=?",(user,)).fetchone()
+    result=dict(preferences=prefs,profile=dict(me) if me else dict(display=user,bio=""),people=peers)
     people_map={p["name"]:p for p in peers}
     for r in rows(db,"""SELECT owner,slot FROM portraits WHERE owner=? OR owner IN
           (SELECT a.name FROM members a JOIN members b ON a.circle=b.circle WHERE b.name=?)""",user,user):
         target=result["profile"] if r["owner"]==user else people_map.get(r["owner"])
         if target is not None:
             target[r["slot"]]=True
-    sql="SELECT p.id,p.body,p.topic,p.author,p.kind,p.published,p.engine,c.title,t.starts,t.expires,s.folder"+ACCESS
+    sql="""SELECT p.id,p.body,p.topic,p.author,p.kind,p.published,p.engine,c.title,t.starts,t.expires,s.folder,
+        p.rowid AS position,c.owner=m.name AS manager,
+        EXISTS(SELECT 1 FROM circle_options o WHERE o.circle=c.id AND o.pinned=p.id) AS pinned,
+        EXISTS(SELECT 1 FROM reposts r WHERE r.post=p.id AND r.owner=m.name) AS reposted,
+        (SELECT r.owner FROM reposts r WHERE r.post=p.id AND NOT EXISTS
+        (SELECT 1 FROM excluded x WHERE x.owner=m.name AND x.target=r.owner)
+        ORDER BY r.created DESC,r.owner LIMIT 1) AS shared_by"""+ACCESS
     args=[user]
     if pid:
         sql+=" AND p.id=?"
@@ -169,6 +179,10 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
         if folder:
             sql+=" AND s.folder=?"
             args.append(folder)
+    elif mode=="stories":
+        sql+=" AND p.kind='Story' AND t.expires>unixepoch()"
+    elif mode=="reposts":
+        sql+=" AND EXISTS(SELECT 1 FROM reposts r WHERE r.post=p.id AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=m.name AND x.target=r.owner))"
     elif mode=="reels":
         sql+=" AND p.kind='Reel'"
     elif mode in ("events","attending"):
@@ -181,8 +195,18 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
     if scope and not pid:
         sql+=" AND p.circle=?"
         args.append(scope)
-    ordering="t.starts ASC" if mode in ("events","attending") else "p.published DESC"
-    posts=rows(db,sql+" ORDER BY "+ordering+",p.rowid DESC LIMIT 300",*args)
+    events=mode in ("events","attending") and not pid
+    ordering="t.starts ASC" if events else "p.published DESC"
+    if boundary and not pid:
+        sql+=(" AND (t.starts>? OR (t.starts=? AND p.rowid<?))" if events else
+              " AND (p.published<? OR (p.published=? AND p.rowid<?))")
+        args.extend([boundary,boundary,offset_id])
+    posts=rows(db,sql+" ORDER BY "+ordering+",p.rowid DESC LIMIT 301",*args)
+    result["cursor"]=None
+    if len(posts)>300:
+        posts.pop()
+        last=posts[-1]
+        result["cursor"]=dict(boundary=last["starts" if events else "published"],offset_id=last["position"])
     trends=Counter()
     contributors=set()
     momentum=Counter()
@@ -196,6 +220,10 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
     for p in posts:
         text=p["topic"]+" "+p["body"]
         hashtags=tags(text)
+        p.pop("position")
+        if not pid and mode!="saved" and p["author"]!=user and hashtags.intersection(prefs["muted"]):
+            continue
+        p["interests"]=sorted(hashtags.intersection(prefs["interests"]))
         age=now-p["published"]
         if age<604800:
             for tag in sorted(hashtags):
@@ -203,7 +231,7 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
                 key=(tag,p["author"])
                 if key not in contributors:
                     contributors.add(key)
-                    momentum[tag]+=2 if age<86400 else 1
+                    momentum[tag]+=3 if age<21600 else 2 if age<86400 else 1
         peer=people_map.get(p["author"],{})
         p["display"]=peer.get("display",result["profile"]["display"] if p["author"]==user else p["author"])
         searchable=folded(" ".join((text,p["display"],p["author"],p["title"])))
@@ -213,17 +241,19 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0):
             continue
         p["priority"]=2 if peer.get("relation")=="friends" else int(peer.get("followed",0))
         matches.append(p)
-    if mode=="personal":
+    if mode in ("personal","reels"):
         # Keep reverse chronology for ties. Give each author a first turn.
         turns=Counter()
         def rank(post):
             author=post["author"]
             turn=turns[author]
             turns[author]+=1
-            return (-post["priority"],turn)
+            booster=people_map.get(post["shared_by"],{})
+            score=post["priority"]+min(2,len(post["interests"]))+int(bool(booster.get("followed")))
+            return (-int(post["pinned"]),-score,turn)
         matches.sort(key=rank)
     result["matched"]=len(matches)
-    result["at_limit"]=len(posts)==300
+    result["at_limit"]=bool(result["cursor"])
     page=min(page,max(0,(len(matches)-1)//15))
     result["page"]=page
     result["more"]=len(matches)>(page+1)*15
