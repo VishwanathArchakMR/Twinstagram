@@ -1,0 +1,2 @@
+ALTER TABLE twin_styles ADD COLUMN intents TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE twin_pairing ADD COLUMN formats TEXT NOT NULL DEFAULT '[]';

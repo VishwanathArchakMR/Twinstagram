@@ -24,7 +24,7 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity checks failed")
-        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13):
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13,14):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if tables - set(TABLES) - {"sqlite_sequence","request_limits","sessions","devices","challenges","moderators","call_signals","push_devices","native_push","orbit_presence","orbit_links","pulse","job_watches","semantic_cache","twin_pairing","twin_grants","twin_tasks"}:

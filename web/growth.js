@@ -71,7 +71,8 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         <div class="row">${btn('Check now','refreshWatch')}${btn('Stop and clear search','stopWatch')}</div>
         <small>Allow five minutes between checks. Refreshing keeps the same end date.</small>
         ${w.state==='unavailable'?`<p role="status">Board unavailable. ${w.results.length?'Showing previous matches. Listings may have closed.':'Check the board token or try again later.'}</p>`:''}
-        ${w.results.map(r=>`<section class="entry">${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
+        ${w.results.some(r=>r.new)?btn('Mark openings seen','seenWatch'):''}
+        ${w.results.map(r=>`<section class="entry">${r.new?'<small>New · </small>':''}${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
       <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
       <label>Words in title or location<input placeholder="Python remote" name="keyword" minlength="2" maxlength="60" required></label>
       <label><input type="checkbox" name="consent" required> Search now and check hourly with the background worker.</label>
@@ -203,6 +204,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
   async function act(id){
     const [action,a,b,c]=id.split(':')
     switch(action){
+      case 'seenWatch':await api('career/watch/seen',career.watch.results.map(r=>r.link));break
       case 'refreshWatch':await api('career/watch/refresh',{});break
       case 'stopWatch':await api('career/watch',undefined,'DELETE');break
       case 'section':section=a;break

@@ -1,5 +1,6 @@
 """Explicit, per-draft consent for private context."""
 import secrets
+import json
 from typing import Literal
 
 from fastapi import HTTPException
@@ -48,9 +49,9 @@ def dashboard(db, user):
         events = db.execute("""SELECT action,created FROM memory_events
             WHERE owner=? ORDER BY rowid DESC""", (user,))
         result=dict(settings(db,user),cards=list(map(dict,cards)),events=list(map(dict,events)))
-        style=db.execute("SELECT tone,expires FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+        style=db.execute("SELECT tone,expires,intents FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
         if style:
-            result["learned"]=dict(style)
+            result["learned"]=dict(style,intents=json.loads(style["intents"]))
         return result
 
 
@@ -103,9 +104,9 @@ def resolve(db, user, cid, data):
         cards.append(dict(row))
     tone = prefs["tone"] if data.assist and not prefs["paused"] else "Neutral"
     if data.assist and not prefs["paused"]:
-        learned=db.execute("SELECT tone FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+        learned=db.execute("SELECT tone,intents FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
         if learned:
-            tone=learned[0]
+            tone=json.loads(learned[1]).get(data.kind,learned[0])
     return tone, cards
 
 

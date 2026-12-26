@@ -234,7 +234,7 @@ def home(user: User, db: Db):
     intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
         FROM intros i JOIN visible_posts p ON i.post=p.id
         WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,))
-    return {"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+    return {"openings":sources.unread(db,user),"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
 @app.get("/api/memory")
@@ -531,6 +531,11 @@ def learn_tone(data: intelligence.Examples,user: User,db: Db):
     return intelligence.learn(db,user,data)
 
 
+@app.put("/api/intelligence/formats")
+def collaboration_formats(data: intelligence.Formats,user: User,db: Db):
+    return intelligence.set_formats(db,user,data)
+
+
 @app.post("/api/intelligence/plan")
 def add_plan(data: automation.Plan,user: User,db: Db):
     trust.ensure(operations.enabled(db,user,"automation"),403)
@@ -572,8 +577,8 @@ def twin_options(action: Literal["pair","unpair","forget-style"],user: User,db: 
             db.execute("DELETE FROM twin_pairing WHERE owner=?",(user,))
         else:
             require(db.execute("SELECT 1 FROM twin_preferences WHERE owner=? AND paused=0 AND expires>unixepoch()",(user,)).fetchone())
-            db.execute("""INSERT INTO twin_pairing VALUES(?,unixepoch()+604800)
-                ON CONFLICT(owner) DO UPDATE SET expires=excluded.expires""",(user,))
+            db.execute("""INSERT INTO twin_pairing(owner,expires) VALUES(?,unixepoch()+604800)
+                ON CONFLICT(owner) DO UPDATE SET expires=excluded.expires,formats='[]'""",(user,))
         trust.audit(db,user,"Twin "+action)
     return {}
 
@@ -1176,6 +1181,12 @@ def public_repo(data: sources.Repository,user: User,db: Db):
 @app.put("/api/career/watch")
 def watch_jobs(data: sources.Watch,user: User,db: Db):
     return sources.watch(db,user,data)
+
+
+@app.post("/api/career/watch/seen")
+def seen_openings(user: User,db: Db,links: list[str]=Body(max_length=25)):
+    trust.ensure(all(len(link)<=2048 for link in links),422)
+    return sources.acknowledge(db,user,set(links))
 
 
 @app.post("/api/career/watch/refresh")

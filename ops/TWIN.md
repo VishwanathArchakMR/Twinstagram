@@ -10,15 +10,25 @@ On Canvas, enter a topic and choose **Find my earlier posts**. After confirmatio
 4. For a latest-question reply, use **Authorize a message** and select the latest-message checkbox. The whole question must match after Unicode, spacing and case normalization. Changing the conversation before dispatch skips the reply. No model controls outgoing text, recipients or authorization.
 5. In **Memory**, review similar wording and decide whether to edit or forget cards. Exact duplicates keep the earliest expiry. Similarity alone never deletes anything. Memory remains capped at 24 cards and 90 days per save. Worker heartbeats purge expired memories and style records. Pausing prevents use in drafting. Previously published posts remain.
 6. With a generator configured, approve up to eight lines for category suggestions. Clear first-person declarations use prefix rules. Only unresolved lines go to the model. Only category and index are accepted from the model. The browser uses the original text and requires a separate save. Use test notes only. Browser-only suggestions remain available.
-7. In **Writing style**, supply 2–8 examples voluntarily. Tone, length preference and punctuation pattern guide generation for 30 days. The examples are discarded. This estimates writing habits and makes no psychological diagnosis.
+7. In **Writing style**, supply 2–8 examples voluntarily. Overall and per-intent tones, length preference and punctuation pattern guide generation for 30 days. The examples are discarded. This estimates writing habits and makes no psychological diagnosis.
 
 ## Inference and storage
 
-Back up before migration 013. Upgrade all API processes and workers together. An older worker cannot interpret the new plan format. New SQLite snapshots and PostgreSQL backups omit grants, tasks and pairing. Keep workers offline when restoring older backups until stale permissions have been removed.
+Back up before migrations 013 and 014. Upgrade all API processes and workers together. An older worker cannot interpret the new plan format. New SQLite snapshots and PostgreSQL backups omit grants, tasks and pairing. Keep workers offline when restoring older backups until stale permissions have been removed.
 
 Set TWIN_MODEL and TWIN_EMBED_MODEL to models installed on an Ollama service on each API's loopback port 11434. Compose forwards the variables. Provision the model process separately in the same network namespace. The default database image does not bundle pgvector. On PostgreSQL with the vector extension installed and enabled by the operator, set TWIN_PGVECTOR=1. Leave it disabled for SQLite. PostgreSQL computes exact cosine over the eligible cached vectors. With 24 cards per user an approximate global index is unnecessary. Use a new model tag or clear the derived cache after replacing weights. No provider receives card data during ordinary lexical search.
 
 A semantic request deduplicates uncached identical details, batches them and rechecks the active audience before caching. Removing a card cascades to its vectors. Ten model reservations per account per minute cover drafting, categorization, semantic search and discovery. A reservation may involve multiple inference calls. The benchmark measures latency. A live repeated single-card retrieval verifies the second search needs one embedding call instead of two. Financial cost depends on the deployment.
+
+### Optional vector deployment
+
+For a new isolated stack with its own empty PostgreSQL volume, set the staging environment described in [operations](README.md) and run `docker compose -p twin-vector -f compose.yaml -f compose.vector.yaml up -d --build db cache api api2 worker`. Keep the same project and override for subsequent operations. The initialization SQL creates the extension only for a fresh database. Existing deployments need a compatible image, a verified restore rehearsal and administrator installation of the extension in the target database. A missing extension blocks startup in vector mode. Keep the extension available on restore targets.
+
+### Preferences and alerts
+
+In Writing style, prefix two or more examples per category with `Request:`, `Offer:` or `Update:`. The matching tone overrides the overall tone for that intent. Saving new examples replaces the previous profile. In Twin matching, both people can select acceptable collaboration formats. Only a mutually allowed option appears in a reciprocal brief. Clearing choices, unpairing or editing topics withdraws those preferences. No meetings are booked.
+
+The Career badge counts new links in a successful job watch. The worker compares the current results against the prior list. Marking a list seen affects only the links displayed at that moment. New arrivals persist until acknowledged, removed by the provider or expired. No applications are sent.
 
 ## Evidence and limits
 

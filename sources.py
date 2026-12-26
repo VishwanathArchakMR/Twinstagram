@@ -156,6 +156,15 @@ def retrieve(db,row):
                 WHERE owner=? AND version=? AND expires>unixepoch()""",(row["owner"],row["version"]))
         return True
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        current_row=db.execute("""SELECT results FROM job_watches WHERE owner=? AND version=?
+            AND expires>unixepoch()""",(row["owner"],row["version"])).fetchone()
+        if not current_row:
+            return True
+        previous={item["link"]:item for item in json.loads(current_row[0])}
+        for item in matches:
+            if item["link"] not in previous or previous[item["link"]].get("new"):
+                item["new"]=True
         db.execute("""UPDATE job_watches SET checked=unixepoch(),state=?,results=?
             WHERE owner=? AND version=? AND expires>unixepoch()""",
             (status,json.dumps(matches),row["owner"],row["version"]))
@@ -166,3 +175,23 @@ def current(db,user):
     row=db.execute("""SELECT board,keyword,checked,expires,state,results FROM job_watches
         WHERE owner=? AND expires>unixepoch()""",(user,)).fetchone()
     return dict(row,results=json.loads(row["results"])) if row else None
+
+
+def unread(db,user):
+    row=db.execute("""SELECT results FROM job_watches WHERE owner=? AND state='ready'
+        AND expires>unixepoch()""",(user,)).fetchone()
+    return sum(bool(item.get("new")) for item in json.loads(row[0])) if row else 0
+
+
+def acknowledge(db,user,links):
+    """Clear only the results visible in this person's last view."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        watch=current(db,user)
+        ensure(watch)
+        for item in watch["results"]:
+            if item["link"] in links:
+                item.pop("new",None)
+        db.execute("UPDATE job_watches SET results=? WHERE owner=?",
+                   (json.dumps(watch["results"]),user))
+    return {}

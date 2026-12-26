@@ -80,16 +80,26 @@ def infer(samples):
 
 def learn(db,user,data):
     ensure(all(1<=len(s)<=500 for s in data.samples),422)
-    tone=infer(data.samples)
-    size=sum(len(s.split()) for s in data.samples)/len(data.samples)
+    samples=[]
+    groups={"Offer":[],"Request":[],"Update":[]}
+    for text in data.samples:
+        prefix,sep,value=text.partition(":")
+        if sep and prefix.strip().title() in groups:
+            text=value.strip()
+            ensure(text,422)
+            groups[prefix.strip().title()].append(text)
+        samples.append(text)
+    intents={key:infer(group) for key,group in groups.items() if len(group)>=2}
+    tone=infer(samples)
+    size=sum(len(s.split()) for s in samples)/len(samples)
     brevity="brief" if size<=8 else "detailed" if size>=18 else "natural"
     expression="expressive" if sum("!" in s for s in data.samples)*2>=len(data.samples) else "plain"
     with db:
         db.execute("BEGIN IMMEDIATE")
-        db.execute("""INSERT INTO twin_styles(owner,tone,samples,expires,brevity,expression) VALUES(?,?,?,unixepoch()+2592000,?,?)
+        db.execute("""INSERT INTO twin_styles(owner,tone,samples,expires,brevity,expression,intents) VALUES(?,?,?,unixepoch()+2592000,?,?,?)
           ON CONFLICT(owner) DO UPDATE SET tone=excluded.tone,samples=excluded.samples,expires=excluded.expires,
-          brevity=excluded.brevity,expression=excluded.expression""",
-          (user,tone,len(data.samples),brevity,expression))
+          brevity=excluded.brevity,expression=excluded.expression,intents=excluded.intents""",
+          (user,tone,len(data.samples),brevity,expression,json.dumps(intents)))
         memory.log(db,user,"Learned a tone from supplied examples")
     return {"tone":tone}
 
@@ -125,8 +135,8 @@ def partners(db,user):
 
 
 def overview(db,user):
-    style=db.execute("SELECT tone,samples,expires,brevity,expression FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
-    pairing=db.execute("SELECT expires FROM twin_pairing WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+    style=db.execute("SELECT tone,samples,expires,brevity,expression,intents FROM twin_styles WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
+    pairing=db.execute("SELECT expires,formats FROM twin_pairing WHERE owner=? AND expires>unixepoch()",(user,)).fetchone()
     grants=rows(db,"""SELECT id,intro,mode,phrase,reply,remaining,expires,
         (SELECT count(*) FROM twin_tasks WHERE permission=g.id) AS pending
         FROM twin_grants g WHERE owner=? AND state='active' AND expires>unixepoch()""",user)
@@ -135,7 +145,9 @@ def overview(db,user):
     for grant in grants:
         if grant["mode"]=="plan":
             grant["steps"]=json.loads(grant.pop("reply"))
-    return dict(exchanges=exchange(db,user) if pairing else [],style=dict(style) if style else None,pairing=pairing[0] if pairing else None,
+    if style:
+        style=dict(style,intents=json.loads(style["intents"]))
+    return dict(formats=json.loads(pairing["formats"]) if pairing else [],exchanges=exchange(db,user) if pairing else [],style=dict(style) if style else None,pairing=pairing[0] if pairing else None,
                 partners=partners(db,user) if pairing else [],grants=grants,receipts=receipts)
 
 
@@ -232,7 +244,7 @@ def exchange(db,user):
     briefs=[]
     for pair in pairs:
         peer=pair["guest"] if pair["author"]==user else pair["author"]
-        profiles=rows(db,"""SELECT p.owner,p.seeking,p.offering FROM twin_preferences p
+        profiles=rows(db,"""SELECT p.owner,p.seeking,p.offering,t.formats FROM twin_preferences p
             JOIN twin_pairing t ON t.owner=p.owner WHERE p.owner IN (?,?) AND p.paused=0
             AND (p.scope IS NULL OR p.scope=?) AND t.expires>unixepoch() AND p.expires>unixepoch()""",
             user,peer,pair["circle"])
@@ -246,7 +258,12 @@ def exchange(db,user):
         give=common("offering","seeking")
         receive=common("seeking","offering")
         if give and receive:
-            briefs.append(dict(intro=pair["id"],peer=peer,circle=pair["title"],give=give,receive=receive))
+            brief=dict(intro=pair["id"],peer=peer,circle=pair["title"],give=give,receive=receive)
+            a,b=(json.loads(row["formats"]) for row in (mine,other))
+            common_formats=set(a).intersection(b)
+            if common_formats:
+                brief["format"]=min(common_formats,key=lambda f:(a.index(f)+b.index(f),FORMATS.index(f)))
+            briefs.append(brief)
         if len(briefs)>=5:
             break
     return briefs
@@ -375,3 +392,21 @@ def recall(db,user,cid,data):
         if score>=.16:
             relevant.append(dict(item,score=round(score,4)))
     return sorted(relevant,key=lambda r:-r["score"])[:3]
+
+
+FORMATS=("Written feedback","15-minute chat","Pair session")
+
+
+class Formats(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    choices: list[Literal["Written feedback","15-minute chat","Pair session"]]=Field(max_length=3)
+
+
+def set_formats(db,user,data):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        changed=db.execute("""UPDATE twin_pairing SET formats=? WHERE owner=? AND expires>unixepoch()
+            AND EXISTS(SELECT 1 FROM twin_preferences WHERE owner=? AND paused=0 AND expires>unixepoch())""",
+            (json.dumps(list(dict.fromkeys(data.choices))),user,user))
+        ensure(changed.rowcount,409)
+    return {}

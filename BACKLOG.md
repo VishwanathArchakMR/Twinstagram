@@ -30,14 +30,14 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 13 | Live LLM integration and verification | Pilot |
 | 14 | Live embedding model verification | Pilot |
 | 15 | Production vector database and semantic retrieval | Partial |
-| 16 | Advanced personality and communication-style learning | Partial |
+| 16 | Advanced personality and communication-style learning | Pilot |
 | 17 | Long-term contextual understanding | Pilot |
 | 18 | Automatic memory extraction with consent | Pilot |
 | 19 | Intelligent memory consolidation and forgetting | Pilot |
 | 20 | Advanced personalized recommendations | Pilot |
-| 21 | Autonomous opportunity discovery beyond private circles | Partial |
+| 21 | Autonomous opportunity discovery beyond private circles | Pilot |
 | 22 | Multi-step autonomous task execution | Pilot |
-| 23 | Advanced Twin-to-Twin communication | Partial |
+| 23 | Advanced Twin-to-Twin communication | Pilot |
 | 24 | Context-aware automatic replies | Pilot |
 | 25 | Custom model fine-tuning | Pilot |
 | 26 | Multilingual AI evaluation | Pilot |

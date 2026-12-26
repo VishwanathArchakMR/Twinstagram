@@ -38,8 +38,13 @@ def pool():
 
 
 def initialize(path):
+    vectors=os.getenv("TWIN_PGVECTOR")=="1"
+    if vectors and not url():
+        raise RuntimeError("TWIN_PGVECTOR requires PostgreSQL")
     if url():
         with pool().connection() as conn:
+            if vectors and not conn.execute("SELECT 1 FROM pg_extension WHERE extname='vector'").fetchone():
+                raise RuntimeError("Install the PostgreSQL vector extension before enabling TWIN_PGVECTOR")
             migrate(conn)
     else:
         storage.initialize(path)

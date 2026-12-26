@@ -181,7 +181,14 @@ class Intelligence(unittest.TestCase):
         result=self.a.get("/api/intelligence").raise_for_status().json()["exchanges"]
         self.assertEqual(result,[dict(peer="twin_b",circle="Research",intro=self.room,give=["Python"],receive=["Drawing"])])
         self.assertEqual(self.b.get(self.chat).json(),[])
+        path="/api/intelligence/formats"
+        self.a.put(path,json=dict(choices=["Written feedback","Pair session"])).raise_for_status()
+        self.assertNotIn("format",self.b.get("/api/intelligence").json()["exchanges"][0])
+        self.b.put(path,json=dict(choices=["15-minute chat","Pair session"])).raise_for_status()
+        for client in (self.a,self.b):
+            self.assertEqual(client.get("/api/intelligence").json()["exchanges"][0]["format"],"Pair session")
         self.b.post("/api/intelligence/options/unpair").raise_for_status()
+        self.assertEqual(self.b.put(path,json=dict(choices=[])).status_code,409)
         self.assertEqual(self.a.get("/api/intelligence").json()["exchanges"],[])
 
     def test_shortlist_exclusions(self):
@@ -275,3 +282,12 @@ class Intelligence(unittest.TestCase):
             self.assertEqual([x["kind"] for x in result],["Project","Skill","Skill"])
             self.assertNotIn("weather",model.call_args.kwargs["json"]["prompt"])
             self.assertNotIn("algebra",model.call_args.kwargs["json"]["prompt"])
+
+    def test_distinct_tones_by_intent(self):
+        self.a.post("/api/intelligence/style",json=dict(consent=True,samples=[
+            "Offer: Thank you!", "Offer: Happy to help!", "Request: Kindly respond", "Request: Sincerely yours"
+        ])).raise_for_status()
+        self.assertEqual(post(self.a,self.cid,kind="Offer").json()["tone"],"Warm")
+        self.assertEqual(post(self.a,self.cid,kind="Request").json()["tone"],"Professional")
+        self.a.post("/api/intelligence/options/forget-style").raise_for_status()
+        self.assertEqual(post(self.a,self.cid,kind="Offer").json()["tone"],"Neutral")

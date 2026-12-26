@@ -22,6 +22,16 @@ class SourceTests(unittest.TestCase):
             read.assert_called_once_with("https://boards-api.greenhouse.io/v1/boards/example/jobs")
             results=c.get("/api/career").json()["watch"]["results"]
             self.assertEqual([j["title"] for j in results],["Intern"])
+            self.assertEqual(c.get("/api/home").json()["openings"],1)
+            c.post(path+"/seen",json=[results[0]["link"]]).raise_for_status()
+            self.assertEqual(c.get("/api/home").json()["openings"],0)
+            data["jobs"].append(dict(title="Intern",absolute_url="https://example.org/jobs/3"))
+            with database.connect(folder.name+"/test.sqlite") as db:
+                with db:
+                    db.execute("UPDATE job_watches SET due=0 WHERE owner='watch12'")
+                self.assertTrue(sources.process(db))
+            c.post(path+"/seen",json=[results[0]["link"]]).raise_for_status()
+            self.assertEqual(c.get("/api/home").json()["openings"],1)
             def cancel(url):
                 c.delete(path).raise_for_status()
                 return data

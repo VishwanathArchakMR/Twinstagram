@@ -1,0 +1,15 @@
+# Optional override for fresh, isolated PostgreSQL 16 installs.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    volumes:
+      - ./ops/vector.sql:/docker-entrypoint-initdb.d/vector.sql:ro
+  api:
+    environment:
+      TWIN_PGVECTOR: "1"
+  api2:
+    environment:
+      TWIN_PGVECTOR: "1"
+  worker:
+    environment:
+      TWIN_PGVECTOR: "1"

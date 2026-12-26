@@ -387,7 +387,7 @@ function render() {
   $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
-  const badges = {Inbox:count, Twin:home.unread}
+  const badges = {Inbox:count, Twin:home.unread,Career:home.openings}
   app.innerHTML = `<nav><a href="/support.html">Support</a><a href="/orbit.html">Orbit</a><a href="/pocket.html">Pocket</a>${['Feed','Explore','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
@@ -545,10 +545,16 @@ function memoryView() {
     </div></div>`
 }
 
+function draftTone(kind){
+  return journal.learned?.intents?.[kind]||journal.learned?.tone||journal.tone
+}
+document.addEventListener('change',e=>{
+  if(e.target.matches('#compose [name=kind]')&&$('draftTone'))$('draftTone').textContent=draftTone(e.target.value)
+})
 function memoryOptions() {
   if(journal.paused) return '<small>Memory is paused.</small>'
   const cards=journal.cards.filter(c=>c.expires*1000>Date.now() && (!c.scope || c.scope===circle.id))
-  return `<details><summary>Include saved details · ${esc(journal.learned?.tone||journal.tone)} tone</summary>
+  return `<details><summary>Include saved details · <span id="draftTone">${esc(draftTone("Request"))}</span> tone</summary>
     <small>Check Twin assistance above. Selected details appear word for word in the post. Choose up to three.</small>
     ${home.generation?'<label><input type="checkbox" name="ground"> Send only the checked details to the server’s local model for this draft. They will also be appended to the post.</label>':''}
     ${cards.map(c=>`<label><input type="checkbox" name="memory" value="${c.id}"> ${esc(c.kind)} · ${esc(c.detail)}</label>`).join('') ||
@@ -617,6 +623,8 @@ function controlPanel(){
       <button>Review both messages</button></form></details>`:''}
     <details><summary>Writing style · ${style?esc(style.tone):'Off'}</summary>
       ${style?`<p>Using ${style.samples} examples · ${esc(style.brevity)} sentences · ${esc(style.expression)} punctuation until ${when(style.expires)}. This overrides your manual tone on assisted drafts.</p>${button('option','Forget learned tone','forget-style')}`:''}
+      ${style?Object.entries(style.intents).map(([kind,tone])=>`<p>${esc(kind)} · ${esc(tone)}</p>`).join(''):''}
+      <small>Optionally prefix at least two examples per intent with Request:, Offer: or Update: to learn separate tones.</small>
       <form id="examples"><label>Paste 2–8 examples of your own writing, one per line<textarea name="samples" required maxlength="4008"></textarea></label>
       <label><input type="checkbox" name="consent" required> Use these examples to infer my tone for 30 days. Store tone, length and punctuation preferences with the example count. Your examples are discarded.</label>
       <button>Learn my tone</button></form>
@@ -624,9 +632,13 @@ function controlPanel(){
     <details ${pairing?'open':''}><summary>Twin matching · ${pairing?'On':'Off'}</summary>
       <p>Other opted-in members of shared circles can see your handle and matching interests. Saving new topics disables matching.</p>
       ${pairing?button('option','Stop sharing matches','unpair'):twin.profile&&!twin.profile.paused&&!twin.profile.expired?button('option','Allow matching for 7 days','pair'):'<small>Save active topics first.</small>'}
+      ${pairing?`<form id="formats"><p>Pick any formats you are open to. Only a mutually selected format is suggested in a two-way exchange. Uncheck all to clear.</p>
+        ${['Written feedback','15-minute chat','Pair session'].map(format=>`<label><input type="checkbox" name="choice" value="${format}" ${twin.intelligence.formats.includes(format)?'checked':''}> ${format}</label>`).join('')}
+        <button>Save formats</button></form>`:''}
       ${(twin.intelligence.exchanges||[]).map(x=>`<section class="permission">
         <strong>Exchange with @${esc(x.peer)} · ${esc(x.circle)}</strong>
         <p>You can offer ${esc(x.give.join(', '))}. They can offer ${esc(x.receive.join(', '))}.</p>
+        ${x.format?`<p>Shared preference · ${esc(x.format)}</p>`:''}
         ${button('exchange','Prepare a message',x.intro)}<small>Review in the follow-up form before approving.</small></section>`).join('')}
       ${partners.map(p=>`<p><b>@${esc(p.name)}</b> · ${esc(p.circle)} · ${esc(p.topics.join(', '))}</p>`).join('')}
     </details>
@@ -763,6 +775,9 @@ async function submit(form) {
   switch(form.id){
     case 'examples':
       await api('intelligence/style',{consent:!!data.consent,samples:data.samples.split('\n').map(s=>s.trim()).filter(Boolean)})
+      break
+    case 'formats':
+      await api('intelligence/formats',{choices:entries.filter(([name])=>name==='choice').map(([,v])=>v)},'PUT')
       break
     case 'plan':{
       const recipient=form.elements.intro.selectedOptions[0].textContent
@@ -966,7 +981,7 @@ async function act(action,id) {
       if((fields.first.value||fields.followup.value)&&!confirm('Replace the unsent plan?'))return
       fields.intro.value=id
       fields.first.value='Could we exchange feedback? I can help with '+pair.give[0]+' and would like help with '+pair.receive[0]+'.'
-      fields.followup.value='Would a short conversation this week work for you?'
+      fields.followup.value=pair.format?'Would this format work for you? '+pair.format:'Would a short conversation this week work for you?'
       form.closest('details').open=true
       fields.first.focus()
       return

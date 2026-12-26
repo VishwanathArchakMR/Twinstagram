@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/twin.yml', 'ops/model_check.py', 'ops/evaluate.py', 'twin_quality.py', 'ops/tune.py']
+    paths: ['.github/workflows/twin.yml', 'ops/model_check.py', 'ops/evaluate.py', 'twin_quality.py', 'ops/tune.py', 'intelligence.py', 'related.py']
 permissions:
   contents: read
 jobs:
