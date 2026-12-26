@@ -162,8 +162,12 @@ def exercise(browser):
     b.get_by_text("On-device help").click()
     b.click("#actions")
     assert "Questions" in b.inner_text("#summary")
+    # A browser model may stall during initial availability checks.
+    b.evaluate("""()=>Object.defineProperty(window,'LanguageModel',{
+        configurable:true,value:{availability:()=>new Promise(()=>{})}})""")
     b.click("#suggest")
     until(b,"document.querySelector('#message textarea').value.length>0")
+    assert b.input_value("#message textarea")=="Which part should I look at first?"
     b.fill("#findText","")
     for page in (a,b):
         page.get_by_text("Private text · experimental").click()

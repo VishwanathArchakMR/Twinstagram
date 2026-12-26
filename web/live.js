@@ -295,10 +295,29 @@ function mount(room,me,initial,api){
   }
   bind('actions',()=>{el('summary').textContent=brief(recent())||'No questions or plans found in recent text.'})
   async function localModel(provider,task){
-    if(!provider || await provider.availability()!=='available')return ''
-    const session=await provider.create()
-    try{return await task(session)}
-    finally{session.destroy()}
+    if(!provider)return ''
+    const controller=new AbortController(), requestKey=key
+    let deadline
+    const fallback=new Promise(resolve=>{
+      deadline=setTimeout(()=>{controller.abort();resolve('')},3000)
+    })
+    const expired=()=>closed||requestKey!==key||controller.signal.aborted
+    async function run(){
+      if(await provider.availability()!=='available'||expired())return ''
+      const session=await provider.create({signal:controller.signal})
+      let destroyed=false
+      const cancel=()=>{if(!destroyed){destroyed=true;session.destroy()}}
+      try{
+        if(expired())return ''
+        controller.signal.addEventListener('abort',cancel,{once:true})
+        return (await task(session))?.trim()||''
+      }finally{
+        controller.signal.removeEventListener('abort',cancel)
+        cancel()
+      }
+    }
+    try{return await Promise.race([run(),fallback])}
+    finally{clearTimeout(deadline)}
   }
   bind('recap',async()=>{
     const list=recent()
