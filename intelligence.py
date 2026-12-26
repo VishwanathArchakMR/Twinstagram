@@ -1,5 +1,7 @@
 """Local, permission-filtered retrieval and explicit Twin matching."""
 import json
+import os
+import database
 import math
 from collections import Counter
 from typing import Literal
@@ -178,12 +180,23 @@ def semantic_retrieve(db,user,cid,query):
             db.execute("""INSERT INTO semantic_cache VALUES(?,?,?) ON CONFLICT(memory)
                 DO UPDATE SET model=excluded.model,embedding=excluded.embedding""",
                 (card["id"],model,json.dumps(vectors[card["id"]])))
+        # Each user has at most 24 active cards. Exact cosine avoids approximate
+        # index misses when the eligible subset is small. Reuse the cache FK.
+        distances={}
+        if os.getenv("TWIN_PGVECTOR")=="1":
+            ensure(isinstance(db,database.Pg),503)
+            distances=dict((r[0],r[1]) for r in db.execute("""
+                SELECT v.memory,1-(CAST(v.embedding AS vector) <=> CAST(? AS vector))
+                FROM semantic_cache v JOIN memories m ON m.id=v.memory
+                WHERE v.model=? AND m.owner=? AND m.expires>unixepoch()
+                AND (m.scope IS NULL OR m.scope=?)""",(json.dumps(target),model,user,cid)))
+            ensure(set(distances)==set(vectors),409)
         lexical=vector(query)
         results=[]
         for card in latest:
             card.pop("embedding")
             exact=similarity(lexical,vector(card["detail"]))
-            cosine=sum(x*y for x,y in zip(target,vectors[card["id"]]))
+            cosine=distances[card["id"]] if distances else sum(x*y for x,y in zip(target,vectors[card["id"]]))
             if exact>0 or cosine>=.78:
                 results.append(dict(card,score=round(.45*exact+.55*max(0,cosine),4)))
         return sorted(results,key=lambda m:-m["score"])[:3]
