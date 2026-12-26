@@ -3,9 +3,16 @@ import unittest
 from unittest.mock import patch
 
 from starlette.websockets import WebSocketDisconnect
-from test_app import account
+from test_app import app, TestClient
 
 ORIGIN={"origin":"http://testserver"}
+
+
+def account(name):
+    # Model a separate network for chat participants, as in the mobile tests.
+    client=TestClient(app,headers={"X-Twin":"web"},client=("phase14",50014))
+    client.post("/api/auth/register",json={"name":name,"password":"example only 321"}).raise_for_status()
+    return client
 
 
 class Live(unittest.TestCase):
