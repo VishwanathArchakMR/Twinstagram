@@ -1,6 +1,8 @@
 """Live Ollama and pgvector rehearsal. Only operates on an isolated CI database."""
 import os
 import sys
+import time
+from unittest.mock import patch
 from pathlib import Path
 
 import psycopg
@@ -29,15 +31,20 @@ with database.connect("unused") as db:
         for name in ("alice","bob"):
             db.execute("""INSERT INTO memories(id,owner,kind,detail,expires)
                 VALUES(?,?,'Skill','Python coding',unixepoch()+600)""",(name,name))
-    for _ in range(2):
-        results=intelligence.semantic_retrieve(db,"alice","room","Python programming")
+    for expected in (2,1):
+        start=time.perf_counter()
+        with patch.object(related,"embed",wraps=related.embed) as requests:
+            results=intelligence.semantic_retrieve(db,"alice","room","Python programming")
+            assert requests.call_count==expected
+            print("Live retrieval calls",requests.call_count,"ms",round(1000*(time.perf_counter()-start),2))
         assert [card["id"] for card in results]==["alice"]
     assert db.execute("SELECT count(*) FROM semantic_cache").fetchone()[0]==1
     with db:
         db.execute("DELETE FROM memories WHERE owner='alice'")
     assert db.execute("SELECT count(*) FROM semantic_cache").fetchone()[0]==0
-notes=intelligence.Notes(consent=True,lines=["I can teach Python","I built a weather app"])
+notes=intelligence.Notes(consent=True,lines=["I can teach Python","I built a weather app","Learning languages is my ambition"])
 classified=intelligence.classify_notes(notes)
 print("Live constrained extraction",classified)
-assert all(set(row)=={"index","kind"} and row["index"] in (0,1) for row in classified)
+assert classified[:2]==[dict(index=0,kind="Skill"),dict(index=1,kind="Project")]
+assert all(set(row)=={"index","kind"} and row["index"] in (0,1,2) for row in classified)
 print("Live embedding, pgvector, cache, isolation and deletion passed")

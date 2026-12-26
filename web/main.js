@@ -564,6 +564,7 @@ function canvas() {
     <label>${tr('Message')}<textarea required name="body" maxlength="1200" placeholder="I need someone to review captions for my prototype."></textarea></label>
     <label><input name="assist" type="checkbox"> ${tr('Help me phrase it with Twin')}</label>
     ${photoInput()}${memoryOptions()}
+    ${!journal.paused?button('recall','Find my earlier posts')+'<div id="earlier" aria-live="polite"></div>':''}
     ${journal.cards.length&&!journal.paused?button('retrieve','Suggest relevant memories')+(home.embedding?button('semantic','Search with local embeddings'):'')+'<div id="retrieved" role="status"></div>':''}
     <button class="primary">${tr('Preview for')} ${esc(circle.title)}</button></form></article>
     <small>Suggestions pair requests and offers with the same topic. Your posts stay in this circle.</small></div>
@@ -908,6 +909,16 @@ async function act(action,id) {
       if(!confirm('Remove the project, its schedule and any published post?'))return
       await api('studio/'+id,undefined,'DELETE');break
     case 'viewStudio':resetFeed();pid=id;tab='Feed';break
+    case 'recall':{
+      const fields=$('compose').elements
+      const query=[fields.topic.value,fields.body.value].join(' ').trim()
+      if(!query)throw Error('Enter a topic or message to compare.')
+      if(!confirm('Compare this draft with up to 80 of your published requests, offers and updates in this circle? No model call or memory is created.'))return
+      const results=await api('intelligence/recall/'+circle.id,{query,consent:true})
+      $('earlier').innerHTML=results.map(p=>`<details><summary>${esc(p.topic)} · ${when(p.published)}</summary>
+        <p class="body">${esc(p.body)}</p></details>`).join('')||'No related posts in this circle.'
+      return
+    }
     case 'overlap':{
       const pairs=await api('intelligence/overlaps')
       const items=new Map(journal.cards.map(c=>[c.id,c]))

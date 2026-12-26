@@ -249,3 +249,29 @@ class Intelligence(unittest.TestCase):
         self.assertEqual(self.b.get(url).json(),[])
         self.assertEqual(len(self.a.get("/api/memory").json()["cards"]),3)
         self.a.delete("/api/memory")
+
+    def test_recall_history_privacy(self):
+        url="/api/intelligence/recall/"+self.cid
+        params=dict(query="Kannada",consent=True)
+        self.assertEqual(self.a.post(url,json=dict(params,consent=False)).status_code,403)
+        self.assertEqual(self.b.post(url,json=params).json(),[])
+        with sqlite3.connect(DB) as db:
+            db.execute("UPDATE posts SET published=unixepoch()-86400*150 WHERE circle=?",(self.cid,))
+        old=self.a.post(url,json=params).raise_for_status().json()
+        self.assertEqual(len(old),1)
+        self.assertEqual(old[0]["topic"],"Kannada")
+        self.a.put("/api/memory/settings",json=dict(tone="Neutral",paused=True)).raise_for_status()
+        self.assertEqual(self.a.post(url,json=params).status_code,409)
+        self.a.delete("/api/memory")
+
+    def test_mixed_note_routing(self):
+        from unittest.mock import patch
+        import os
+        import intelligence
+        data=intelligence.Notes(consent=True,lines=["I built a weather app","I can teach algebra","I know design"])
+        with patch.dict(os.environ,TWIN_MODEL="fixture"),patch("httpx.post") as model:
+            model.return_value.json.return_value={"response":'{"2":"Skill"}'}
+            result=intelligence.classify_notes(data)
+            self.assertEqual([x["kind"] for x in result],["Project","Skill","Skill"])
+            self.assertNotIn("weather",model.call_args.kwargs["json"]["prompt"])
+            self.assertNotIn("algebra",model.call_args.kwargs["json"]["prompt"])

@@ -31,7 +31,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 14 | Live embedding model verification | Pilot |
 | 15 | Production vector database and semantic retrieval | Partial |
 | 16 | Advanced personality and communication-style learning | Partial |
-| 17 | Long-term contextual understanding | Partial |
+| 17 | Long-term contextual understanding | Pilot |
 | 18 | Automatic memory extraction with consent | Pilot |
 | 19 | Intelligent memory consolidation and forgetting | Pilot |
 | 20 | Advanced personalized recommendations | Pilot |
@@ -43,7 +43,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 26 | Multilingual AI evaluation | Pilot |
 | 27 | Hallucination and factual accuracy evaluation | Pilot |
 | 28 | Prompt-injection resilience evaluation | Pilot |
-| 29 | AI inference cost and latency optimization | Partial |
+| 29 | AI inference cost and latency optimization | Pilot |
 
 ## 3. Social networking
 

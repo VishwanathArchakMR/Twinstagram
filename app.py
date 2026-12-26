@@ -505,6 +505,11 @@ def consolidate_memory(user: User,db: Db,review: memory.Selection|None=None):
     return memory.consolidate(db,user,review)
 
 
+@app.post("/api/intelligence/recall/{cid}")
+def recall_work(cid: str,data: intelligence.Recall,user: User,db: Db):
+    return intelligence.recall(db,user,cid,data)
+
+
 @app.get("/api/intelligence/overlaps")
 def overlap_review(user: User,db: Db):
     trust.ensure(not memory.settings(db,user)["paused"],409)
