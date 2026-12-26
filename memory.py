@@ -32,6 +32,7 @@ def settings(db, user):
 
 
 def purge(db):
+    db.execute("DELETE FROM twin_styles WHERE expires<=unixepoch()")
     db.execute("DELETE FROM memories WHERE expires<=unixepoch()")
     db.execute("DELETE FROM memory_events WHERE created<=unixepoch()-2592000")
 

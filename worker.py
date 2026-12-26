@@ -8,6 +8,7 @@ import discovery
 import automation
 import studio
 import sources
+import memory
 
 
 def enqueue(db, pid):
@@ -54,6 +55,8 @@ if __name__ == "__main__":
         with database.connect(path) as conn:
             if time.monotonic()-last>=30 or not last:
                 with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    memory.purge(conn)
                     conn.execute("""INSERT INTO pulse VALUES('worker',unixepoch())
                         ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")
                 last=time.monotonic()

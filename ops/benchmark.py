@@ -46,9 +46,13 @@ def sample(i):
     return f"Offering a Python and machine learning workshop for group {i+1}."
 
 
+engines={}
+
+
 def draft(i):
     body,engine=app.draft(app.Post(kind="Offer",topic="Study",body=sample(i),assist=True),"Neutral")
-    return engine=="Ollama" and body
+    engines[engine]=engines.get(engine,0)+1
+    return body
 
 
 project=dict(kind="Poster",title="Workshop",look="Lagoon",engine="Synthetic")
@@ -57,3 +61,4 @@ measure("JPEG poster",lambda i:studio_render.frame(project,sample(i),0,1))
 if args.live:
     measure("Ollama embeddings",lambda i:related.embed([sample(i)]))
     measure("Ollama draft",draft)
+    print(json.dumps(dict(draft_engines=engines)))

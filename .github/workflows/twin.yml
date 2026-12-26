@@ -43,6 +43,7 @@ jobs:
           TWIN_DATABASE_URL: postgresql://postgres:synthetic@127.0.0.1:5432/twin_check
           TWIN_PGVECTOR: '1'
       - run: python ops/evaluate.py --live
+      - run: python ops/benchmark.py --live --samples 8
   adapter:
     runs-on: ubuntu-latest
     timeout-minutes: 15

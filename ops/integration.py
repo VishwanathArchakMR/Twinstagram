@@ -133,7 +133,20 @@ def run():
         assert b.get("/api/chat/"+intro).json()[-1]["body"]=="Tomorrow"
         assert not a.get("/api/intelligence").raise_for_status().json()["grants"]
         assert a.post("/api/intelligence/search/"+cid,json={"query":"Translation"}).raise_for_status().json()
-        print("PostgreSQL Twin retrieval and once-only automation passed")
+        a.post("/api/intelligence/style",json=dict(samples=["Thanks!","Hi!"],consent=True)).raise_for_status()
+        assert a.get("/api/intelligence").json()["style"]["brevity"]=="brief"
+        gid=a.post("/api/intelligence/plan",json=dict(intro=intro,first="Start",followup="Still there?",
+            wait=5,approve=True)).raise_for_status().json()["id"]
+        with database.connect(None) as db:
+            assert worker.automation.process(db)
+        b.post("/api/chat/"+intro,json={"body":"Seen"}).raise_for_status()
+        with database.connect(None) as db:
+            with db:
+                db.execute("UPDATE twin_tasks SET due=0 WHERE permission=?",(gid,))
+            assert worker.automation.process(db)
+        assert not a.get("/api/intelligence").json()["grants"]
+        assert b.get("/api/chat/"+intro).json()[-1]["body"]=="Seen"
+        print("PostgreSQL Twin retrieval, style and conditional actions passed")
         brief=dict(title="Illustration",brief="Join us",alt="Green landscape",
                    kind="Poster",look="Lagoon",circle=cid,rights=True)
         key=a.post("/api/studio/brief",json=brief).raise_for_status().json()["id"]

@@ -23,24 +23,26 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 2. AI Twin intelligence
 
+[Phase 12 pilot scope and evidence](ops/TWIN.md). The model checks use synthetic inputs on disposable runners. The trained classifier stays offline.
+
 | ID | Work | Status |
 |---:|---|---|
-| 13 | Live LLM integration and verification | Partial |
-| 14 | Live embedding model verification | Partial |
+| 13 | Live LLM integration and verification | Pilot |
+| 14 | Live embedding model verification | Pilot |
 | 15 | Production vector database and semantic retrieval | Partial |
 | 16 | Advanced personality and communication-style learning | Partial |
 | 17 | Long-term contextual understanding | Partial |
-| 18 | Automatic memory extraction with consent | Partial |
-| 19 | Intelligent memory consolidation and forgetting | Partial |
-| 20 | Advanced personalized recommendations | Partial |
+| 18 | Automatic memory extraction with consent | Pilot |
+| 19 | Intelligent memory consolidation and forgetting | Pilot |
+| 20 | Advanced personalized recommendations | Pilot |
 | 21 | Autonomous opportunity discovery beyond private circles | Partial |
-| 22 | Multi-step autonomous task execution | Partial |
+| 22 | Multi-step autonomous task execution | Pilot |
 | 23 | Advanced Twin-to-Twin communication | Partial |
-| 24 | Context-aware automatic replies | Partial |
-| 25 | Custom model fine-tuning | External |
-| 26 | Multilingual AI evaluation | Partial |
-| 27 | Hallucination and factual accuracy evaluation | Partial |
-| 28 | Prompt-injection resilience evaluation | Partial |
+| 24 | Context-aware automatic replies | Pilot |
+| 25 | Custom model fine-tuning | Pilot |
+| 26 | Multilingual AI evaluation | Pilot |
+| 27 | Hallucination and factual accuracy evaluation | Pilot |
+| 28 | Prompt-injection resilience evaluation | Pilot |
 | 29 | AI inference cost and latency optimization | Partial |
 
 ## 3. Social networking

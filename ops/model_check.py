@@ -36,4 +36,8 @@ with database.connect("unused") as db:
     with db:
         db.execute("DELETE FROM memories WHERE owner='alice'")
     assert db.execute("SELECT count(*) FROM semantic_cache").fetchone()[0]==0
+notes=intelligence.Notes(consent=True,lines=["I can teach Python","I built a weather app"])
+classified=intelligence.classify_notes(notes)
+print("Live constrained extraction",classified)
+assert all(set(row)=={"index","kind"} and row["index"] in (0,1) for row in classified)
 print("Live embedding, pgvector, cache, isolation and deletion passed")

@@ -502,9 +502,10 @@ function memoryView() {
     <p>${tr('Save what matters. Choose exactly which details to share in each post.')}</p></div>
     <div class="grid"><div>
     ${selected?'':`<article><details><summary>Find memories in my notes</summary>
-      <p>Paste your own notes. Suggestions stay in this browser until you review and save one.</p>
+      <p>Paste your own notes. Find suggestions runs in this browser. Optional model classification sends only the lines you confirm to the server’s local model. Review each suggestion before saving.</p>
       <label>Notes<textarea id="notes" maxlength="6000"></textarea></label>
-      ${button('extract','Find suggestions')}<div id="suggestions"></div></details></article>`}
+      ${button('extract','Find suggestions')}
+      ${home.generation&&!journal.paused?button('modelNotes','Classify lines with local AI'):''}<div id="suggestions"></div></details></article>`}
     <article><h2>${selected?'Edit memory':'New memory'}</h2>
       <form id="card">
       <label>${tr('Category')} <select name="kind">${options(['Goal','Skill','Project'],selected?.kind)}</select></label>
@@ -523,6 +524,8 @@ function memoryView() {
       <button>${tr('Save preferences')}</button></form></article>
     </div><div>
       <h2>${tr('Saved details')}</h2>${duplicateCards().length?button('consolidate','Review duplicates · '+duplicateCards().length):''}
+      ${journal.cards.length>1&&!journal.paused?`<article>${button('overlap','Review similar details')}
+        <div id="overlaps" role="status"></div></article>`:''}
       ${journal.cards.length?`<article>
         <label>Search saved details<input id="cardSearch" type="search" autocomplete="off" maxlength="180"></label>
         <label>Category<select id="cardKind"><option value="">All categories</option>${options(['Goal','Skill','Project'])}</select></label>
@@ -579,12 +582,15 @@ function controlPanel(){
   const label=i=>'@'+(i.author===home.name?i.guest:i.author)+' · '+i.topic
   return `<article class="automation">
     <h2>Twin controls</h2>
+    ${twin.profile&&!twin.profile.paused&&!twin.profile.expired?`<details><summary>Opportunity shortlist</summary>
+      <p>Compare your active topics and career skills with circle roles. All-circle searches also include your current job watch. This stays on the server and sends no applications.</p>
+      ${button('rankRoles','Find opportunities')}<div id="rankedRoles" aria-live="polite"></div></details>`:''}
     <div class="row"><span class="tag">${grants.length} active permissions</span>
     ${grants.length?button('stopGrant','Stop all messages','all')+button('runGrant','Run next due task'):''}</div>
     ${grants.map(g=>`<section class="permission">
       <strong>${esc(label(chats.find(i=>i.id===g.intro)||{author:'Unavailable',topic:''}))}</strong>
-      <p>${g.mode==='once'?'One scheduled message':'Reply to “'+esc(g.phrase)+'”'} · ${g.remaining} left · ${g.pending} queued</p>
-      <p class="body">${esc(g.reply)}</p><small>Expires ${when(g.expires)} · ${esc(g.id.slice(0,7))}</small>
+      <p>${g.mode==='plan'?'Follow up after '+esc(g.phrase)+' quiet minutes':g.mode==='once'?'One scheduled message':(g.mode==='context'?'Latest question':'Exact reply')+' · '+esc(g.phrase)} · ${g.remaining} left · ${g.pending} queued</p>
+      <p class="body">${g.steps?g.steps.slice(2-g.remaining).map(esc).join('<br>'):esc(g.reply)}</p><small>Expires ${when(g.expires)} · ${esc(g.id.slice(0,7))}</small>
       ${button('stopGrant','Revoke',g.id)}</section>`).join('')}
     <details><summary>Authorize a message</summary>
       <p>Only standard direct chats are eligible. Messages are readable by the server. The worker runs approved tasks while you are away.</p>
@@ -592,22 +598,35 @@ function controlPanel(){
       <label>Recipient and conversation<select required name="intro"><option value="">Choose a chat</option>
       ${chats.map(i=>`<option value="${esc(i.id)}">${esc(label(i))}</option>`).join('')}</select></label>
       <label>Exact incoming text for automatic replies<input maxlength="80" name="phrase"></label>
-      <small>Leave blank to send one scheduled message. A reply requires an exact match.</small>
+      <small>Leave blank to send one scheduled message. Replies normally require an exact match.</small>
+      <label><input type="checkbox" name="context"> Answer only if this is still the latest message. Ignore case and spacing.</label>
       <label>Exact message to send<textarea name="reply" required maxlength="400"></textarea></label>
       <label>Delay in minutes for one scheduled message<input type="number" name="delay" required value="0" min="0" max="1439"></label>
       <label>Maximum sends, 1 for scheduled messages<input type="number" name="limit" required value="1" min="1" max="3"></label>
       <label>Expires in minutes<input type="number" name="minutes" required min="1" max="1440" value="60"></label>
       <button class="primary">Review permission</button></form>`:'<p>Accept an introduction in Inbox first.</p>'}
     </details>
+    ${chats.length?`<details><summary>Plan a follow-up</summary>
+      <p>Approve both messages. The worker stops if either person sends anything else after approval. Only standard chat is supported. The plan expires 30 minutes after the planned delay.</p>
+      <form id="plan"><label>Accepted conversation<select required name="intro"><option value="">Choose a chat</option>
+      ${chats.map(i=>`<option value="${esc(i.id)}">${esc(label(i))}</option>`).join('')}</select></label>
+      <label>First message<textarea required name="first" maxlength="400"></textarea></label>
+      <label>Follow-up if quiet<textarea required name="followup" maxlength="400"></textarea></label>
+      <label>Wait in minutes<input type="number" min="5" max="720" value="60" required name="wait"></label>
+      <button>Review both messages</button></form></details>`:''}
     <details><summary>Writing style · ${style?esc(style.tone):'Off'}</summary>
-      ${style?`<p>Using ${style.samples} examples until ${when(style.expires)}. This overrides your manual tone on assisted drafts.</p>${button('option','Forget learned tone','forget-style')}`:''}
+      ${style?`<p>Using ${style.samples} examples · ${esc(style.brevity)} sentences · ${esc(style.expression)} punctuation until ${when(style.expires)}. This overrides your manual tone on assisted drafts.</p>${button('option','Forget learned tone','forget-style')}`:''}
       <form id="examples"><label>Paste 2–8 examples of your own writing, one per line<textarea name="samples" required maxlength="4008"></textarea></label>
-      <label><input type="checkbox" name="consent" required> Use these examples to infer my tone for 30 days. Only the tone and example count are retained.</label>
+      <label><input type="checkbox" name="consent" required> Use these examples to infer my tone for 30 days. Store tone, length and punctuation preferences with the example count. Your examples are discarded.</label>
       <button>Learn my tone</button></form>
     </details>
     <details ${pairing?'open':''}><summary>Twin matching · ${pairing?'On':'Off'}</summary>
       <p>Other opted-in members of shared circles can see your handle and matching interests. Saving new topics disables matching.</p>
       ${pairing?button('option','Stop sharing matches','unpair'):twin.profile&&!twin.profile.paused&&!twin.profile.expired?button('option','Allow matching for 7 days','pair'):'<small>Save active topics first.</small>'}
+      ${(twin.intelligence.exchanges||[]).map(x=>`<section class="permission">
+        <strong>Exchange with @${esc(x.peer)} · ${esc(x.circle)}</strong>
+        <p>You can offer ${esc(x.give.join(', '))}. They can offer ${esc(x.receive.join(', '))}.</p>
+        ${button('exchange','Prepare a message',x.intro)}<small>Review in the follow-up form before approving.</small></section>`).join('')}
       ${partners.map(p=>`<p><b>@${esc(p.name)}</b> · ${esc(p.circle)} · ${esc(p.topics.join(', '))}</p>`).join('')}
     </details>
     <details><summary>Action history</summary>${receipts.map(r=>`<p><small>${when(r.created)} · ${esc(r.permission.slice(0,7))}</small> ${esc(r.action)} ${r.message_seq?'#'+r.message_seq:''}</p>`).join('')||'No actions yet.'}</details>
@@ -744,11 +763,19 @@ async function submit(form) {
     case 'examples':
       await api('intelligence/style',{consent:!!data.consent,samples:data.samples.split('\n').map(s=>s.trim()).filter(Boolean)})
       break
+    case 'plan':{
+      const recipient=form.elements.intro.selectedOptions[0].textContent
+      if(!confirm([recipient,'Send when the worker runs',data.first.trim(),'If quiet for '+data.wait+' minutes',data.followup.trim(),'Approve both messages?'].join('\n')))return
+      await api('intelligence/plan',{...data,approve:true,wait:Number(data.wait)})
+      break
+    }
     case 'grant':{
-      const mode=data.phrase.trim()?'reply':'once'
+      if(data.context&&!data.phrase.trim())throw Error('Enter the question to match.')
+      const mode=data.context?'context':data.phrase.trim()?'reply':'once'
+      delete data.context
       const recipient=form.elements.intro.selectedOptions[0].textContent
       const scope=mode==='once'?'Send once after '+data.delay+' min':'Reply up to '+data.limit+' times to “'+data.phrase.trim()+'”'
-      if(!confirm([recipient,scope,'Expires in '+data.minutes+' min','Send this exact text?',data.reply.trim()].join('\n')))return
+      if(!confirm([recipient,mode==='context'?scope+' (latest only, case and spacing ignored)':scope,'Expires in '+data.minutes+' min','Send this exact text?',data.reply.trim()].join('\n')))return
       await api('intelligence/grants',{...data,mode,approve:true,limit:+data.limit,delay:+data.delay,minutes:+data.minutes})
       break
     }
@@ -817,15 +844,26 @@ async function submit(form) {
 }
 async function act(action,id) {
   switch(action){
-    case 'extract':{
+    case 'modelNotes':case 'extract':{
       const normalize=s=>s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
       const seen=new Set(journal.cards.map(c=>normalize(c.detail)))
       const choices=$('suggestions')
       choices.replaceChildren()
-      for(const line of $('notes').value.split(/(?:[\r\n]+|[.!?।]+(?=\s|$))/u)){
+      const input=$('notes').value
+      const useModel=action==='modelNotes'
+      const lines=input.split(useModel?/[\r\n]+/u:/(?:[\r\n]+|[.!?।]+(?=\s|$))/u).map(line=>line.trim()).filter(Boolean)
+      const labels=new Map()
+      if(useModel){
+        if(!lines.length||lines.length>8||lines.some(line=>line.length>180))throw Error('Enter 1–8 lines of up to 180 characters.')
+        if(!confirm('Send these '+lines.length+' lines for local AI classification? Avoid sensitive details. Nothing will be saved automatically.'))return
+        const results=await api('intelligence/notes',{consent:true,lines})
+        if(input!==$('notes').value)throw Error('Notes changed. Try again.')
+        for(const r of results)labels.set(r.index,r.kind)
+      }
+      for(const [i,line] of lines.entries()){
         const detail=line.trim()
         if(!detail||detail.length>180||seen.has(normalize(detail)))continue
-        const kind=/\b(?:goals?|want to|plan to|aim to)\b|ಲಕ್ಷ್ಯ|ಗುರಿ|लक्ष्य|चाहता हूँ|चाहती हूँ/i.test(detail)?'Goal':
+        const kind=useModel?labels.get(i):/\b(?:goals?|want to|plan to|aim to)\b|ಲಕ್ಷ್ಯ|ಗುರಿ|लक्ष्य|चाहता हूँ|चाहती हूँ/i.test(detail)?'Goal':
           /\b(?:projects?|building|built|developed)\b|ಯೋಜನೆ|ನಿರ್ಮಿಸಿದ|परियोजना|प्रोजेक्ट/i.test(detail)?'Project':
           /\b(?:skills?|know|proficient|experienced in)\b|ಕೌಶಲ|ಬಲ್ಲೆ|कौशल|सीखा/i.test(detail)?'Skill':null
         if(!kind)continue
@@ -870,6 +908,14 @@ async function act(action,id) {
       if(!confirm('Remove the project, its schedule and any published post?'))return
       await api('studio/'+id,undefined,'DELETE');break
     case 'viewStudio':resetFeed();pid=id;tab='Feed';break
+    case 'overlap':{
+      const pairs=await api('intelligence/overlaps')
+      const items=new Map(journal.cards.map(c=>[c.id,c]))
+      $('overlaps').innerHTML=pairs.filter(p=>items.has(p.a)&&items.has(p.b)).map(p=>
+        `<section><small>Similar wording · review differences before editing</small>${[p.a,p.b].map(k=>
+          `<p>${esc(items.get(k).detail)} ${button('editCard','Edit',k)}</p>`).join('')}</section>`).join('')||'No close matches in the same category and circle.'
+      return
+    }
     case 'consolidate':{
       const copies=duplicateCards()
       const list=copies.map(c=>c.kind+' · '+c.detail+' · Linked drafts '+c.pending).join('\n')
@@ -894,6 +940,24 @@ async function act(action,id) {
       field.checked=true
       field.closest('details').open=true
       $('compose').elements.assist.checked=true
+      return
+    }
+    case 'rankRoles':{
+      const roles=await api('intelligence/opportunities',{})
+      $('rankedRoles').innerHTML=roles.map(r=>`<p><a target="_blank" rel="noopener noreferrer" href="${esc(r.link)}">${esc(r.title)}</a> · ${esc(r.company)}<br><small>Matched ${esc(r.reasons.join(', '))}</small></p>`).join('')||'No current matches.'
+      return
+    }
+    case 'exchange':{
+      const pair=twin.intelligence.exchanges.find(x=>x.intro===id)
+      const form=$('plan')
+      if(!pair||!form)throw Error('Refresh your matches.')
+      const fields=form.elements
+      if((fields.first.value||fields.followup.value)&&!confirm('Replace the unsent plan?'))return
+      fields.intro.value=id
+      fields.first.value='Could we exchange feedback? I can help with '+pair.give[0]+' and would like help with '+pair.receive[0]+'.'
+      fields.followup.value='Would a short conversation this week work for you?'
+      form.closest('details').open=true
+      fields.first.focus()
       return
     }
     case 'option':await api('intelligence/options/'+id,{});break

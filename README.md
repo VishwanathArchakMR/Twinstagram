@@ -15,7 +15,7 @@ Use SQLite for local development or PostgreSQL, Redis and the alert worker for s
 5. Search locally by category, detail or circle. Filter for the next seven days to renew an active detail for 30 days from today. Renewal preserves the draft links. Check the linked draft counts before forgetting several details together. Filtering out a selected card removes it from the selection. Review duplicates keeps the earliest expiry for each exact match within a category and scope.
 6. Export your dashboard as JSON or clear memories, learned tone, preferences and memory history. History contains action names and times for up to 25 actions over 30 days. Published posts and previously exported copies or backups are separate. Remove a published post using Canvas if needed.
 
-Memory is explicit. The app does not learn a style or extract personal facts from chat. SQLite files and exports contain plaintext. Keep them private, use test data, and do not commit them. Login and registration share a local limit of 30 attempts per client IP per minute. Shared Redis mode also limits authenticated API requests.
+Memory is explicit. The app does not learn a style or extract personal facts from chat. Opt-in note classification sends selected lines to the configured model. SQLite files and exports contain plaintext. Keep them private, use test data, and do not commit them. Login and registration share a local limit of 30 attempts per client IP per minute. Shared Redis mode also limits authenticated API requests.
 
 ### Upgrade and recovery
 
@@ -140,19 +140,23 @@ Web Push is opt-in and requires HTTPS or localhost. Configure TWIN_VAPID_PUBLIC 
 
 Run `python check.py` and `CHROMIUM=/path/to/chrome python ops/live_check.py` with Playwright installed. The latter uses disposable accounts, virtual media devices and a network interface that permits WebRTC. Verify real push delivery, relay connectivity and cross-device media on staging before rollout.
 
+## Phase 12 · AI Twin pilot
+
+See [model evidence, setup and limitations](ops/TWIN.md). Use **Twin → Opportunity shortlist** to rank current opportunities. **Twin → Plan a follow-up** supports two approved messages in an accepted direct chat. **Memory → Review similar details** compares only cards with a matching category and audience. Optional AI note classification suggests categories for review.
+
 ## Phase 6 · Twin controls
 
 **Find context.** Save a skill, goal or project in Memory. On Canvas, enter a topic and choose **Suggest relevant memories**. Search ranks at most 24 active, eligible cards by cosine similarity using stored term and multilingual concept vectors. The first search builds the sparse index. Removing a memory also removes its vector. Choose **Include** on up to three results. Review the exact facts before publishing.
 
 **Optional model grounding.** With TWIN_MODEL configured on the local Ollama server, a separate per-draft checkbox lets the model read only the selected facts. Unchecked drafts keep those details out of the prompt. The server appends selected facts verbatim, rechecks memory consent before storing the draft and checks eligibility again before publishing. Treat model output as a draft requiring human review. Generation and semantic lookup share a limit of ten model requests per account per minute. Generation requests allow 384 output tokens, a 4096-token context and a 15-second timeout. Semantic lookup limits a batch to 80 labels, 3360 characters and a 12-second timeout. These usage limits do not measure actual hardware costs.
 
-**Writing style.** Under Twin controls, submit two to eight examples of your own writing and check the consent box. A heuristic classifies the tone from words, punctuation and sentence length. Only the tone, example count and expiry are saved. The inferred tone takes priority on assisted drafts for 30 days unless you forget it or pause memory. No training uses chat history. Kannada and Hindi fallback templates have fixed endings.
+**Writing style.** Under Twin controls, submit two to eight examples of your own writing and check the consent box. A heuristic classifies the tone from words, punctuation and sentence length. The service saves tone, example count, length and punctuation categories, and expiry. The inferred tone takes priority on assisted drafts for 30 days unless you forget it or pause memory. No training uses chat history. Kannada and Hindi fallback templates have fixed endings.
 
 **Find opportunities.** Enable alerts to monitor matching requests, offers and future events. Opt into Twin matching separately for seven days. Both members must opt in, have active topics, share an eligible circle and have complementary interests. Each sees the other handle, a shared circle and the matching topics in their own wording. Editing your topics cancels your sharing permission. Blocking prevents matching.
 
 **Approve a task.** Under Twin controls, choose one accepted direct conversation, enter exact outgoing text and review the confirmation. Leave the trigger empty to schedule one send. Otherwise an exact incoming standard text message can queue a reply. No model generates the outgoing message. Group chats, protected messages, attachments and automated replies cannot trigger another rule. These standard replies are server-readable.
 
-- Each permission lasts up to 24 hours and allows at most three replies or one scheduled send. Each account may hold five active permissions with one per chat.
+- Each permission lasts up to 24 hours and allows at most three replies, one scheduled send or one conditional two-message plan. Each account may hold five active permissions with one per chat.
 - Run `python worker.py` against the same database as the API for unattended execution. Compose includes this worker. **Run next due task** processes one due task for your own account manually.
 - **Revoke** cancels one permission. **Stop all messages** cancels all pending permissions. Pause and forget also revoke messaging permissions. A committed send cannot be recalled. Review the latest 20 receipt entries in **Action history**.
 - Migration preserves receipts but leaves active permissions, queued tasks and pairing consent behind. Stop the old worker before cutover. Obtain fresh permission on the destination.
