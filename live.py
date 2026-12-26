@@ -8,13 +8,14 @@ import secrets
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
+from typing import Literal
+from pydantic import BaseModel, Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 
 import database
 import runtime
 import scanning
-from trust import ensure, rows
+from trust import ensure, rows, audit
 
 
 class Entry(BaseModel):
@@ -38,10 +39,13 @@ def audience(db,room,user):
     return [pair[0] if pair[1]==user else pair[1]]
 
 
-def history(db,room,user,after=None):
+def history(db,room,user,after=None,before=None):
     audience(db,room,user)
     sql="""SELECT seq,author,body,created,filename,mime,nonce FROM live_messages WHERE room=?
         AND NOT EXISTS(SELECT 1 FROM excluded WHERE owner=? AND target=author)"""
+    if before is not None:
+        ensure(after is None and 0<before<2**63,422)
+        return rows(db,sql+" AND seq<? ORDER BY seq DESC LIMIT 100",room,user,before)[::-1]
     if after is not None:
         return rows(db,sql+" AND seq>? ORDER BY seq LIMIT 100",room,user,after)
     recent=rows(db,sql+" ORDER BY seq DESC LIMIT 100",room,user)[::-1]
@@ -87,7 +91,7 @@ def send(db,room,user,data,background):
     return {"seq":seq}
 
 
-def update(db,room,user,action,value):
+def update(db,room,user,action,value,background=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         audience(db,room,user)
@@ -100,10 +104,15 @@ def update(db,room,user,action,value):
             ensure(isinstance(signal,dict) and signal.get("type") in ("offer","answer","end")
                    and isinstance(signal.get("id"),str) and re.fullmatch("[a-zA-Z0-9_-]{8,64}",signal["id"]),422)
             db.execute("DELETE FROM call_signals WHERE expires<=unixepoch()")
-            if signal["type"]=="end":
+            if signal["type"]=="offer" and background and (push_key() or os.getenv("TWIN_EXPO_ACCESS_TOKEN")):
+                ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Rang contact'
+                    AND created>unixepoch()-300""",(user,)).fetchone()[0]<5,429)
+                audit(db,user,"Rang contact")
+                background.add_task(notify,room,user,"call")
+            if signal["type"] in ("end","answer"):
                 db.execute("DELETE FROM call_signals WHERE intro=? AND call_id=?",(room,signal["id"]))
             ensure(db.execute("SELECT count(*) FROM call_signals WHERE intro=? AND author=?",(room,user)).fetchone()[0]<12,429)
-            db.execute("INSERT INTO call_signals VALUES(?,?,?,?,?,unixepoch()+40)",(secrets.token_urlsafe(18),signal["id"],room,user,value))
+            db.execute("INSERT INTO call_signals VALUES(?,?,?,?,?,unixepoch()+40)",(secrets.token_urlsafe(18),signal["id"],room,user,json.dumps(signal,separators=(",",":"))))
         else:
             db.execute("INSERT OR IGNORE INTO chat_presence(room,owner) VALUES(?,?)",(room,user))
             if action=="typing":
@@ -113,7 +122,7 @@ def update(db,room,user,action,value):
             else:
                 ensure(re.fullmatch("[0-9]{1,18}",value),422)
                 seq=int(value)
-                ensure(db.execute("SELECT 1 FROM live_messages WHERE room=? AND seq=?",(room,seq)).fetchone())
+                ensure(db.execute("SELECT 1 FROM live_messages WHERE room=? AND seq=? AND NOT EXISTS(SELECT 1 FROM excluded WHERE owner=? AND target=author)",(room,seq,user)).fetchone())
                 db.execute("UPDATE chat_presence SET seen=? WHERE room=? AND owner=? AND seen<?",(seq,room,user,seq))
     return {}
 
@@ -128,7 +137,10 @@ def snapshot(path,token,room,after,expected):
             WHERE room=? AND owner<>? AND (typing_until>unixepoch() OR seen>0)
             AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=chat_presence.owner)""",room,expected,expected)
         signals=rows(db,"SELECT id,body FROM call_signals WHERE intro=? AND author<>? AND expires>unixepoch() ORDER BY expires,id",room,expected)
-        return dict(messages=batch,presence=presence,signals=signals)
+        event=dict(messages=batch,presence=presence,signals=signals)
+        if room.startswith("g."):
+            event["conference"]=call_state(db,room[2:],expected)
+        return event
 
 
 async def stream(socket: WebSocket,path,token,room,after,expected):
@@ -176,7 +188,7 @@ def subscribe(db,token,info):
     return {}
 
 
-def notify(room,user):
+def notify(room,user,event="new"):
     from pywebpush import webpush
     with database.connect(os.getenv("TWIN_DB","twinstagram.sqlite")) as db:
         try:
@@ -194,7 +206,7 @@ def notify(room,user):
             try:
                 result=httpx.post("https://exp.host/--/api/v2/push/send",
                     headers={"Authorization":"Bearer "+secret},timeout=4,trust_env=False,
-                    json=[dict(to=address,title="Twinstagram",body="New activity",ttl=60)
+                    json=[dict(to=address,title="Twinstagram",body="Incoming call" if event=="call" else "New activity",ttl=30 if event=="call" else 60)
                           for address in native[start:start+100]])
                 result.raise_for_status()
                 if any(t.get("status")!="ok" for t in result.json()["data"]):
@@ -203,9 +215,9 @@ def notify(room,user):
                 print("Native notification request failed",flush=True)
     for d in devices:
         try:
-            webpush({"endpoint":d["endpoint"],"keys":json.loads(d["keys_json"])},data="new",
+            webpush({"endpoint":d["endpoint"],"keys":json.loads(d["keys_json"])},data=event,
                     vapid_private_key=os.environ["TWIN_VAPID_PRIVATE"],
-                    vapid_claims={"sub":os.environ["TWIN_VAPID_CONTACT"]},ttl=60,timeout=4)
+                    vapid_claims={"sub":os.environ["TWIN_VAPID_CONTACT"]},ttl=30 if event=="call" else 60,timeout=4)
         except Exception:
             # Do not log endpoints, key material or subscription data.
             continue
@@ -244,3 +256,57 @@ async def orbit_stream(socket,path,token,cid,account):
         await socket.close(code=4403)
     except (WebSocketDisconnect,OSError):
         pass
+
+
+class CallEvent(BaseModel):
+    action: Literal["join","heartbeat","leave","offer","answer"]
+    seat: str=Field(default="",max_length=48)
+    target: str=Field(default="",max_length=48)
+    video: StrictBool=False
+    sdp: str=Field(default="",max_length=48000,pattern=r"^[^\x00]*$")
+
+
+def conference(db,cid,user,data,background):
+    room="g."+cid
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        peers=audience(db,room,user)
+        db.execute("DELETE FROM call_seats WHERE expires<=unixepoch()")
+        db.execute("DELETE FROM call_links WHERE expires<=unixepoch()")
+        seats={r["id"]:r["owner"] for r in rows(db,"SELECT id,owner FROM call_seats WHERE circle=?",cid)}
+        if data.action=="join":
+            ensure(user not in seats.values() and len(seats)<4,409)
+            ensure(all(name in peers for name in seats.values()),403)
+            seat=secrets.token_urlsafe(18)
+            db.execute("INSERT INTO call_seats VALUES(?,?,?,?,unixepoch()+30)",(seat,cid,user,int(data.video)))
+            if not seats and (push_key() or os.getenv("TWIN_EXPO_ACCESS_TOKEN")):
+                # Only the first participant rings the circle. Bound repeated joins.
+                ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Rang circle'
+                    AND created>unixepoch()-300""",(user,)).fetchone()[0]<3,429)
+                audit(db,user,"Rang circle")
+                background.add_task(notify,room,user,"call")
+            return {"seat":seat}
+        ensure(seats.get(data.seat)==user,409)
+        if data.action=="leave":
+            db.execute("DELETE FROM call_seats WHERE id=?",(data.seat,))
+        elif data.action=="heartbeat":
+            db.execute("UPDATE call_seats SET expires=unixepoch()+30 WHERE id=?",(data.seat,))
+        else:
+            ensure(seats.get(data.target) in peers,403)
+            ensure(data.sdp and (data.seat<data.target)==(data.action=="offer"),422)
+            if data.action=="answer":
+                ensure(db.execute("SELECT 1 FROM call_links WHERE sender=? AND recipient=?",
+                                  (data.target,data.seat)).fetchone(),409)
+            db.execute("INSERT OR IGNORE INTO call_links VALUES(?,?,?,?,unixepoch()+40)",
+                       (data.seat,data.target,data.action,data.sdp))
+    return {}
+
+
+def call_state(db,cid,user):
+    seats=rows(db,"""SELECT id,owner,video FROM call_seats WHERE circle=? AND expires>unixepoch()
+        AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=call_seats.owner)
+        ORDER BY id""",cid,user)
+    mine=next((s["id"] for s in seats if s["owner"]==user),None)
+    links=rows(db,"""SELECT sender,kind,sdp FROM call_links WHERE recipient=?
+        AND expires>unixepoch() ORDER BY sender""",mine) if mine else []
+    return dict(seats=seats,links=[r for r in links if any(s["id"]==r["sender"] for s in seats)])

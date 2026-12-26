@@ -71,4 +71,65 @@ class Live(unittest.TestCase):
             self.host.post(self.path,json={"body":"secret"}).raise_for_status()
             delivery.assert_called_once()
             self.assertEqual(delivery.call_args.kwargs["data"],"new")
+            delivery.reset_mock()
+            self.host.post("/api/conference/"+self.cid,json=dict(action="join")).raise_for_status()
+            delivery.assert_called_once()
+            self.assertEqual(delivery.call_args.kwargs["data"],"call")
+            self.assertEqual(delivery.call_args.kwargs["ttl"],30)
             self.guest.delete("/api/push").raise_for_status()
+
+    def test_earlier_messages(self):
+        ids=[self.host.post(self.path,json=dict(body=str(i))).json()["seq"] for i in range(4)]
+        batch=self.guest.get(self.path,params=dict(before=ids[2])).json()
+        self.assertEqual([r["seq"] for r in batch],ids[:2])
+        self.assertEqual(self.guest.get(self.path+"?before=3&after=1").status_code,422)
+        self.assertEqual(self.guest.get(self.path+"?before=-1").status_code,422)
+
+    def test_private_signaling(self):
+        path="/api/conference/"+self.cid
+        outsider=account("listener14")
+        self.assertEqual(outsider.post(path,json={"action":"join"}).status_code,404)
+        users={client.post(path,json={"action":"join"}).raise_for_status().json()["seat"]:client
+               for client in (self.host,self.guest)}
+        a,b=sorted(users)
+        offer=dict(action="offer",seat=a,target=b,sdp="example")
+        self.assertEqual(users[b].post(path,json=offer).status_code,409)
+        self.assertEqual(users[a].post(path,json=dict(offer,target="missing")).status_code,403)
+        users[a].post(path,json=offer).raise_for_status()
+        for seat,client in users.items():
+            name="hostfive" if client==self.host else "guestfive"
+            with client.websocket_connect("/api/live/"+self.room+"?account="+name,headers=ORIGIN) as ws:
+                state=ws.receive_json()["conference"]
+                self.assertEqual(len(state["seats"]),2)
+                self.assertEqual(len(state["links"]),int(seat==b))
+        self.host.delete("/api/circles/"+self.cid+"/members/guestfive").raise_for_status()
+        self.assertEqual(self.guest.post(path,json={"action":"join"}).status_code,404)
+        with self.host.websocket_connect("/api/live/"+self.room+"?account=hostfive",headers=ORIGIN) as ws:
+            state=ws.receive_json()["conference"]
+            self.assertEqual(len(state["seats"]),1)
+            self.assertEqual(state["links"],[])
+
+    def test_group_block(self):
+        path="/api/conference/"+self.cid
+        for person in (self.host,self.guest):
+            person.post(path,json=dict(action="join")).raise_for_status()
+        self.guest.post("/api/safety/block/hostfive").raise_for_status()
+        try:
+            self.assertEqual(self.guest.post(path,json={"action":"join"}).status_code,403)
+            with self.guest.websocket_connect(self.ws,headers=ORIGIN) as ws:
+                self.assertEqual(ws.receive_json()["conference"],{"links":[],"seats":[]})
+        finally:
+            self.guest.post("/api/safety/unblock/hostfive").raise_for_status()
+
+    def test_call_limit_and_leave(self):
+        path="/api/conference/"+self.cid
+        invite=next(c["invite"] for c in self.host.get("/api/home").json()["circles"] if c["id"]==self.cid)
+        others=[account("member14"+str(i)) for i in range(3)]
+        for person in others:
+            person.post("/api/join",json=dict(code=invite)).raise_for_status()
+        for person in (self.host,self.guest,*others[:2]):
+            seat=person.post(path,json=dict(action="join")).raise_for_status().json()["seat"]
+        self.assertEqual(others[2].post(path,json=dict(action="join")).status_code,409)
+        others[1].post(path,json=dict(action="leave",seat=seat)).raise_for_status()
+        self.assertEqual(others[1].post(path,json=dict(action="heartbeat",seat=seat)).status_code,409)
+        others[2].post(path,json=dict(action="join")).raise_for_status()

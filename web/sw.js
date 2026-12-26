@@ -1,9 +1,9 @@
 self.addEventListener('push',event=>{
-  event.waitUntil(self.registration.showNotification('Twinstagram',{body:'New activity',tag:'twinstagram'}))
+  event.waitUntil(self.registration.showNotification('Twinstagram',{body:event.data?.text()==='call'?'Incoming call · Open Inbox':'New activity',tag:'twinstagram'}))
 })
 self.addEventListener('notificationclick',event=>{
   event.notification.close()
-  event.waitUntil(clients.openWindow('/'))
+  event.waitUntil(clients.openWindow('/#inbox'))
 })
 
 // Only the public editor shell is available offline. Never store API or account responses.

@@ -29,6 +29,15 @@ def send(page,body):
     page.click("#message .primary")
 
 
+def until(page,expression,timeout=15000):
+    deadline=time.monotonic()+timeout/1000
+    while time.monotonic()<deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(150)
+    raise AssertionError((expression,page.inner_text("#calling"),page.inner_text("#chatError")))
+
+
 def exercise(browser):
     a,b=[browser.new_page(viewport={"width":w,"height":840}) for w in (1100,390)]
     for page,name in ((a,"caller"),(b,"receiver")):
@@ -99,6 +108,14 @@ def exercise(browser):
     b.wait_for_timeout(550)
     b.click("#record")
     b.get_by_text("Voice note ready").wait_for()
+    b.locator("#preview").wait_for()
+    b.click("#discardVoice")
+    assert b.locator("#preview").is_hidden()
+    b.click("#record")
+    b.get_by_text("Stop recording").wait_for()
+    b.wait_for_timeout(600)
+    b.click("#record")
+    b.get_by_text("Voice note ready").wait_for()
     b.click("#message .primary")
     a.locator("#thread audio").wait_for()
     for page in (a,b):
@@ -131,6 +148,50 @@ def exercise(browser):
         b.get_by_text("Connected",exact=True).wait_for()
         a.click("#hang")
         b.locator("#hang").wait_for(state="hidden")
+    c=browser.new_page()
+    c.set_default_timeout(18000)
+    c.on("pageerror",lambda e:errors.append(str(e)))
+    request(c,"auth/register",dict(name="thirdparty",password="only testing 4545"))
+    request(c,"join",{"code":invite})
+    for page in (a,b,c):
+        open_chat(page,"g."+cid)
+    send(a,"Can you review the file tomorrow?")
+    b.locator("#thread").get_by_text("Can you review the file tomorrow?").wait_for()
+    b.fill("#findText","tomorrow")
+    assert b.locator("#thread p:visible").count()==1
+    b.get_by_text("On-device help").click()
+    b.click("#actions")
+    assert "Questions" in b.inner_text("#summary")
+    b.click("#suggest")
+    until(b,"document.querySelector('#message textarea').value.length>0")
+    b.fill("#findText","")
+    for page in (a,b):
+        page.get_by_text("Private text · experimental").click()
+    a.once("dialog",lambda d:(keys.insert(0,d.default_value),d.accept()))
+    a.click("#generateKey")
+    unlock(a)
+    unlock(b)
+    send(a,"Protected circle note")
+    b.get_by_text("🔒 Protected circle note",exact=True).wait_for()
+    c.get_by_text("🔒 Locked text",exact=True).wait_for()
+    a.click("#videoCall")
+    b.click("#voiceCall")
+    c.click("#videoCall")
+    for page in (a,b,c):
+        until(page,"""[...document.querySelectorAll('#participants figcaption')]
+          .filter(n=>n.textContent.endsWith('· connected')).length===2""",timeout=32000)
+    until(b,"""[...document.querySelectorAll('#participants video')]
+      .filter(v=>v.srcObject?.getVideoTracks().length).length===2""")
+    a.click("#muteMic")
+    a.click("#muteCamera")
+    assert a.evaluate("Array.from(document.querySelector('#local').srcObject.getTracks()).every(t=>!t.enabled)")
+    c.evaluate("window.oldStream=document.querySelector('#local').srcObject")
+    c.click("#hang")
+    assert c.evaluate("window.oldStream.getTracks().every(t=>t.readyState==='ended')")
+    until(a,"document.querySelectorAll('#participants figure').length===1")
+    a.click("#hang")
+    b.click("#hang")
+    print("Group keys, search, review drafts and three-way mixed audio/video passed")
     assert not errors,errors
     print("Group delivery, document, voice note, private text recovery and both call modes passed")
 

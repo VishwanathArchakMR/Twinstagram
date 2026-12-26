@@ -192,3 +192,11 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 #screening .strip .active {outline:2px solid #358e92;outline-offset:2px}
 #screening .post {margin:12px 0 0}
 #screening video,#screening .postPhoto {width:100%;max-height:62vh;object-fit:contain;background:#131921;border-radius:16px}
+#participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:10px}
+#participants figure{margin:0;overflow:hidden;border-radius:14px;background:#142225;color:#fff}
+#participants video{display:block;width:100%;max-height:260px}
+#participants figcaption{padding:8px 12px;font-size:.85rem;overflow-wrap:anywhere}
+#preview{max-width:100%}
+#thread time{display:block;font-size:.78rem;opacity:.8}
+#thread p[hidden]{display:none}
+#summary{overflow-wrap:anywhere}

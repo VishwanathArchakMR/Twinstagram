@@ -57,7 +57,7 @@ async def protect(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Referrer-Policy"]="no-referrer"
     response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -231,13 +231,17 @@ def member(db, cid, user):
 def home(user: User, db: Db):
     operations.visit(db,user)
     circles = db.execute("""SELECT id,title,owner,CASE WHEN owner=? THEN invite END AS invite,
+        EXISTS(SELECT 1 FROM call_seats cs WHERE cs.circle=circles.id AND cs.expires>unixepoch()
+            AND NOT EXISTS(SELECT 1 FROM excluded e WHERE e.owner=? AND e.target=cs.owner)) AS in_call,
         (SELECT guidelines FROM circle_options WHERE circle=id) AS guidelines,
         (SELECT locked FROM circle_options WHERE circle=id) AS locked,
         (SELECT count(*) FROM members WHERE circle=id) AS size
-        FROM circles JOIN members ON circle=id WHERE name=? ORDER BY title""", (user, user))
-    intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle
+        FROM circles JOIN members ON circle=id WHERE name=? ORDER BY title""", (user,user,user))
+    intros = db.execute("""SELECT i.id,i.state,i.guest,p.author,p.topic,p.circle,
+        EXISTS(SELECT 1 FROM call_signals cs WHERE cs.intro=i.id AND cs.author<>?
+            AND cs.expires>unixepoch() AND cs.body LIKE ? ) AS ringing
         FROM intros i JOIN visible_posts p ON i.post=p.id
-        WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,))
+        WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,'%"type":"offer"%',user))
     return {"openings":sources.unread(db,user),"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
@@ -430,9 +434,9 @@ def decide(iid: str, decision: Literal["accept","decline"], user: User, db: Db):
 
 
 @app.get("/api/chat/{iid}")
-def chat(iid: str,user: User,db: Db,after: int|None=None):
+def chat(iid: str,user: User,db: Db,after: int|None=None,before: int|None=None):
     db.execute("BEGIN")
-    return live.history(db,iid,user,after)
+    return live.history(db,iid,user,after,before)
 
 
 @app.post("/api/chat/{iid}")
@@ -441,13 +445,17 @@ def send(iid: str,data: live.Entry,user: User,db: Db,background: BackgroundTasks
 
 
 @app.post("/api/chat/{iid}/{action}")
-def presence(iid: str,action: Literal["typing","seen","off","signal"],user: User,db: Db,value: str=Body(default="")):
-    return live.update(db,iid,user,action,value)
+def presence(iid: str,action: Literal["typing","seen","off","signal"],user: User,db: Db,background: BackgroundTasks,value: str=Body(default="")):
+    return live.update(db,iid,user,action,value,background)
+
+
+@app.post("/api/conference/{cid}")
+def conference(cid: str,data: live.CallEvent,user: User,db: Db,background: BackgroundTasks):
+    return live.conference(db,cid,user,data,background)
 
 
 @app.get("/api/chat/{iid}/ice")
 def ice(iid: str,user: User,db: Db):
-    trust.ensure(not iid.startswith("g."))
     live.audience(db,iid,user)
     return {"iceServers":json.loads(os.getenv("TWIN_ICE_SERVERS") or "[]")}
 
@@ -793,6 +801,8 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
                 automation.close(db,grant,"blocked")
             db.execute("""DELETE FROM reposts WHERE (owner=? AND post IN (SELECT id FROM posts WHERE author=?))
                 OR (owner=? AND post IN (SELECT id FROM posts WHERE author=?))""",(user,target,target,user))
+            db.execute("""DELETE FROM call_seats WHERE owner=? AND circle IN
+                (SELECT circle FROM call_seats WHERE owner=?)""",(user,target))
             db.execute("INSERT OR IGNORE INTO blocks VALUES(?,?)",(user,target))
             db.execute("""UPDATE intros SET state='declined' WHERE
                 (guest=? AND post IN (SELECT id FROM posts WHERE author=?)) OR

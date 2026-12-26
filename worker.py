@@ -57,6 +57,8 @@ if __name__ == "__main__":
                 with conn:
                     conn.execute("BEGIN IMMEDIATE")
                     memory.purge(conn)
+                    for table in ("call_links","call_seats","call_signals"):
+                        conn.execute(f"DELETE FROM {table} WHERE expires<=unixepoch()")
                     conn.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
                     conn.execute("""INSERT INTO pulse VALUES('worker',unixepoch())
                         ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")

@@ -133,7 +133,13 @@ def run():
         sent=a.post(chat,json={"body":"from server one","nonce":"server_one"}).raise_for_status().json()
         assert b.get(chat).raise_for_status().json()[-1]["seq"]==sent["seq"]
         assert b.get(chat,params={"after":sent["seq"]}).json()==[]
-        print("Cross-instance chat cursor passed")
+        assert b.get(chat,params={"before":sent["seq"]}).raise_for_status().json()==[]
+        path="/api/conference/"+cid
+        seat=a.post(path,json=dict(action="join")).raise_for_status().json()["seat"]
+        assert b.get("/api/home").raise_for_status().json()["circles"][0]["in_call"]
+        a.post(path,json=dict(action="leave",seat=seat)).raise_for_status()
+        assert not b.get("/api/home").raise_for_status().json()["circles"][0]["in_call"]
+        print("Cross-instance chat cursor and circle call passed")
         intro=next(i["id"] for i in a.get("/api/home").json()["intros"] if i["state"]=="accepted")
         a.post("/api/intelligence/grants",json={"intro":intro,"mode":"reply","approve":True,
               "phrase":"Meeting?", "reply":"Tomorrow", "minutes":10}).raise_for_status()

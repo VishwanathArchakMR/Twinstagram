@@ -68,21 +68,23 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 4. Messaging and communication
 
+[Phase 14 pilot](README.md#phase-14--communication-pilot) · Group text protection is experimental and uses a manually shared key. Circle calls support up to four participants. Notification transport is tested with mocks. Files and voice messages remain in standard mode.
+
 | ID | Work | Status |
 |---:|---|---|
 | 44 | Production-grade end-to-end encryption | Partial |
 | 45 | Verified device identities and secure key recovery | Partial |
-| 46 | Encrypted group conversations | Open |
+| 46 | Encrypted group conversations | Pilot |
 | 47 | Encrypted file and media sharing | Open |
 | 48 | Production WebRTC relay infrastructure | Partial |
 | 49 | Real-device audio and video call testing | External |
-| 50 | Group audio and video calls | Open |
-| 51 | Background incoming call notifications | Open |
+| 50 | Group audio and video calls | Pilot |
+| 51 | Background incoming call notifications | Pilot |
 | 52 | Live web and mobile push delivery | Partial |
 | 53 | Attachment malware scanning | Partial |
 | 54 | Scalable attachment storage | Partial |
-| 55 | Advanced AI conversation summaries | Partial |
-| 56 | Context-aware intelligent reply suggestions | Partial |
+| 55 | Advanced AI conversation summaries | Pilot |
+| 56 | Context-aware intelligent reply suggestions | Pilot |
 
 ## 5. AI Creative Studio
 

@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let providers=[], safety, journal, editing, twin, home, circle, posts = [], tab = 'Canvas', thread, messages, busy = false
+let providers=[], safety, journal, editing, twin, home, circle, posts = [], tab = location.hash==='#inbox'?'Inbox':'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -766,34 +766,39 @@ function inbox() {
   const current = home.intros.find(i=>i.id===thread)
   const group = home.circles.find(c=>'g.'+c.id===thread)
   return `<div class="grid inbox"><div>
-    <article><h2>Circle chats</h2><div class="row">${home.circles.map(c=>button('chat',c.title,'g.'+c.id,group===c?'active':'')).join('')}</div>
+    <article><h2>Circle chats</h2><div class="row">${home.circles.map(c=>button('chat',c.title+(c.in_call?' · Call active':''),'g.'+c.id,group===c?'active':'')).join('')}</div>
     <small>All circle members can read the group history, including future members.</small></article>
-    <details><summary>Private notifications</summary><p>Alerts only say “New activity”.</p>
+    <details><summary>Private notifications</summary><p>Alerts say “New activity” or “Incoming call” without names or content.</p>
     <button id="pushOn">Enable notifications</button> <button id="pushOff">Turn off</button></details>
     <h2>${tr('Introductions')}</h2>
     ${home.intros.map(i=>`<article><strong>@${partner(i)} · ${esc(i.topic)}</strong>
       <p><small>${esc(home.circles.find(c=>c.id===i.circle)?.title)}</small></p>
-      <div class="row">${i.state==='accepted'?button('chat','Open chat',i.id,'primary'):
+      <div class="row">${i.state==='accepted'?button('chat',i.ringing?'Incoming call · Open chat':'Open chat',i.id,'primary'):
         i.author===home.name?button('accept','Accept',i.id,'primary')+button('decline','Decline',i.id):'Waiting for approval'}</div></article>`).join('') || '<p>No introductions yet. Request one from a circle post.</p>'}</div>
     ${current||group?`<article id="conversation"><h2>${group?esc(group.title):'@'+partner(current)}</h2>
       <small id="connection" role="status">Connecting…</small>
-      ${group?'<p>Group messages are stored on the server.</p>':`<div class="row"><button id="voiceCall">Audio call</button><button id="videoCall">Video call</button><button hidden id="answer">Answer</button><button hidden id="hang">End call</button></div>
+      ${group?'<p>Join a circle call · up to four people. Anyone in this circle can join and receive your media.</p>':''}<div class="row"><button id="voiceCall">${group?'Join with audio':'Audio call'}</button><button id="videoCall">${group?'Join with video':'Video call'}</button><button hidden id="answer">Answer</button><button hidden id="hang">End call</button></div>
+      <div class="row"><button hidden id="muteMic">Mute microphone</button><button hidden id="muteCamera">Turn camera off</button></div>
+      <div id="participants"></div>
       <p id="calling" role="status"></p><video hidden autoplay playsinline id="remote"></video><video hidden muted autoplay playsinline id="local"></video>
       <details><summary>Private text · experimental</summary>
-      <p>Create a shared recovery key, send it separately through a trusted channel and compare fingerprints with your partner. Anyone with this key can read protected texts. Keep a safe copy. The server cannot recover it.</p>
+      <p>Create a shared recovery key, send it separately through a trusted channel and compare fingerprints with everyone in this chat. Use a new key after membership changes. Anyone with this key can read protected texts. Keep a safe copy. The server cannot recover it.</p>
       <button id="generateKey">Create key</button><label>Recovery key<input type="password" autocomplete="off" id="secret"></label>
       <button id="unlock">Unlock text</button> <button id="lock">Lock</button>
-      <p id="fingerprint"></p></details>`}
+      <p id="fingerprint"></p></details>
       <p id="privacy">Standard messages are readable by the server.</p>
+      <div class="row"><button id="older" hidden>Earlier messages</button><input type="search" id="findText" aria-label="Search loaded messages" placeholder="Search loaded messages"></div>
+      <small id="found" role="status"></small>
       <div id="thread" role="log" aria-label="Messages">${messages.map(m=>`<p class="${m.author===home.name?'mine':''}"><b>@${esc(m.author)}</b> ${esc(m.body)}</p>`).join('')}</div>
       <small id="presence" role="status"></small>
       <form id="message"><label>${tr('Message')}<textarea name="body" maxlength="1200"></textarea></label>
       <div class="row"><button class="primary">${tr('Send')}</button><button type="button" id="record">Record voice</button></div>
       <label>Photo, video, audio, PDF or text · 2 MiB<input type="file" id="file" accept="image/jpeg,image/png,audio/webm,audio/ogg,audio/mp4,video/mp4,video/webm,application/pdf,text/plain"></label>
-      <small id="recorded"></small></form>
+      <div class="row"><small id="recorded"></small><button type="button" hidden id="discardVoice">Discard voice note</button></div>
+      <audio controls hidden id="preview"></audio></form>
       <label><input type="checkbox" id="receipts"> Share read receipts for this visit</label>
       <details><summary>On-device help</summary><p>Uses recent visible text and an available browser model on this device. Falls back to excerpts and suggested phrases. Review before sending.</p>
-      <button id="recap">Summarize</button> <button id="suggest">Suggest a reply</button><p id="summary"></p></details>
+      <button id="actions">Questions and plans</button> <button id="recap">Summarize</button> <button id="suggest">Suggest a reply</button><p id="summary"></p></details>
       <p id="chatError" role="alert"></p>
     </article>`:'<article>Choose a conversation to start.</article>'}</div>`
 }

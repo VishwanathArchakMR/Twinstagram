@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql", ROOT / "migrations/016_calls.sql"]
 
 
 def initialize(path):
@@ -52,6 +52,9 @@ def snapshot(source, destination):
                         copy.execute("DELETE FROM devices")
                         copy.execute("DELETE FROM challenges")
                     copy.execute("DELETE FROM sessions")
+                    for table in ("call_seats","call_signals"):
+                        if copy.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone():
+                            copy.execute(f"DELETE FROM {table}")
                     # Restore must never replay a previously approved message.
                     if copy.execute("SELECT 1 FROM sqlite_master WHERE name='twin_grants'").fetchone():
                         copy.execute("DELETE FROM twin_grants")
