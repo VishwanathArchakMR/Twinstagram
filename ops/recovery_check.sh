@@ -11,11 +11,11 @@ trap 'psql -X -c "DROP DATABASE $RESTORE_DB"; rm -rf "$work"' EXIT
 started=$SECONDS
 backup=$(bash ops/backup.sh)
 bash ops/restore.sh "$backup"
-for table in users messages posts memories notebooks trials trial_receipts orbit_cards orbit_polls orbit_votes post_photos portraits applications visits tickets restrictions reports studio_projects studio_assets; do
+for table in users messages posts memories notebooks trials trial_receipts orbit_cards orbit_polls orbit_votes post_photos portraits applications visits tickets recovery_addresses creator_credits restrictions reports studio_projects studio_assets; do
   test "$(psql -XAt -c "SELECT count(*) FROM $table")" = "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")"
 done
 test "$(psql -XAt -d "$RESTORE_DB" -c 'SELECT count(*) FROM sessions')" = 0
-for table in beta_invites alert_jobs twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
+for table in mail_tokens trial_options beta_invites alert_jobs twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
 test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM studio_projects WHERE state IN ('scheduled','queued','rendering')")" = 0
 echo "Restored counts and replay protection verified in $((SECONDS-started)) seconds"
 if [[ -n "${TWIN_DRILL_RECEIPT:-}" ]]; then

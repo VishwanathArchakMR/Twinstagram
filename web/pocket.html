@@ -39,5 +39,9 @@
 <p id="plan"></p>
 <label>Total test spending cap in ₹<input type="number" min="0" max="10000" id="cap"></label>
 <div class="row"><button id="limit">Set cap</button><button id="subscribe">Subscribe</button><button id="renew">Renew</button><button id="refund" hidden>Refund current test period</button><button id="cancel">Cancel plan</button></div>
+<p id="credits"></p>
+<div class="row"><button id="automatic">Enable automatic test renewal</button><button id="manual">Stop automatic renewal</button>
+<button id="meter">Meter requests at ₹1 each</button><button id="unmeter">Stop metering</button></div>
+<small>Simulation only. Each reserved model request counts even if the model later fails. At the cap, turn off metering to continue. Automatic renewal requires a running worker.</small>
 <ol id="receipts"></ol></article></div></div>
 </main></body></html>

@@ -140,6 +140,19 @@ def exercise(browser):
     b.get_by_text("Private text · experimental").click()
     unlock(b)
     b.get_by_text("🔒 Secret meeting").wait_for()
+    a.set_input_files("#file",dict(name="private-note.txt",mimeType="text/plain",buffer=b"sealed sample"))
+    send(a,"Document attached")
+    b.get_by_text("🔒 Document attached").wait_for()
+    item=b.request.get(origin+"/api/chat/"+iid).json()[-1]
+    assert item["filename"]=="locked.bin"
+    raw=b.request.get(origin+"/api/chat/"+iid+"/files/"+str(item["seq"])).body()
+    assert b"private-note" not in raw and b"sealed sample" not in raw
+    b.once("dialog",lambda d:d.accept())
+    with b.expect_download() as download:
+        b.get_by_role("button",name="Decrypt file").click()
+    assert download.value.suggested_filename=="private-note.txt"
+    assert download.value.path().read_bytes()==b"sealed sample"
+    print("Protected attachment round trip passed",flush=True)
     for kind in ("voice","video"):
         print("Checking",kind,flush=True)
         a.click("#"+kind+"Call")
@@ -195,6 +208,21 @@ def exercise(browser):
     until(a,"document.querySelectorAll('#participants figure').length===1")
     a.click("#hang")
     b.click("#hang")
+    for page in (a,b):
+        page.goto(origin+"/orbit.html")
+        page.select_option("#circle",cid)
+        page.click("#join")
+        page.click("#voiceCall")
+        page.locator("#muteMic").wait_for()
+    for page in (a,b):
+        page.locator("#participants figcaption",has_text="· connected").first.wait_for(timeout=30000)
+    a.evaluate("window.orbitAudio=document.querySelector('#local').srcObject")
+    a.click("#muteMic")
+    assert not a.evaluate("window.orbitAudio.getAudioTracks()[0].enabled")
+    a.click("#leave")
+    until(a,"window.orbitAudio.getTracks().every(t=>t.readyState==='ended')")
+    b.click("#hang")
+    print("Orbit circle audio and teardown passed")
     print("Group keys, search, review drafts and three-way mixed audio/video passed")
     assert not errors,errors
     print("Group delivery, document, voice note, private text recovery and both call modes passed")

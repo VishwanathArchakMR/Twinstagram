@@ -227,6 +227,14 @@ def run():
         for revision,action in enumerate(("limit","subscribe","refund","subscribe","cancel")):
             plan=a.post("/api/trial",json=dict(action=action,revision=revision,ceiling=100)).raise_for_status().json()
         assert plan["spent"]==99 and not plan["active"]
+        for revision,action in enumerate(("limit","subscribe","automatic"),5):
+            a.post("/api/trial",json=dict(action=action,revision=revision,ceiling=300)).raise_for_status()
+        with database.connect(None) as db:
+            with db:
+                db.execute("UPDATE trials SET due=1 WHERE owner='artist'")
+            assert worker.mobile_api.renew_due(db)
+            assert not worker.mobile_api.renew_due(db)
+        assert a.get("/api/trial").json()["spent"]==297
         assert b.get("/internal/metrics").status_code==404
         metrics=b.get("/internal/metrics",headers={"Authorization":"Bearer "+token}).raise_for_status().text
         assert "twinstagram_billing_mismatches 0" in metrics

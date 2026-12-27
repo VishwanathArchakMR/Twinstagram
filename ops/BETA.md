@@ -18,7 +18,7 @@ Sign in, explicitly enable notifications, send a test chat from another account 
 
 ## Billing simulation
 
-Pocket uses a fixed ₹99 simulated 30-day period with manual renewals. The total spending cap defaults to zero. Raising it permits a test subscription. Repeated submissions with an old revision cannot charge twice. Cancellation stops renewal and retains the test ledger. There is no card intake, real money, paid entitlement or unattended debit. Keep live billing disabled pending provider, store, refund and reconciliation checks.
+Pocket uses a fixed ₹99 simulated 30-day period with manual renewals. The total spending cap defaults to zero. Raising it permits a test subscription. Repeated submissions with an old revision cannot charge twice. Cancellation stops renewal and retains the test ledger. The [Phase 22 simulator](PHASE22.md) also supports opt-in renewal, usage and creator credits. No money moves. Keep live billing disabled pending provider, store, refund and reconciliation checks.
 
 ## Incident rehearsal and capacity
 

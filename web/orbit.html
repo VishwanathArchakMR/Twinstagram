@@ -17,6 +17,11 @@
 <p id="welcome">Join to share your handle, avatar and board position with your circle. Cards and decisions stay after you leave.</p>
 <p role="status" id="message"></p>
 <div id="room" hidden>
+<article><h2>Circle audio</h2>
+<p>Shares the four-seat Inbox call with your circle, including people outside this board. Others may share video.</p>
+<div class="row"><button id="voiceCall">Join audio</button><button id="muteMic" hidden>Mute</button>
+<button id="hang" hidden>Leave audio</button><button id="videoCall" hidden disabled>Video</button></div>
+<p role="status" id="calling"></p><video id="local" muted playsinline hidden></video><div id="participants"></div></article>
 <div class="layout">
 <article><div class="row"><h2>Shared board</h2>
 <button id="mode" hidden>Show 3D</button><button id="ar" hidden>Enter AR</button><button id="vr" hidden>Enter VR</button></div>

@@ -61,6 +61,7 @@ export function conference(room,api,error,controls){
   function create(remote){
     const pc=new RTCPeerConnection(config)
     const tile=document.createElement('figure'),video=document.createElement('video')
+    tile.dataset.owner=remote.owner
     const caption=document.createElement('figcaption')
     video.autoplay=video.playsInline=true
     video.controls=true

@@ -74,6 +74,39 @@ function mount(room,me,initial,api){
     }
   }
   const aad=(author,nonce)=>new TextEncoder().encode(JSON.stringify([room,author,nonce]))
+  const canSeal=el('file').dataset.private==='true'
+  const validName=name=>/^[^/\\\x00-\x1f\u202a-\u202e\u2066-\u2069]{1,95}\.(png|jpg|jpeg|webm|ogg|mp4|pdf|txt)$/i.test(name)
+  function fileParams(iv,author,nonce,body){
+    return {name:'AES-GCM',iv,additionalData:new TextEncoder().encode(JSON.stringify(['attachment-v1',room,author,nonce,body]))}
+  }
+  async function seal(file,current,nonce,body){
+    if(!canSeal||!validName(file.name))throw Error('Unsupported protected file or name.')
+    const name=new TextEncoder().encode(file.name)
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const plain=new Uint8Array(2+name.length+file.size)
+    new DataView(plain.buffer).setUint16(0,name.length)
+    plain.set(name,2)
+    plain.set(new Uint8Array(await file.arrayBuffer()),2+name.length)
+    const cipher=await crypto.subtle.encrypt(fileParams(iv,me,nonce,body),current,plain)
+    return new File([iv,cipher],'locked.bin',{type:'application/octet-stream'})
+  }
+  async function download(m,url){
+    const current=key
+    if(!current)throw Error('Unlock this conversation first.')
+    const res=await fetch(url,{cache:'no-store'})
+    if(!res.ok)throw Error('Attachment no longer available.')
+    const raw=await res.arrayBuffer()
+    const plain=await crypto.subtle.decrypt(fileParams(raw.slice(0,12),m.author,m.nonce,m.body),current,raw.slice(12))
+    const size=new DataView(plain).getUint16(0)
+    const name=new TextDecoder('utf-8',{fatal:true}).decode(plain.slice(2,2+size))
+    if(closed||current!==key||!validName(name)||size+2>=plain.byteLength)throw Error('Invalid attachment.')
+    if(!confirm('Unscanned file from @'+m.author+'. Download '+name+'?'))return
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([plain.slice(2+size)],{type:'application/octet-stream'}))
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
   async function show({message:m,span}){
     if(!m.body.startsWith(protect)){span.textContent=m.body;return}
     span.textContent='🔒 Locked text'
@@ -102,7 +135,13 @@ function mount(room,me,initial,api){
     if(m.author===me)p.className='mine'
     name.textContent='@'+m.author+' '
     p.append(name,span)
-    if(m.filename){
+    if(m.filename&&m.mime==='application/octet-stream'){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent='Decrypt file'
+      button.onclick=()=>download(m,'/api/'+path+'/files/'+m.seq).catch(error)
+      p.append(button)
+    }else if(m.filename){
       const url='/api/'+path+'/files/'+m.seq
       const a=document.createElement('a')
       a.textContent=' ↓ '+m.filename
@@ -187,8 +226,8 @@ function mount(room,me,initial,api){
     key=next
     el('secret').value=''
     el('fingerprint').textContent=print
-    el('privacy').textContent=key?'Protected text only · verify the fingerprint before sending.':'Standard messages are readable by the server.'
-    el('file').disabled=el('record').disabled=!!key
+    el('privacy').textContent=key?(canSeal?'Protected messages and files · verify fingerprints.':'Protected text only · verify the fingerprint before sending.'):'Standard messages are readable by the server.'
+    el('file').disabled=el('record').disabled=!!key&&!canSeal
     nodes.forEach(show)
     el('summary').textContent=''
   }
@@ -204,7 +243,9 @@ function mount(room,me,initial,api){
     const print=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).slice(0,22)
     if(!closed)setKey(k,'Fingerprint '+print)
   })
-  bind('lock',()=>{if(confirm('Switch to standard messages readable by the server?'))setKey(null)})
+  bind('lock',()=>{
+    if(clip||recording||el('file').files.length)throw Error('Clear attachments before switching modes.')
+    if(confirm('Switch to standard messages readable by the server?'))setKey(null)})
   function clearClip(){
     if(clipURL)URL.revokeObjectURL(clipURL)
     clipURL=clip=null
@@ -217,9 +258,10 @@ function mount(room,me,initial,api){
   }
   bind('discardVoice',clearClip)
   bind('record',async()=>{
+    const mode=key
     if(recording){recording.stop();return}
     const stream=await navigator.mediaDevices.getUserMedia({audio:true})
-    if(closed||key||recording){stream.getTracks().forEach(t=>t.stop());return}
+    if(closed||key!==mode||(key&&!canSeal)||recording){stream.getTracks().forEach(t=>t.stop());return}
     try{recording=new MediaRecorder(stream)}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
     const rec=recording,parts=[]
     clearClip()
@@ -251,7 +293,7 @@ function mount(room,me,initial,api){
     if(recording)throw Error('Stop recording before sending.')
     const file=clip||el('file').files[0],text=input.value.trim(),current=key
     if(!text&&!file)throw Error('Write a message or attach a file.')
-    if(file && (file.size>2097152 || current))throw Error('Use a file under 2 MiB in standard mode.')
+    if(file&&(!file.size||file.size>(current?2096640:2097152)))throw Error('Use a nonempty file slightly below 2 MiB.')
     if(!pending||pending.text!==text||pending.file!==file||pending.key!==key){
       const nonce=crypto.randomUUID()
       let body=text
@@ -262,12 +304,13 @@ function mount(room,me,initial,api){
       }
       const data={body,nonce}
       if(file){
+        const upload=current?await seal(file,current,nonce,body):file
         const payload=await new Promise((resolve,reject)=>{
           const reader=new FileReader()
           reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(reader.error)
-          reader.readAsDataURL(file)
+          reader.readAsDataURL(upload)
         })
-        Object.assign(data,{filename:file.name,mime:file.type,payload})
+        Object.assign(data,{filename:upload.name,mime:upload.type,payload})
       }
       pending={data,file,text,key:current}
     }

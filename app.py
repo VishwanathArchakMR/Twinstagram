@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import admission
+import recovery_mail
 import telemetry
 import intelligence
 import twin_quality
@@ -182,6 +183,10 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
         elif not row or not secrets.compare_digest(hashed, row["digest"]):
             raise HTTPException(401, "Check your handle and password")
         if action=="login":
+            db.execute("BEGIN IMMEDIATE")
+            fresh=db.execute("SELECT digest FROM users WHERE name=?",(data.name,)).fetchone()
+            if not fresh or not secrets.compare_digest(hashed,fresh[0]):
+                raise HTTPException(401,"Check your handle and password")
             trust.otp(db,data.name,data.code)
         return issue(db,request,response,data.name)
 
@@ -261,7 +266,7 @@ def home(user: User, db: Db):
             AND cs.expires>unixepoch() AND cs.body LIKE ? ) AS ringing
         FROM intros i JOIN visible_posts p ON i.post=p.id
         WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,'%"type":"offer"%',user))
-    return {"openings":sources.unread(db,user),"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+    return {"private_files":live.private_files(),"openings":sources.unread(db,user),"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
 
 
 @app.get("/api/memory")
@@ -621,6 +626,7 @@ def reserve_model(db,user):
         limit=mobile_api.model_limit(db,user)
         trust.ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Model request'
             AND created>unixepoch()-60""",(user,)).fetchone()[0]<limit,429)
+        mobile_api.usage(db,user)
         trust.audit(db,user,"Model request")
 
 
@@ -739,9 +745,58 @@ def confirm(db,user,data):
     trust.otp(db,user,data.code)
 
 
+class EmailAddress(Proof):
+    address: str=Field(max_length=254,pattern=r"^[A-Za-z0-9_+.-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+
+
+@app.post("/api/mail/bind")
+def start_email(data: EmailAddress,user: User,db: Db,background: BackgroundTasks):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        confirm(db,user,data)
+        trust.ensure(recovery_mail.throttle(db,"bind/"+user,3),429)
+        recovery_mail.issue(db,user,data.address,"verify",background)
+    return {}
+
+
+@app.post("/api/mail/verify")
+def verify_email(user: User,db: Db,token: Text=Body()):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        address=recovery_mail.consume(db,user,"verify",token)
+        db.execute("""INSERT INTO recovery_addresses VALUES(?,?)
+            ON CONFLICT(owner) DO UPDATE SET address=excluded.address""",(user,address))
+        db.execute("DELETE FROM mail_tokens WHERE owner=?",(user,))
+        trust.audit(db,user,"Verified recovery email")
+    return {}
+
+
+@app.post("/api/mail/remove")
+def remove_email(data: Proof,user: User,db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        confirm(db,user,data)
+        db.execute("DELETE FROM recovery_addresses WHERE owner=?",(user,))
+        db.execute("DELETE FROM mail_tokens WHERE owner=?",(user,))
+        trust.audit(db,user,"Removed recovery email")
+    return {}
+
+
+@app.post("/api/mail/request")
+def request_email(data: recovery_mail.Handle,request: Request,db: Db,background: BackgroundTasks):
+    return recovery_mail.request_reset(db,data.name,request.client.host if request.client else "unknown",background)
+
+
+@app.post("/api/mail/reset")
+def reset_email(data: recovery_mail.Reset,request: Request,db: Db):
+    return recovery_mail.reset(db,data,request.client.host if request.client else "unknown")
+
+
 @app.get("/api/security")
 def security(request: Request,user: User,db: Db):
-    return trust.status(db,user,digest(request.cookies["sid"]))
+    status=trust.status(db,user,digest(request.cookies["sid"]))
+    status["verified_email"]=bool(db.execute("SELECT 1 FROM recovery_addresses WHERE owner=?",(user,)).fetchone())
+    return status
 
 
 class Restriction(Input):
@@ -817,7 +872,7 @@ def recover(data: Recovery,db: Db):
         salt=secrets.token_bytes(16)
         db.execute("UPDATE users SET salt=?,digest=? WHERE name=?",
                    (salt,trust.hash_password(data.password,salt),data.name))
-        for table,col in [("sessions","name"),("credentials","owner"),("challenges","owner")]:
+        for table,col in [("sessions","name"),("credentials","owner"),("challenges","owner"),("mail_tokens","owner")]:
             db.execute(f"DELETE FROM {table} WHERE {col}=?",(data.name,))
     return {}
 
@@ -903,7 +958,7 @@ Provider = Literal["google","apple","passkey"]
 @app.get("/api/registration")
 def signup_policy():
     mode=admission.mode()
-    return {"paused":mode=="paused","invitation":mode=="invite" or bool(os.getenv("TWIN_ENROLLMENT_KEY"))}
+    return {"email":recovery_mail.enabled(),"paused":mode=="paused","invitation":mode=="invite" or bool(os.getenv("TWIN_ENROLLMENT_KEY"))}
 
 
 @app.get("/api/providers")

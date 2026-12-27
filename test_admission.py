@@ -92,7 +92,7 @@ class Admission(unittest.TestCase):
 
     def test_inventory(self):
         from ops.product_audit import table,inventory,ROOT
-        self.assertIn(table(),(ROOT/"ops/PHASE21.md").read_text())
+        self.assertIn(table(),(ROOT/"ops/PHASE22.md").read_text())
         with self.assertRaises(ValueError):
             inventory((ROOT/"BACKLOG.md").read_text().replace("| 181 |","| 180 |"))
 

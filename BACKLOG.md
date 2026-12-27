@@ -2,7 +2,7 @@
 
 The 181 original work items are tracked below. Pilot means the named function is available within the private build. Partial means limited functionality, simulation or missing live verification. External means operator resources, devices, participants or independent review are needed. Open means implementation remains. None of these labels establishes production readiness.
 
-[Phase 21 audit](ops/PHASE21.md) · [Pilot evidence and limits](ops/RELEASE.md) · [Beta gates](ops/BETA.md) · [Trust](ops/TRUST.md) · [Orbit](ops/ORBIT.md)
+[Phase 22 scope](ops/PHASE22.md) · [Phase 21 audit](ops/PHASE21.md) · [Pilot evidence and limits](ops/RELEASE.md) · [Beta gates](ops/BETA.md) · [Trust](ops/TRUST.md) · [Orbit](ops/ORBIT.md)
 
 ## 1. Backend and infrastructure
 
@@ -75,7 +75,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 44 | Production-grade end-to-end encryption | Partial |
 | 45 | Verified device identities and secure key recovery | Partial |
 | 46 | Encrypted group conversations | Pilot |
-| 47 | Encrypted file and media sharing | Open |
+| 47 | Encrypted file and media sharing | Partial |
 | 48 | Production WebRTC relay infrastructure | Partial |
 | 49 | Real-device audio and video call testing | External |
 | 50 | Group audio and video calls | Pilot |
@@ -101,7 +101,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 63 | Advanced carousel generation | Pilot |
 | 64 | Independent likeness verification | External |
 | 65 | Consent-based voice and face cloning safeguards | Partial |
-| 66 | Synthetic media detection | Open |
+| 66 | Synthetic media detection | Partial |
 | 67 | GPU inference infrastructure | External |
 | 68 | Isolated media transcoding | Partial |
 | 69 | Production media storage and delivery | Partial |
@@ -187,7 +187,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 120 | Live Apple authentication verification | Partial |
 | 121 | Physical passkey testing | Partial |
 | 122 | Real authenticator application testing | Partial |
-| 123 | Email-based account recovery | Open |
+| 123 | Email-based account recovery | Partial |
 | 124 | Advanced spam and bot detection | Partial |
 | 125 | Fake-account detection | Partial |
 | 126 | Automated content moderation | Partial |
@@ -210,7 +210,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 138 | Advanced interactive 3D AI avatars | Partial |
 | 139 | Real-time spatial collaboration | Pilot |
 | 140 | Persistent virtual environments | Partial |
-| 141 | Voice-enabled spatial interaction | Open |
+| 141 | Voice-enabled spatial interaction | Partial |
 | 142 | Portable identity and recovery system | Partial |
 | 143 | Cross-platform content portability | Partial |
 | 144 | Expanded community governance | Partial |
@@ -225,12 +225,12 @@ The 181 original work items are tracked below. Pilot means the named function is
 |---:|---|---|
 | 147 | Real payment gateway integration | External |
 | 148 | Subscription management | Partial |
-| 149 | Automated recurring billing | Open |
+| 149 | Automated recurring billing | Partial |
 | 150 | Payment verification and reconciliation | Partial |
 | 151 | Refund management | Partial |
 | 152 | Premium AI feature entitlements | Partial |
-| 153 | Usage-based AI billing | Open |
-| 154 | Creator monetization | Open |
+| 153 | Usage-based AI billing | Partial |
+| 154 | Creator monetization | Partial |
 | 155 | Revenue analytics | Partial |
 | 156 | Tax and invoice management | External |
 | 157 | App Store and Play Store billing integration | External |

@@ -294,3 +294,7 @@ Open **Safety** on the web to manage model use, automated replies, incoming requ
 ## Phase 21 · Controlled beta admission
 
 Read the [product audit and release decision](ops/PHASE21.md) before upgrading. Compose now starts with registration paused. Operators can issue expiring single-use invitations in Support, and staging and production Studio renders use the worker. Use `python ops/product_audit.py` to check all 181 inventory entries.
+
+## Phase 22 · Pilot features and reliability
+
+[Read the updated inventory and rollout guide](ops/PHASE22.md). Migration 022 adds optional verified email recovery, simulated renewal and usage settings, and creator credits. The web app adds Orbit circle audio, matching local copies against Studio outputs and experimental protected file downloads in local builds. Live payments remain disabled. Keep public registration paused.

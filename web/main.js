@@ -183,6 +183,24 @@ function momentForm(kind){
   <button class="primary">${tr('Publish')}</button> <small>${tr('Circle members only')}</small></form></details>`
 }
 let workspace
+// Compare only the selected visible output. The candidate never leaves the browser.
+document.addEventListener('change',async event=>{
+  const picker=event.target
+  if(!picker.matches?.('.compare-output'))return
+  const file=picker.files[0],result=picker.closest('details').querySelector('output')
+  if(!file)return
+  result.textContent='Comparing…'
+  try{
+    if(!file.size||file.size>3500000)throw Error('Choose a file up to 3.5 MB.')
+    const response=await fetch(picker.dataset.url,{cache:'no-store'})
+    if(!response.ok)throw Error('Output unavailable. Refresh to check access.')
+    const reference=new Uint8Array(await response.arrayBuffer())
+    const sample=new Uint8Array(await file.arrayBuffer())
+    if(picker.files[0]!==file)return
+    const same=sample.length===reference.length&&sample.every((v,i)=>v===reference[i])
+    result.textContent=same?'Exact match · '+picker.dataset.origin:'No exact match. Origin unknown.'
+  }catch(e){if(picker.files[0]===file)result.textContent=e.message}
+})
 function gallery(p,assets,source=false){
   if(!assets.length)return ''
   const group='gallery-'+p.id+(source?'-original':'')
@@ -195,7 +213,12 @@ function gallery(p,assets,source=false){
       return `<figure ${i?'hidden':''}>
       ${a.mime.startsWith('video/')?`<video controls playsinline preload="metadata" aria-label="${description}" src="${url}"></video>`:
       `<img loading="lazy" src="${url}" alt="${description}">`}
-      <figcaption>${a.mime.startsWith('video/')?'Video · ':''}${esc(alt)}</figcaption></figure>`
+      <figcaption>${a.mime.startsWith('video/')?'Video · ':''}${esc(alt)}</figcaption>
+      ${source?'':`<details><summary>Check a local copy</summary>
+        <label>Compare with this output on your device
+        <input class="compare-output" type="file" data-url="${url}" data-origin="${p.engine==='AI'?'AI-assisted Studio output':p.engine==='Edited'?'Edited Studio output':'Synthetic Studio output'}"></label>
+        <output role="status"></output>
+        <small>Only identical files match. This cannot determine the origin of a different or re-encoded file.</small></details>`}</figure>`
     }).join('')}</div>
     ${assets.length>1?`<div class="row">${button('previousSlide','← Previous',group)}<span aria-live="polite">1 / ${assets.length}</span>${button('nextSlide','Next →',group)}</div>`:''}
     <small>${source?'Submitted source':p.engine==='AI'?'AI-assisted · Synthetic media':p.engine==='Edited'?'Edited media':'Synthetic media'}</small>
@@ -322,6 +345,7 @@ function feedCard(p){
     ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
       ${p.starts*1000>Date.now()?control('rsvp',p.going?'Cancel RSVP':'Going',p.id,p.going):''}</div>`:''}
     <div class="row">${['Thanks','Support','Celebrate'].map(r=>control('react',tr(r)+' '+(p.counts[r]||0),p.id+':'+r,p.mine===r)).join('')}
+    ${!p.expires&&!own?button('tip','Test tip ₹5',p.id):''}
     ${!p.expires&&!own?button(p.reposted?'undo':'repost',p.reposted?'Undo repost':'Repost in circle',p.id):''}
     ${!p.expires&&p.manager?button(p.pinned?'unpin':'pin',p.pinned?'Unpin':'Pin in circle',p.id):''}
     ${control('share','Copy link',p.id)}${own?control('delete','Delete',p.id):control('report',p.assets?'Report rights or abuse':'Report',p.id)}</div>
@@ -443,6 +467,7 @@ function login(register=false) {
     <label>${tr('Handle')}<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>${tr('Password')}<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
     ${register?`<label>${registration.invitation?'Beta invitation required':'Beta invitation if required'}<input name="enrollment" type="password" autocomplete="off" maxlength="128" ${registration.invitation?'required':''}></label>`:'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
+    ${!register&&registration.email?button('sendReset','Email reset code')+button('finishReset','Use email code'):''}
     <div class="row"><button class="primary">${register?tr('Create account'):tr('Sign in')}</button>
     ${register?button('signin',tr('Sign in instead')):registration.paused?'<small>Registration is paused. Existing members can sign in.</small>':control('signup','Create account')}</div></form></article></div>`
 }
@@ -552,6 +577,10 @@ function safetyView(){
     ${button('passkey','Add passkey')+providerButtons('link')}</div>
     ${s.logins.map(l=>button('unlink','Remove '+l.provider,l.id)).join('')}</article>
     <article><h2>${tr('Devices')}</h2>${button('revokeOthers','Sign out all other devices')}${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
+    ${registration.email||s.verified_email?`<article><h2>Recovery email</h2>
+      <p>${s.verified_email?'Address verified.':'No verified address.'} Email recovery still requires your authenticator if enabled.</p>
+      ${registration.email?button('bindEmail','Send verification code')+button('verifyEmail','Verify address'):''}
+      ${button('removeEmail','Clear recovery email')}</article>`:''}
     <article><h2>AI and privacy controls</h2>${protectionControls(s)}</article>
     <article><h2>${tr('Your data')}</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
     ${button('export','Download data')}${button('deleteAccount','Delete account')}</article></div>
@@ -877,7 +906,7 @@ function inbox() {
       <div id="participants"></div>
       <p id="calling" role="status"></p><video hidden autoplay playsinline id="remote"></video><video hidden muted autoplay playsinline id="local"></video>
       <details><summary>Private text · experimental</summary>
-      <p>Create a shared recovery key, send it separately through a trusted channel and compare fingerprints with everyone in this chat. Use a new key after membership changes. Anyone with this key can read protected texts. Keep a safe copy. The server cannot recover it.</p>
+      <p>Create a shared recovery key, send it separately through a trusted channel and compare fingerprints with everyone in this chat. Use a new key after membership changes. Anyone with this key can read protected messages. ${home.private_files?'Files are encrypted locally and cannot be scanned by the server. Only download trusted files.':'Protected attachments are unavailable on this server.'} Keep a safe copy. The server cannot recover it.</p>
       <button id="generateKey">Create key</button><label>Recovery key<input type="password" autocomplete="off" id="secret"></label>
       <button id="unlock">Unlock text</button> <button id="lock">Lock</button>
       <p id="fingerprint"></p></details>
@@ -888,7 +917,7 @@ function inbox() {
       <small id="presence" role="status"></small>
       <form id="message"><label>${tr('Message')}<textarea name="body" maxlength="1200"></textarea></label>
       <div class="row"><button class="primary">${tr('Send')}</button><button type="button" id="record">Record voice</button></div>
-      <label>Photo, video, audio, PDF or text · 2 MiB<input type="file" id="file" accept="image/jpeg,image/png,audio/webm,audio/ogg,audio/mp4,video/mp4,video/webm,application/pdf,text/plain"></label>
+      <label>Photo, video, audio, PDF or text · 2 MiB<input type="file" id="file" data-private="${!!home.private_files}" accept="image/jpeg,image/png,audio/webm,audio/ogg,audio/mp4,video/mp4,video/webm,application/pdf,text/plain"></label>
       <div class="row"><small id="recorded"></small><button type="button" hidden id="discardVoice">Discard voice note</button></div>
       <audio controls hidden id="preview"></audio></form>
       <label><input type="checkbox" id="receipts"> Share read receipts for this visit</label>
@@ -1217,6 +1246,38 @@ async function act(action,id) {
       return startProvider(action==='loginProvider'?'login':'link',id)
     case 'keyLogin':await passkey(false);tab='Canvas';break
     case 'passkey':await passkey(true);break
+    case 'sendReset':{
+      const name=prompt('Account handle')
+      if(!name)return
+      await api('mail/request',{name})
+      $('notice').textContent='If eligible, a code will be emailed. It expires after 15 minutes.'
+      return
+    }
+    case 'finishReset':{
+      const name=prompt('Account handle')
+      if(!name)return
+      const token=await askSecret('Email reset code','off')
+      if(!token)return
+      const password=await askSecret('New password, at least 12 characters','new-password')
+      if(!password)return
+      await api('mail/reset',{name,token,password,code:prompt('Authenticator code if enabled')||''})
+      alert('Password reset. Sign in again and re-link passkeys and external providers.')
+      return login()
+    }
+    case 'bindEmail':{
+      const address=prompt('Address for password recovery')
+      if(!address)return
+      await api('mail/bind',{address,...await proof()})
+      $('notice').textContent='Use Verify address with the code sent to your inbox within 15 minutes.'
+      return
+    }
+    case 'verifyEmail':{
+      const token=await askSecret('Email verification code','off')
+      if(!token)return
+      await api('mail/verify',token,'POST')
+      break
+    }
+    case 'removeEmail':await api('mail/remove',await proof());break
     case 'recover': {
       const name=prompt('Handle')
       const recovery=await askSecret('Single-use recovery code','off')
@@ -1225,6 +1286,15 @@ async function act(action,id) {
       await api('recover',{name,recovery,password})
       alert('Password reset. Sign in again and re-enroll your sign-in methods.')
       return login()
+    }
+    case 'tip':{
+      const plan=await api('trial')
+      if(plan.owner!==home.name)throw Error('Sign in again.')
+      if(plan.spent+5>plan.ceiling)throw Error('Set a test cap in Pocket first.')
+      if(!confirm('Add ₹5 simulated credit to this creator once for this post? No money moves.'))return
+      await api('trial',{revision:plan.revision,action:'tip',post:id})
+      $('notice').textContent='Test credit recorded.'
+      return
     }
     case 'setRestriction':{
       const disabled=!safety.restricted.includes(id)

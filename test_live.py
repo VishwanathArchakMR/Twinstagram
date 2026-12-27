@@ -43,6 +43,17 @@ class Live(unittest.TestCase):
             self.host.post(self.path+"/seen",json=str(items[-1]["seq"])).raise_for_status()
             self.assertEqual(ws.receive_json()["presence"][0]["seen"],items[-1]["seq"])
 
+    def test_sealed_file_policy(self):
+        import base64
+        payload=dict(body="protected.v1.test",mime="application/octet-stream",filename="locked.bin",
+                     payload=base64.b64encode(b"x"*64).decode())
+        with patch("runtime.PRODUCTION",True):
+            self.assertEqual(self.host.post(self.path,json=payload).status_code,403)
+        with patch.dict(os.environ,TWIN_CLAMD_HOST="scanner"):
+            self.assertEqual(self.host.post(self.path,json=payload).status_code,403)
+        self.assertEqual(self.host.post(self.path,json=dict(payload,body="plain")).status_code,422)
+        self.assertEqual(self.host.post(self.path,json=dict(payload,filename="secret.txt")).status_code,422)
+
     def test_eviction(self):
         data={"filename":"note.txt","mime":"text/plain","payload":"aGk="}
         seq=self.host.post(self.path,json=data).json()["seq"]

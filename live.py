@@ -55,11 +55,21 @@ def history(db,room,user,after=None,before=None):
     return recent
 
 
+def private_files():
+    return not runtime.PRODUCTION and not os.getenv("TWIN_CLAMD_HOST")
+
+
 def send(db,room,user,data,background):
     body=data.body.strip()
     ensure(body or data.payload,422)
     if data.payload:
-        ensure(data.filename and re.fullmatch(r"[^/\\\x00-\x1f]+\.(?:png|jpg|jpeg|webm|ogg|mp4|pdf|txt)",data.filename,re.I) and data.mime in {"image/jpeg","image/png","audio/webm","audio/ogg","audio/mp4",
+        sealed=data.mime=="application/octet-stream"
+        if sealed:
+            ensure(private_files(),403)
+            ensure(data.filename=="locked.bin" and body.startswith("protected.v1."),422)
+        else:
+            ensure(not body.startswith("protected.v1."),422)
+            ensure(data.filename and re.fullmatch(r"[^/\\\x00-\x1f]+\.(?:png|jpg|jpeg|webm|ogg|mp4|pdf|txt)",data.filename,re.I) and data.mime in {"image/jpeg","image/png","audio/webm","audio/ogg","audio/mp4",
                "video/mp4","video/webm","application/pdf","text/plain"},422)
         try:
             raw=base64.b64decode(data.payload,validate=True)
@@ -67,7 +77,10 @@ def send(db,room,user,data,background):
             raise HTTPException(422,"Invalid file")
         ensure(0<len(raw)<=2097152,413)
         audience(db,room,user)
-        scanning.check(raw)
+        if sealed:
+            ensure(len(raw)>30,422)
+        else:
+            scanning.check(raw)
     else:
         ensure(not data.filename and not data.mime,422)
     group=room.startswith("g.")

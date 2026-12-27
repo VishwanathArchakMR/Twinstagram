@@ -14,6 +14,7 @@ cat >>"$work/restore.sql" <<'SQL'
 UPDATE public.studio_projects SET state='ready',due=NULL WHERE state='scheduled';
 UPDATE public.studio_projects SET state='failed' WHERE state IN ('queued','rendering');
 DELETE FROM public.alert_jobs;
+DELETE FROM public.trial_options;
 SQL
 psql -X -q -1 -v ON_ERROR_STOP=1 -d "$RESTORE_DB" -f "$work/restore.sql"
 psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) AS restored_users FROM users'

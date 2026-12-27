@@ -243,7 +243,12 @@ el('copy').onclick=run(async()=>{
 function billing(p){
   plan=p
   el('billing').hidden=false
-  el('plan').textContent='@'+p.owner+' · '+(p.active?'Active':'Inactive')+' · ₹'+p.spent+' spent of ₹'+p.ceiling+' · Manual renewal every 30 days.'
+  el('plan').textContent='@'+p.owner+' · '+(p.active?'Active':'Inactive')+' · ₹'+p.spent+' spent of ₹'+p.ceiling+' · '+(p.automatic?'Automatic':'Manual')+' renewal every 30 days.'
+  el('credits').textContent='Simulated credits on current posts · ₹'+p.credits
+  el('automatic').hidden=p.automatic||!p.refundable
+  el('manual').hidden=!p.automatic
+  el('meter').hidden=p.metered
+  el('unmeter').hidden=!p.metered
   el('cap').value=p.ceiling
   el('subscribe').hidden=!!p.active
   el('subscribe').textContent='Subscribe for ₹'+p.price
@@ -257,8 +262,10 @@ function billing(p){
     return row
   }))
 }
-for(const action of ['limit','subscribe','cancel','renew','refund']){
+for(const action of ['limit','subscribe','cancel','renew','refund','automatic','manual','meter','unmeter']){
   el(action).onclick=run(async()=>{
+    if(action==='automatic'&&!confirm('Simulate ₹99 every 30 days within your test cap?'))return
+    if(action==='meter'&&!confirm('Count ₹1 per model reservation until disabled, even after cancellation?'))return
     if(action==='refund'&&!confirm('End Plus and reverse the current simulated payment?'))return
     const next=await call('trial')
     if(next.owner!==plan.owner||next.revision!==plan.revision){billing(next);throw Error('Plan changed. Review and retry.')}

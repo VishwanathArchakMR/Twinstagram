@@ -9,6 +9,7 @@ import automation
 import studio
 import sources
 import memory
+import mobile_api
 
 
 def enqueue(db, pid):
@@ -57,6 +58,7 @@ if __name__ == "__main__":
                 with conn:
                     conn.execute("BEGIN IMMEDIATE")
                     memory.purge(conn)
+                    conn.execute("DELETE FROM mail_tokens WHERE expires<=unixepoch()")
                     conn.execute("DELETE FROM beta_invites WHERE expires<=unixepoch()-2592000")
                     for table in ("call_links","call_seats","call_signals"):
                         conn.execute(f"DELETE FROM {table} WHERE expires<=unixepoch()")
@@ -65,7 +67,8 @@ if __name__ == "__main__":
                         ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")
                 last=time.monotonic()
                 sources.process(conn)
-            worked = automation.process(conn)
+            worked = mobile_api.renew_due(conn)
+            worked = automation.process(conn) or worked
             worked = process(conn) or worked
             worked = studio.process(conn) or worked
         if not worked:

@@ -38,6 +38,6 @@ Restore into a new isolated database. Allow space for both a decrypted archive a
 
 ## Simulated billing
 
-In Pocket, set a test cap and subscribe. A refund reverses the active unexpired test period and ends access immediately. Cancellation ends access without a refund. Revision checks reject repeated stale actions. Renewals remain manual. `TWIN_SIMULATE_PLUS=1` raises the shared model request limit from 10 to 20 per minute for current simulated subscriptions. It is disabled by default. Never use this self-service simulation to authorize paid production benefits.
+In Pocket, set a test cap and subscribe. A refund reverses the active unexpired test period and ends access immediately. Cancellation ends access without a refund. Revision checks reject repeated stale actions. Renewals default to manual. See [Phase 22](PHASE22.md) for optional worker simulations. `TWIN_SIMULATE_PLUS=1` raises the shared model request limit from 10 to 20 per minute for current simulated subscriptions. It is disabled by default. Never use this self-service simulation to authorize paid production benefits.
 
 The Support dashboard shows aggregate test gross, refunds, net and current memberships. The ledger check detects revision gaps, unexpected event amounts, negative net spend and inconsistent active state. It cannot verify provider settlement. Real payments, public admission, external security review, staffed moderation, regional failover and production traffic tests remain separate release decisions.

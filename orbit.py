@@ -102,7 +102,8 @@ def board(db,cid,user,token,started=False):
         AND s.expires>unixepoch() ORDER BY l.id""",cid,user)
     polls=rows(db,"""SELECT t.*,v.choice AS mine FROM orbit_polls t LEFT JOIN orbit_votes v
         ON v.poll=t.id AND v.owner=? WHERE t.circle=?"""+VISIBLE+" ORDER BY t.created DESC,t.id",user,cid,user)
-    return dict(joined=True,people=people,cards=cards,links=links,polls=polls)
+    from live import call_state
+    return dict(joined=True,people=people,cards=cards,links=links,polls=polls,conference=call_state(db,cid,user))
 
 
 def command(db,cid,user,token,d):

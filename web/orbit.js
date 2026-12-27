@@ -1,3 +1,4 @@
+import {conference} from './conference.js'
 import {createStage} from './stage.js'
 
 const $=id=>document.getElementById(id)
@@ -5,7 +6,30 @@ const position=n=>'ABCDE'[n%5]+(Math.floor(n/5)+1)
 const notice=text=>$('message').textContent=text
 let user,cid,data,stage,busy=false,beat=0,polling
 let socket,missed=false
+let audio
+function stopAudio(){
+  const current=audio
+  current?.leave()
+  current?.stop()
+  audio=null
+}
+$('voiceCall').onclick=async()=>{
+  if(!data||audio)return
+  audio=conference('g.'+cid,call,e=>notice(e.message),stream=>{
+    if(!stream)audio=null
+    $('muteMic').hidden=!stream
+    $('muteMic').textContent='Mute'
+    $('muteMic').onclick=()=>{
+      const track=stream?.getAudioTracks()[0]
+      if(track){track.enabled=!track.enabled;$('muteMic').textContent=track.enabled?'Mute':'Unmute'}
+    }
+  })
+  await audio.join(false)
+}
+$('hang').onclick=stopAudio
+window.addEventListener('pagehide',stopAudio)
 function reset(){
+  stopAudio()
   const active=socket
   socket=null
   active?.close()
@@ -73,6 +97,12 @@ for(const id of ['gesture','color'])$(id).onchange=run(()=>move(me().cell))
 function map(){
   const people=data.people
   const own=me()
+  for(const tile of $('participants').querySelectorAll('figure')){
+    const remote=people.find(p=>p.owner===tile.dataset.owner)
+    let label=tile.querySelector('small')
+    if(!label){label=node('small','');tile.append(label)}
+    label.textContent=remote?'Board position · '+position(remote.cell):'Circle participant outside board'
+  }
   $('color').value=own.color
   $('gesture').value=own.gesture
   $('location').textContent=position(own.cell)
@@ -192,6 +222,7 @@ function applyBoard(next){
   if(!next.joined){reset();notice('Your session ended. Join again to continue.');return}
   const prev=data
   data=next
+  if(next.conference)audio?.sync(next.conference)
   $('room').hidden=$('leave').hidden=false
   $('welcome').hidden=$('join').hidden=$('circle').disabled=true
   for(const [key,render] of Object.entries({cards,polls,links})){
@@ -232,7 +263,7 @@ for(const id of ['verifyFile','restore']){
   })
 }
 const update=run(async()=>{
-  if(!data||document.hidden&&!stage?.immersive())return
+  if(!data||document.hidden&&!audio&&!stage?.immersive())return
   if(Date.now()-beat>=16000){await send('ping').catch(async e=>{await refresh();throw e});beat=Date.now()}
   if(!socket||socket.readyState!==1||missed){
     missed=false

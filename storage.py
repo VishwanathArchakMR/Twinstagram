@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql", ROOT / "migrations/016_calls.sql", ROOT / "migrations/017_studio.sql", ROOT / "migrations/018_wellbeing.sql", ROOT / "migrations/019_career.sql", ROOT / "migrations/020_guardrails.sql", ROOT / "migrations/021_admission.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql", ROOT / "migrations/016_calls.sql", ROOT / "migrations/017_studio.sql", ROOT / "migrations/018_wellbeing.sql", ROOT / "migrations/019_career.sql", ROOT / "migrations/020_guardrails.sql", ROOT / "migrations/021_admission.sql", ROOT / "migrations/022_pilot.sql"]
 
 
 def initialize(path):
@@ -58,7 +58,7 @@ def snapshot(source, destination):
                     if copy.execute("SELECT 1 FROM sqlite_master WHERE name='studio_projects'").fetchone():
                         copy.execute("UPDATE studio_projects SET state='ready',due=NULL WHERE state='scheduled'")
                         copy.execute("UPDATE studio_projects SET state='failed' WHERE state IN ('queued','rendering')")
-                    for transient in ("beta_invites","pulse","alert_jobs","orbit_presence","orbit_links","semantic_cache"):
+                    for transient in ("mail_tokens","trial_options","beta_invites","pulse","alert_jobs","orbit_presence","orbit_links","semantic_cache"):
                         if copy.execute("SELECT 1 FROM sqlite_master WHERE name=?",(transient,)).fetchone():
                             copy.execute(f"DELETE FROM {transient}")
                     # Restore must never replay a previously approved message.
