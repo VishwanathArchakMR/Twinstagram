@@ -55,8 +55,10 @@ def run():
         source = str(Path(folder)/"source.sqlite")
         env = {k:v for k,v in os.environ.items() if not k.startswith("TWIN_")}
         env.update(TWIN_DB=source,TEST_ORIGIN="http://127.0.0.1:8220")
-        with server(8220,env):
+        with server(8220,env) as source_api:
             subprocess.run(["node","test_flow.cjs"],env=env,check=True)
+            login(source_api,"artist")
+            source_api.put("/api/privacy/requests",json={"disabled":True}).raise_for_status()
         before = migrate.transfer(source,target)
         with psycopg.connect(target) as pg:
             assert not pg.execute("SELECT to_regclass('public.users')").fetchone()[0]
@@ -80,6 +82,9 @@ def run():
         sid = a.cookies.get("sid")
         b.cookies.set("sid",sid)
         assert b.get("/api/home").json()["name"]=="artist"
+        assert "requests" in b.get("/api/security").raise_for_status().json()["restricted"]
+        a.put("/api/privacy/requests",json={"disabled":False}).raise_for_status()
+        assert "requests" not in b.get("/api/security").raise_for_status().json()["restricted"]
         a.post("/api/logout").raise_for_status()
         assert b.get("/api/home").status_code==401
         b.cookies.clear()

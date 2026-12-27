@@ -7,7 +7,7 @@ from collections import Counter
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from trust import ensure, rows
+from trust import ensure, rows, restricted
 
 
 class Form(BaseModel):
@@ -47,6 +47,9 @@ def relation(db,user,target,action):
         db.execute("BEGIN IMMEDIATE")
         peer=next((p for p in people(db,user) if p["name"]==target),None)
         ensure(peer)
+        if action in ("follow","request"):
+            capability="followers" if action=="follow" else "requests"
+            ensure(not restricted(db,target,capability),403)
         if action=="follow":
             db.execute("INSERT OR IGNORE INTO following VALUES(?,?)",(user,target))
         elif action=="unfollow":
@@ -90,6 +93,11 @@ ACCESS = """ FROM visible_posts p JOIN members m ON m.circle=p.circle
     WHERE m.name=? AND NOT EXISTS (SELECT 1 FROM excluded x WHERE x.owner=m.name AND x.target=p.author)"""
 
 
+def comment_key(value):
+    text=unicodedata.normalize("NFKC",value).casefold()
+    return " ".join("".join(c for c in text if unicodedata.category(c)!="Cf").split())
+
+
 def interact(db,user,pid,action,value):
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -97,7 +105,13 @@ def interact(db,user,pid,action,value):
         ensure(item)
         if action=="comment":
             ensure(value and len(value)<=500,422)
-            ensure(db.execute("SELECT count(*) FROM comments WHERE owner=? AND created>unixepoch()-60",(user,)).fetchone()[0]<20,429)
+            recent=rows(db,"SELECT body FROM comments WHERE owner=? AND created>unixepoch()-60 LIMIT 20",user)
+            ensure(len(recent)<20,429)
+            signature=comment_key(value)
+            ensure(signature,422)
+            if sum(comment_key(row["body"])==signature for row in recent)>=3:
+                from fastapi import HTTPException
+                raise HTTPException(429,"Repeated comment. Wait a minute before posting again.")
             db.execute("INSERT INTO comments VALUES(?,?,?,?,unixepoch())",(secrets.token_urlsafe(18),pid,user,value))
         elif action=="react":
             ensure(value in ("","Thanks","Support","Celebrate"),422)

@@ -43,10 +43,25 @@ class Trust(unittest.TestCase):
         self.b.post("/api/safety/report/"+self.pid,json="Spam").raise_for_status()
         rid=self.mod.get("/api/security").json()["queue"][0]["id"]
         self.assertEqual(self.b.post("/api/safety/hide/"+rid).status_code,403)
-        self.mod.post("/api/safety/hide/"+rid).raise_for_status()
+        with sqlite3.connect(DB) as db:
+            db.execute("INSERT INTO moderators VALUES('peer')")
+        try:
+            self.assertNotIn(rid,[r["id"] for r in self.b.get("/api/security").json()["queue"]])
+        finally:
+            with sqlite3.connect(DB) as db:
+                db.execute("DELETE FROM moderators WHERE owner='peer'")
+        self.assertEqual(self.mod.post("/api/safety/hide/"+rid,json="Unreviewed").status_code,422)
+        self.mod.post("/api/safety/hide/"+rid,json="Spam").raise_for_status()
+        self.assertEqual(self.a.get("/api/security").json()["decisions"][0]["decision"],"Spam")
         self.assertFalse(self.b.get(self.path).json())
         self.a.post("/api/safety/appeal/"+rid,json="Please review").raise_for_status()
+        proof={"password":"example only 321"}
+        reporter=self.b.post("/api/security/export",json=proof).raise_for_status().json()
+        self.assertNotIn("Please review",str(reporter))
+        self.assertIn("Please review",str(self.a.post("/api/security/export",json=proof).json()["appeals"]))
         self.mod.post("/api/safety/restore/"+rid).raise_for_status()
+        item=self.b.get("/api/security").json()["submitted"][0]
+        self.assertEqual((item["state"],item["resolution"]),("restored","No violation"))
         self.assertTrue(self.b.get(self.path).json())
 
     def test_remove(self):
@@ -127,3 +142,46 @@ class Trust(unittest.TestCase):
         self.assertEqual(self.a.post("/api/posts/"+d["id"]+"/approve").status_code,429)
         other=post(self.a,self.cid,"Request").json()
         self.a.post("/api/posts/"+other["id"]+"/approve").raise_for_status()
+
+    def test_revoke_every_other_session(self):
+        from fastapi.testclient import TestClient
+        from app import app
+        guest=TestClient(app,headers={"X-Twin":"web"})
+        proof={"password":"example only 321"}
+        guest.post("/api/auth/login",json=dict(proof,name="peer")).raise_for_status()
+        url="/api/security/revoke-others"
+        self.assertEqual(self.b.post(url,json={"password":"wrong password"}).status_code,403)
+        guest.get("/api/home").raise_for_status()
+        self.assertGreaterEqual(self.b.post(url,json=proof).raise_for_status().json()["revoked"],1)
+        self.assertEqual(guest.get("/api/home").status_code,401)
+        self.b.get("/api/home").raise_for_status()
+        self.a.get("/api/home").raise_for_status()
+
+    def test_model_controls(self):
+        import os
+        from unittest.mock import patch
+        url="/api/privacy/models"
+        self.assertEqual(self.a.put(url,json={"disabled":"false"}).status_code,422)
+        self.a.put(url,json={"disabled":True}).raise_for_status()
+        self.addCleanup(self.a.put,url,json={"disabled":False})
+        with patch.dict(os.environ,TWIN_MODEL="local"),patch("httpx.post") as model:
+            self.assertEqual(post(self.a,self.cid).status_code,403)
+            for path,payload in [("studio/plan",{"idea":"A new idea"}),("career/resume",{"target":"Engineering"})]:
+                self.assertEqual(self.a.post("/api/"+path,json=dict(payload,ai=True)).status_code,403)
+            self.a.post("/api/studio/plan",json={"idea":"Local draft"}).raise_for_status()
+            model.assert_not_called()
+        self.assertIn("models",self.a.get("/api/security").json()["restricted"])
+        self.assertNotIn("models",self.b.get("/api/security").json()["restricted"])
+
+    def test_privacy_and_spam(self):
+        for option,action in [("requests","request"),("followers","follow")]:
+            url="/api/privacy/"+option
+            self.a.put(url,json={"disabled":True}).raise_for_status()
+            self.addCleanup(self.a.put,url,json={"disabled":False})
+            self.assertEqual(self.b.post("/api/network/studio/"+action).status_code,403)
+        url="/api/social/"+self.pid+"/comment"
+        for msg in ("Hello there","HELLO   there","Ｈello there"):
+            self.b.post(url,json=msg).raise_for_status()
+        self.assertEqual(self.b.post(url,json="hel\u200blo there").status_code,429)
+        self.b.post(url,json="Different").raise_for_status()
+        self.a.post(url,json="Hello there").raise_for_status()

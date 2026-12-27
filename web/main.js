@@ -520,6 +520,27 @@ function render() {
   if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }
+const protections={
+  models:['AI model requests','Controls your new writing, embedding, note, résumé and Studio model jobs. Requests already sent may finish.'],
+  automation:['Automated messages','Disabling revokes all approved replies and follow-ups. Turning this back on requires new approvals.'],
+  requests:['Friend requests','Controls new invitations. Pending requests and friendships stay unchanged.'],
+  followers:['New followers','Existing followers stay connected. Use Block to restrict an account.']
+}
+function protectionControls(s){
+  return Object.entries(protections).map(([id,[label,help]])=>{
+    const off=s.restricted.includes(id)
+    return `<details open><summary>${label} · ${off?'Off':'On'}</summary>
+      <p>${help}</p>${button('setRestriction',(off?'Enable ':'Disable ')+(id==='models'?'AI model requests':label.toLowerCase()),id)}</details>`
+  }).join('')
+}
+function decision(item){
+  return [item.state,item.decision,item.resolution].filter(Boolean).map(esc).join(' · ')
+}
+function reviewReason(id){
+  return `<label>Policy reason for hiding or upholding
+    <select id="reason-${esc(id)}"><option value="">Choose a reason</option>
+    ${['Spam','Harassment','Impersonation','Privacy violation','Unsafe content','Other'].map(r=>`<option>${r}</option>`).join('')}</select></label>`
+}
 function safetyView(){
   const s=safety
   return `<div class="hero"><small>Account · @${esc(home.name)}</small><h1>${tr('Safety & privacy')}</h1>
@@ -530,14 +551,18 @@ function safetyView(){
     button('setup','Set up authenticator')+button('activate','Confirm code')}
     ${button('passkey','Add passkey')+providerButtons('link')}</div>
     ${s.logins.map(l=>button('unlink','Remove '+l.provider,l.id)).join('')}</article>
-    <article><h2>${tr('Devices')}</h2>${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
+    <article><h2>${tr('Devices')}</h2>${button('revokeOthers','Sign out all other devices')}${s.devices.map(d=>`<p>${esc(d.label)}</p>${d.current?'Current session':button('revoke','Sign out device',d.id)}`).join('')}</article>
+    <article><h2>AI and privacy controls</h2>${protectionControls(s)}</article>
     <article><h2>${tr('Your data')}</h2><p>Export a JSON copy or permanently delete your account. Deletion removes posts and their chats. Shared circles transfer to the next member by handle.</p>
     ${button('export','Download data')}${button('deleteAccount','Delete account')}</article></div>
     <div><article><h2>${tr('Blocked accounts')}</h2>
     ${s.blocks.map(b=>button('unblock','Unblock @'+b.target,b.target)).join('')||'No blocked accounts'}</article>
+    <article><h2>My reports</h2>
+    ${s.submitted.map(r=>`<p>Case ${esc(r.id.slice(0,8))} · ${r.submitted_at?when(r.submitted_at)+" · ":""}${decision(r)}</p>`).join('')||'No reports submitted'}</article>
     <article><h2>${tr('Moderation decisions')}</h2>
-    ${s.decisions.map(d=>`<p>${esc(d.topic)} · ${esc(d.state)}</p>${d.state==='hidden'?button('appeal','Appeal',d.id):''}`).join('')||'No decisions'}</article>
+    ${s.decisions.map(d=>`<p>${esc(d.topic)} · ${decision(d)}</p>${d.state==='hidden'?button('appeal','Appeal',d.id):''}`).join('')||'No decisions'}</article>
     ${s.queue.map(r=>`<article><h2>Review · @${esc(r.author)}</h2><p>${esc(r.body)}</p><p>Report · ${esc(r.reason)}</p>
+    ${r.decision?`<p>Original decision · ${esc(r.decision)}</p>`:''}${reviewReason(r.id)}
     ${r.state==='open'?button('hideReport','Hide post',r.id)+button('dismiss','Dismiss report',r.id):
     `<p>Appeal · ${esc(r.appeal)}</p>`+button('restoreReport','Restore post',r.id)+button('uphold','Uphold decision',r.id)}</article>`).join('')}
     <article><h2>${tr('Activity')}</h2>${s.events.map(e=>`<p>${esc(e.action)} · ${new Date(e.created*1000).toLocaleString()}</p>`).join('')}</article></div></div>`
@@ -1198,6 +1223,18 @@ async function act(action,id) {
       alert('Password reset. Sign in again and re-enroll your sign-in methods.')
       return login()
     }
+    case 'setRestriction':{
+      const disabled=!safety.restricted.includes(id)
+      if(disabled&&['automation','models'].includes(id)&&!confirm(id==='automation'?
+          'Revoke all automated replies and queued follow-ups?':'Stop new model requests and cancel pending AI renders?'))return
+      await api('privacy/'+id,{disabled},'PUT')
+      break
+    }
+    case 'revokeOthers':{
+      const result=await api('security/revoke-others',await proof())
+      $('notice').textContent='Other sessions signed out · '+result.revoked
+      break
+    }
     case 'revoke':await api('devices/'+id,undefined,'DELETE');break
     case 'unlink':await api('credentials/'+encodeURIComponent(id),undefined,'DELETE');break
     case 'evict': {
@@ -1208,10 +1245,12 @@ async function act(action,id) {
     }
     case 'block':case 'unblock':case 'report':case 'appeal':case 'hideReport':case 'restoreReport':case 'dismiss':case 'uphold':{
       if(action==='block'&&!confirm('Block @'+id+' and close all mutual chats?'))return
-      const detail=['report','appeal'].includes(action)?prompt('Reason for review by a moderator'):''
+      const needsReason=['hideReport','uphold'].includes(action)
+      const detail=needsReason?$('reason-'+id).value:['report','appeal'].includes(action)?prompt('Reason for review by a moderator'):''
+      if(needsReason&&!detail)throw Error('Select the policy reason for this decision.')
       if(detail===null)return
-      await api('safety/'+action.replace('Report','')+'/'+id,detail,'POST')
-      if(action==='report')alert('Report submitted.')
+      const result=await api('safety/'+action.replace('Report','')+'/'+id,detail,'POST')
+      if(action==='report')alert('Case '+result.case.slice(0,8)+'. Track it in Safety under My reports.')
       break
     }
     case 'setup':case 'activate':case 'export':case 'deleteAccount':case 'remove-factor':{

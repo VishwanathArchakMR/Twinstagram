@@ -599,6 +599,7 @@ def twin_options(action: Literal["pair","unpair","forget-style"],user: User,db: 
 def reserve_model(db,user):
     with db:
         db.execute("BEGIN IMMEDIATE")
+        trust.require_allowed(db,user,"models")
         trust.ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Model request'
             AND created>unixepoch()-60""",(user,)).fetchone()[0]<10,429)
         trust.audit(db,user,"Model request")
@@ -724,8 +725,29 @@ def security(request: Request,user: User,db: Db):
     return trust.status(db,user,digest(request.cookies["sid"]))
 
 
+class Restriction(Input):
+    disabled: bool = Field(strict=True)
+
+
+@app.put("/api/privacy/{capability}")
+def privacy(capability: Literal["models","automation","requests","followers"],data: Restriction,user: User,db: Db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if data.disabled:
+            db.execute("INSERT OR IGNORE INTO restrictions(owner,capability) VALUES(?,?)",(user,capability))
+            if capability=="automation":
+                automation.stop(db,user)
+            if capability=="models":
+                db.execute("""UPDATE studio_projects SET state='failed',render_token=NULL
+                    WHERE owner=? AND generation<>'standard' AND state IN ('rendering','queued')""",(user,))
+        else:
+            db.execute("DELETE FROM restrictions WHERE owner=? AND capability=?",(user,capability))
+        trust.audit(db,user,("Disabled " if data.disabled else "Enabled ")+capability)
+    return {}
+
+
 @app.post("/api/security/{op}")
-def secure(op: Literal["setup","activate","export","delete","remove-factor"],data: Proof,
+def secure(op: Literal["setup","activate","export","delete","remove-factor","revoke-others"],data: Proof,
            request: Request,response: Response,user: User,db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -744,6 +766,13 @@ def secure(op: Literal["setup","activate","export","delete","remove-factor"],dat
                 (user,secret)).rowcount,409)
             return {"secret":secret}
         trust.otp(db,user,data.code)
+        if op=="revoke-others":
+            current=digest(request.cookies["sid"])
+            trust.ensure(db.execute("SELECT 1 FROM sessions WHERE name=? AND token=? AND expires>unixepoch()",
+                                    (user,current)).fetchone(),401)
+            count=db.execute("DELETE FROM sessions WHERE name=? AND token<>?",(user,current)).rowcount
+            trust.audit(db,user,"Signed out other devices")
+            return {"revoked":count}
         if op=="export":
             return trust.export(db,user,digest(request.cookies["sid"]))
         if op=="remove-factor":
@@ -814,8 +843,11 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
         elif action=="report":
             trust.ensure(detail and db.execute("""SELECT 1 FROM visible_posts p JOIN members m ON m.circle=p.circle
                 WHERE m.name=? AND p.id=? AND p.author<>?""",(user,target,user)).fetchone())
-            db.execute("INSERT OR IGNORE INTO reports(id,post,reporter,reason) VALUES(?,?,?,?)",
+            db.execute("INSERT OR IGNORE INTO reports(id,post,reporter,reason,submitted_at) VALUES(?,?,?,?,unixepoch())",
                        (key(),target,user,detail))
+            case=db.execute("SELECT id FROM reports WHERE post=? AND reporter=?",(target,user)).fetchone()[0]
+            trust.audit(db,user,"Report "+case)
+            return {"case":case}
         elif action=="appeal":
             trust.ensure(detail and db.execute("""UPDATE reports SET appeal=?,state='appealed'
                 WHERE id=? AND state='hidden' AND post IN (SELECT id FROM posts WHERE author=?)""",
@@ -824,8 +856,14 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
             trust.ensure(trust.admin(db,user),403)
             state={"hide":"hidden","dismiss":"dismissed","restore":"restored","uphold":"upheld"}[action]
             old="open" if action in ("hide","dismiss") else "appealed"
-            require(db.execute("""UPDATE reports SET state=? WHERE id=? AND state=? AND reporter<>?
-                AND post IN (SELECT id FROM posts WHERE author<>?)""",(state,target,old,user,user)).rowcount)
+            column="decision" if old=="open" else "resolution"
+            reason=detail or ("No violation" if action in ("restore","dismiss") else "Other")
+            trust.ensure(reason in trust.REASONS and (reason=="No violation")==(
+                action in ("restore","dismiss")),422)
+            require(db.execute(f"""UPDATE reports SET state=?,{column}=? WHERE id=? AND state=? AND reporter<>?
+                AND post IN (SELECT id FROM posts WHERE author<>?)""",(state,reason,target,old,user,user)).rowcount)
+            trust.audit(db,user,"Review "+target+" · "+state+" · "+reason)
+            return {}
         trust.audit(db,user,action)
     return {}
 
@@ -986,6 +1024,8 @@ def studio_list(user: User,db: Db):
 @app.post("/api/studio/plan")
 def studio_plan(data: storyboard.Plan,user: User,db: Db):
     trust.ensure(operations.enabled(db,user,"studio"),403)
+    if data.ai:
+        reserve_model(db,user)
     return storyboard.draft(db,user,data)
 
 
@@ -1055,6 +1095,8 @@ def resume_draft(user: User,db: Db):
 
 @app.post("/api/career/resume")
 def tailored_resume(data: career.Target,user: User,db: Db):
+    if data.ai:
+        reserve_model(db,user)
     return career.tailor(db,user,data)
 
 

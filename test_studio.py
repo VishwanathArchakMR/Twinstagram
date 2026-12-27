@@ -9,8 +9,8 @@ from PIL import Image
 
 import database
 import studio
-from app import DB
 from test_app import account
+from app import DB
 
 
 def photo():
@@ -150,6 +150,25 @@ class Studio(unittest.TestCase):
         finally:
             with sqlite3.connect(DB) as db:
                 db.execute("DELETE FROM actions WHERE owner='artist7' AND action='Studio render'")
+
+    def test_model_stop(self):
+        import os
+        url="/api/privacy/models"
+        self.addCleanup(self.owner.put,url,json={"disabled":False})
+        with patch.dict(os.environ,TWIN_STUDIO_AI="1"):
+            self.create(ai=True)
+            self.owner.post(self.path+"/render?queue=true").raise_for_status()
+            self.owner.put(url,json={"disabled":True}).raise_for_status()
+            self.assertFalse(self.tick())
+            self.assertEqual(self.owner.post(self.path+"/render").status_code,403)
+            self.owner.put(url,json={"disabled":False}).raise_for_status()
+            self.assertFalse(self.tick())
+            def disable(*_):
+                self.owner.put(url,json={"disabled":True}).raise_for_status()
+                return [("image/jpeg",b"discard")]
+            with patch("studio_render.render",side_effect=disable):
+                self.assertEqual(self.owner.post(self.path+"/render").status_code,409)
+            self.assertEqual(self.owner.get(self.asset).status_code,404)
 
     def test_ai_background(self):
         import os

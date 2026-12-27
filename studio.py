@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 import media
 import scanning
 import studio_render
-from trust import audit, ensure, rows
+from trust import audit, ensure, rows, require_allowed
 
 
 class Form(BaseModel):
@@ -108,6 +108,8 @@ def store(db,project,slot,mime,raw):
 
 
 def create(db,user,data):
+    if data.generation!="standard":
+        require_allowed(db,user,"models")
     if data.generation in ("image","restyle"):
         ensure(studio_render.ai_enabled(),503)
     if data.generation in ("video","video_edit"):
@@ -198,6 +200,8 @@ def begin(db,user,key,queue=False):
         p=lookup(db,key)
         ensure(p["owner"]==user and permitted(db,p))
         ensure(p["state"] in ("draft","failed","queued"),409)
+        if p["generation"]!="standard":
+            require_allowed(db,user,"models")
         if queue:
             db.execute("UPDATE studio_projects SET state='queued' WHERE id=?",(key,))
             return None

@@ -44,27 +44,49 @@ def rows(db,sql,*args):
     return [dict(r) for r in db.execute(sql,args)]
 
 
+REASONS=("Spam","Harassment","Impersonation","Privacy violation","Unsafe content","Other","No violation")
+
+
+def restricted(db,user,capability):
+    return bool(db.execute("SELECT 1 FROM restrictions WHERE owner=? AND capability=?",
+                           (user,capability)).fetchone())
+
+
+def require_allowed(db,user,capability):
+    if restricted(db,user,capability):
+        raise HTTPException(403,"Disabled in Safety and privacy.")
+
+
 def status(db,user,token):
     return dict(
+        restricted=[r[0] for r in db.execute("SELECT capability FROM restrictions WHERE owner=? ORDER BY capability",(user,))],
+        submitted=rows(db,"""SELECT id,state,decision,resolution,submitted_at FROM reports WHERE reporter=?
+                            ORDER BY submitted_at DESC,id LIMIT 100""",user),
         devices=rows(db,"""SELECT d.id,d.label,s.expires,s.token=? AS current FROM sessions s
             JOIN devices d ON s.token=d.token WHERE s.name=? AND s.expires>unixepoch()""",token,user),
         blocks=rows(db,"SELECT target FROM blocks WHERE owner=?",user),
         factors=rows(db,"SELECT active FROM factors WHERE owner=?",user),
         logins=rows(db,"SELECT provider,id FROM credentials WHERE owner=?",user),
         events=rows(db,"SELECT action,created FROM actions WHERE owner=? AND created>=unixepoch()-2592000 ORDER BY created DESC LIMIT 50",user),
-        decisions=rows(db,"""SELECT r.id,p.topic,r.state FROM reports r JOIN posts p ON r.post=p.id
-                            WHERE p.author=? AND r.state IN ('hidden','appealed','upheld')""",user),
-        queue=rows(db,"""SELECT r.id,r.reason,r.state,r.appeal,p.author,p.body FROM reports r
-                        JOIN posts p ON r.post=p.id WHERE r.state IN ('open','appealed')""") if admin(db,user) else [])
+        decisions=rows(db,"""SELECT r.id,p.topic,r.state,r.decision,r.resolution FROM reports r JOIN posts p ON r.post=p.id
+                            WHERE p.author=? AND r.state IN ('hidden','appealed','upheld','restored')""",user),
+        queue=rows(db,"""SELECT r.id,r.reason,r.state,r.appeal,r.decision,p.author,p.body FROM reports r
+                        JOIN posts p ON r.post=p.id WHERE r.state IN ('open','appealed')
+                        AND r.reporter<>? AND p.author<>? ORDER BY r.state,r.submitted_at,r.id LIMIT 100""",user,user) if admin(db,user) else [])
 
 
 def export(db,user,token):
     data=status(db,user,token)
     data.pop("queue")
+    data.pop("submitted")
+    # Appeals belong to authors. Reporter exports contain only their own text and outcomes.
+    data["reports"]=rows(db,"SELECT id,post,reason,state,decision,resolution,submitted_at FROM reports WHERE reporter=?",user)
+    data["appeals"]=rows(db,"""SELECT id,appeal FROM reports WHERE appeal IS NOT NULL AND
+                             post IN (SELECT id FROM posts WHERE author=?)""",user)
     for table,column in (("profiles","owner"),("following","owner"),("saved","owner"),("attendance","owner"),("comments","owner"),("reactions","owner"),("posts","author"),("messages","author"),("members","name"),
                          ("twin_preferences","owner"),("memories","owner"),("memory_settings","owner"),
                          ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
-                         ("twin_alerts","owner"),("uploads","owner"),("reports","reporter")):
+                         ("twin_alerts","owner"),("uploads","owner")):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
     for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)

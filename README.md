@@ -282,3 +282,7 @@ On Android and iOS, choose **Offline notebook** on the sign-in screen to write w
 English, Kannada and Hindi are available for mobile navigation, sign-in, key actions and offline writing. Some detail screens, errors and billing controls remain in English. Native-speaker review is pending.
 
 Run `python ops/pocket_check.py` with Playwright Chromium or `WEBKIT=1` for WebKit. In `mobile/`, run `npm ci` and `npm run check` for both Expo exports. Before release, verify offline save, cold launch, note erasure, keyboard layout, large text and screen readers on physical Android and iOS devices. Signing, push credentials and store distribution are separate release steps.
+
+## Phase 19 · Safety and privacy
+
+Open **Safety** on the web to manage model use, automated replies, incoming requests and follows, or sign out other devices. **My reports** shows moderation outcomes. The [privacy and review guide](ops/TRUST.md#phase-19--account-controls-and-moderation) covers migration 020, worker behavior, data exports, appeal handling and remaining limitations.

@@ -37,6 +37,20 @@ class Intelligence(unittest.TestCase):
         with database.connect(DB) as db:
             return automation.process(db,"twin_a")
 
+    def test_disable_automation(self):
+        grant=self.allow()
+        self.b.post(self.chat,json={"body":"hours?"}).raise_for_status()
+        url="/api/privacy/automation"
+        self.a.put(url,json={"disabled":True}).raise_for_status()
+        self.addCleanup(self.a.put,url,json={"disabled":False})
+        self.assertEqual(self.a.post("/api/intelligence/grants",json=self.rule).status_code,403)
+        with sqlite3.connect(DB) as db:
+            self.assertEqual(db.execute("SELECT state,reply FROM twin_grants WHERE id=?",(grant,)).fetchone(),("revoked",""))
+            self.assertFalse(db.execute("SELECT 1 FROM twin_tasks WHERE permission=?",(grant,)).fetchone())
+        self.a.put(url,json={"disabled":False}).raise_for_status()
+        self.assertFalse(self.process())
+        self.allow()
+
     def test_revocation(self):
         grant=self.allow()
         self.b.post(self.chat,json={"body":"hours?"}).raise_for_status()

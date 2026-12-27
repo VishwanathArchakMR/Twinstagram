@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import live
-from trust import ensure, rows
+from trust import ensure, rows, restricted, require_allowed
 
 
 class Approval(BaseModel):
@@ -58,6 +58,7 @@ def stop(db,user,gid=None):
 
 
 def check_capacity(db,user,room):
+    require_allowed(db,user,"automation")
     expire(db)
     ensure(not db.execute("SELECT 1 FROM twin_grants WHERE owner=? AND intro=? AND state='active'",
                           (user,room)).fetchone(),409)
@@ -111,7 +112,7 @@ def process(db,user=None):
         except HTTPException:
             close(db,task,"unavailable")
             return True
-        if not operations.enabled(db,owner,"automation"):
+        if restricted(db,owner,"automation") or not operations.enabled(db,owner,"automation"):
             close(db,task,"disabled")
             return True
         reply=task["reply"]

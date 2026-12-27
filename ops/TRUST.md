@@ -24,3 +24,23 @@ Safety exports account records, authored content, membership, discovery preferen
 Activity displays up to 50 actions over 30 days. Older entries are purged on subsequent audit writes. Database contents including messages and authenticator seeds need protected storage. Verify encrypted volume and key management, quarantine lifecycle rules, permission boundaries, backup expiration and deletion from derived stores before processing live data. Independent assessment and remediation sign-off remain open.
 
 Browser check — Run `python ops/passkey_check.py` from the repository root with Playwright and Chromium installed. Set CHROMIUM to override the executable. This uses a disposable account and Chromium virtual authenticator on localhost port 8356. Use localhost instead of the numeric loopback address for local passkeys.
+
+## Phase 19 · Account controls and moderation
+
+Back up before applying migration 020 to SQLite or PostgreSQL. Upgrade the API and workers together. Existing accounts keep their current behavior. Each disabled capability creates one row in `restrictions`. The transfer tool copies these rows and deletion removes them through the account foreign key.
+
+In **Safety → AI and privacy controls**, members can disable any of the following independently.
+
+- **AI model requests** blocks new account-initiated model calls for assisted writing, semantic memory retrieval, related matches, note classification, résumé selection, storyboard planning and AI rendering. It cancels queued AI renders and invalidates results still rendering. Inference already dispatched can finish. The switch leaves existing vectors, previously approved publishing schedules, other members’ searches, templates and keyword ranking unchanged.
+- **Automated messages** revokes active grants, deletes pending jobs and clears stored reply text. The worker checks the restriction before sending. Enabling again requires fresh approvals. Delivered messages remain in chat.
+- **Friend requests** and **New followers** affect incoming connections. They leave pending invitations, current relationships and visibility within shared circles unchanged.
+
+Use **Sign out all other devices** with the account password and enrolled second factor to revoke other sessions. The current session stays active. This does not change credentials. Review linked sign-in methods separately.
+
+### Review procedure
+
+Members can track up to 100 recent reports by case reference in **My reports**. Earlier cases have no recorded submission time. A moderator sees up to 100 actionable cases, appeals first, excluding their own posts and reports. Select a policy reason to hide a post or uphold a decision. Dismissal and restoration record “No violation”. Older clients omitting a reason record “Other” for adverse actions. A separate unresolved decision on the same post may still restrict visibility. A moderator may review an appeal of their earlier decision. Assign another reviewer operationally when independence is required.
+
+The reporter receives the case state and reason codes. Only the author and eligible moderators can read appeal text through the review and export flows. An author receives their own appeal text in their export. The activity log stores case references and policy outcomes without copying report or appeal text. It retains the existing 30-day window.
+
+Repeated comments are compared per account over 60 seconds, with whitespace, case, formatting characters and Unicode compatibility variants normalized for comparison only. A fourth matching submission is rejected. No automatic account penalty is applied. This rule is limited to comments.
