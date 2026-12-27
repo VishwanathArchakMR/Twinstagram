@@ -177,10 +177,16 @@ async function call(path,data,method='GET'){
 function run(fn){
   return async()=>{
     if(busy)return
+    const controls=document.querySelectorAll('#billing button, #cap, #sync, #take, #keep, #store, #forget, #copy')
     busy=true
+    for(const control of controls)control.disabled=true
     el('note').readOnly=true
     try{await fn()}catch(e){statusText(e instanceof TypeError?'Offline. Reconnect to sync.':e.message)}
-    finally{busy=false;el('note').readOnly=false}
+    finally{
+      busy=false
+      el('note').readOnly=false
+      for(const control of controls)control.disabled=false
+    }
   }
 }
 function save(){
