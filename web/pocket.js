@@ -1,6 +1,173 @@
 const el=id=>document.getElementById(id)
 const key='twinstagram.pocket.v1'
-const statusText=text=>el('result').textContent=text
+const labels={
+  "Back to Twinstagram": [
+    "ಟ್ವಿನ್‌ಸ್ಟಾಗ್ರಾಮ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+    "Twinstagram पर लौटें"
+  ],
+  "Pocket · Private draft": [
+    "ಪಾಕೆಟ್ · ಖಾಸಗಿ ಕರಡು",
+    "पॉकेट · निजी ड्राफ़्ट"
+  ],
+  "Pick up where you left off": [
+    "ಬಿಟ್ಟಲ್ಲಿಂದ ಮುಂದುವರಿಸಿ",
+    "जहाँ छोड़ा था वहीं से शुरू करें"
+  ],
+  "Message": [
+    "ಸಂದೇಶ",
+    "संदेश"
+  ],
+  "Sync draft": [
+    "ಕರಡು ಸಿಂಕ್ ಮಾಡಿ",
+    "ड्राफ़्ट सिंक करें"
+  ],
+  "Copy for Canvas": [
+    "ಕ್ಯಾನ್ವಾಸ್‌ಗೆ ನಕಲಿಸಿ",
+    "कैनवस के लिए कॉपी करें"
+  ],
+  "Another device made changes": [
+    "ಇನ್ನೊಂದು ಸಾಧನದಲ್ಲಿ ಬದಲಾವಣೆ ಆಗಿದೆ",
+    "दूसरे डिवाइस पर बदलाव हुए हैं"
+  ],
+  "Compare both versions before choosing. You can edit your draft above to combine them.": [
+    "ಆಯ್ಕೆಗೂ ಮುನ್ನ ಎರಡೂ ಪ್ರತಿಗಳನ್ನು ಹೋಲಿಸಿ. ಎರಡನ್ನೂ ಸೇರಿಸಲು ಮೇಲಿನ ಕರಡನ್ನು ತಿದ್ದಿ.",
+    "चुनने से पहले दोनों प्रतियाँ देखें। उन्हें मिलाने के लिए ऊपर अपना ड्राफ़्ट बदलें।"
+  ],
+  "Server version": [
+    "ಸರ್ವರ್ ಪ್ರತಿ",
+    "सर्वर की प्रति"
+  ],
+  "Use server version": [
+    "ಸರ್ವರ್ ಪ್ರತಿ ಬಳಸಿ",
+    "सर्वर की प्रति लें"
+  ],
+  "Save my version instead": [
+    "ನನ್ನ ಪ್ರತಿ ಉಳಿಸಿ",
+    "मेरी प्रति सहेजें"
+  ],
+  "Offline access": [
+    "ಆಫ್‌ಲೈನ್ ಬಳಕೆ",
+    "ऑफ़लाइन सुविधा"
+  ],
+  "Save a copy only on a personal device. Anyone using this browser can reopen it after sign-out or account deletion. Remove the copy before sharing the device.": [
+    "ವೈಯಕ್ತಿಕ ಸಾಧನದಲ್ಲಿ ಮಾತ್ರ ಉಳಿಸಿ. ಹೊರಬಂದರೂ ಖಾತೆ ಅಳಿಸಿದರೂ ಈ ಬ್ರೌಸರ್ ಬಳಸುವವರು ಪ್ರತಿಯನ್ನು ತೆರೆಯಬಹುದು. ಸಾಧನ ಹಂಚುವ ಮೊದಲು ಪ್ರತಿ ಅಳಿಸಿ.",
+    "केवल निजी डिवाइस पर सहेजें। साइन आउट या खाता मिटाने के बाद भी इस ब्राउज़र का कोई भी उपयोगकर्ता इसे खोल सकता है। डिवाइस साझा करने से पहले प्रति मिटाएँ।"
+  ],
+  "Save on this device": [
+    "ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿ",
+    "इस डिवाइस पर सहेजें"
+  ],
+  "Remove local copy": [
+    "ಸ್ಥಳೀಯ ಪ್ರತಿ ಅಳಿಸಿ",
+    "स्थानीय प्रति मिटाएँ"
+  ],
+  "Sync is manual. Copy a message into Canvas to preview and publish it.": [
+    "ನೀವೇ ಸಿಂಕ್ ಮಾಡಬೇಕು. ಮುನ್ನೋಟ ಮತ್ತು ಪ್ರಕಟಣೆಗಾಗಿ ಸಂದೇಶವನ್ನು ಕ್ಯಾನ್ವಾಸ್‌ಗೆ ನಕಲಿಸಿ.",
+    "खुद सिंक करें। देखने और प्रकाशित करने के लिए संदेश कैनवस में कॉपी करें।"
+  ],
+  "Draft": [
+    "ಕರಡು",
+    "ड्राफ़्ट"
+  ],
+  "Connect once to prepare offline access.": [
+    "ಆಫ್‌ಲೈನ್ ಬಳಕೆಗಾಗಿ ಒಮ್ಮೆ ಸಂಪರ್ಕಿಸಿ.",
+    "ऑफ़लाइन उपयोग के लिए एक बार कनेक्ट करें।"
+  ],
+  "Offline editor ready. Save a copy below to keep your text.": [
+    "ಆಫ್‌ಲೈನ್ ಸಂಪಾದಕ ಸಿದ್ಧ. ಕೆಳಗೆ ಪ್ರತಿ ಉಳಿಸಿ.",
+    "ऑफ़लाइन संपादक तैयार है। नीचे एक प्रति सहेजें।"
+  ],
+  "Offline. Reconnect to sync.": [
+    "ಆಫ್‌ಲೈನ್. ಸಿಂಕ್ ಮಾಡಲು ಸಂಪರ್ಕಿಸಿ.",
+    "ऑफ़लाइन। सिंक करने के लिए फिर जुड़ें।"
+  ],
+  "Offline. Save on this device before closing.": [
+    "ಆಫ್‌ಲೈನ್. ಮುಚ್ಚುವ ಮೊದಲು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿ.",
+    "ऑफ़लाइन। बंद करने से पहले इस डिवाइस पर सहेजें।"
+  ],
+  "Back online. Sync when ready.": [
+    "ಸಂಪರ್ಕ ಮರಳಿದೆ. ಸಿದ್ಧವಾದಾಗ ಸಿಂಕ್ ಮಾಡಿ.",
+    "फिर ऑनलाइन हैं। तैयार होने पर सिंक करें।"
+  ],
+  "Saved on device": [
+    "ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
+    "डिवाइस पर सहेजा गया"
+  ],
+  "No local copy": [
+    "ಸ್ಥಳೀಯ ಪ್ರತಿ ಇಲ್ಲ",
+    "स्थानीय प्रति नहीं है"
+  ],
+  "Unsynced edits": [
+    "ಸಿಂಕ್ ಆಗದ ಬದಲಾವಣೆಗಳು",
+    "बदलाव सिंक नहीं हुए"
+  ],
+  "Version": [
+    "ಆವೃತ್ತಿ",
+    "संस्करण"
+  ],
+  "Sync paused. Choose which version to save.": [
+    "ಸಿಂಕ್ ನಿಂತಿದೆ. ಉಳಿಸಬೇಕಾದ ಪ್ರತಿ ಆರಿಸಿ.",
+    "सिंक रुका है। सहेजने के लिए प्रति चुनें।"
+  ],
+  "Discard your edits?": [
+    "ನಿಮ್ಮ ಬದಲಾವಣೆ ಬಿಡಬೇಕೇ?",
+    "अपने बदलाव हटाएँ?"
+  ],
+  "Remove offline access to this draft on this device?": [
+    "ಈ ಸಾಧನದಿಂದ ಆಫ್‌ಲೈನ್ ಪ್ರತಿ ಅಳಿಸಬೇಕೇ?",
+    "इस डिवाइस से ऑफ़लाइन प्रति मिटाएँ?"
+  ],
+  "Server version loaded.": [
+    "ಸರ್ವರ್ ಪ್ರತಿ ತೆರೆಯಲಾಗಿದೆ.",
+    "सर्वर की प्रति खुल गई।"
+  ],
+  "Synced privately.": [
+    "ಖಾಸಗಿಯಾಗಿ ಸಿಂಕ್ ಆಗಿದೆ.",
+    "निजी रूप से सिंक हो गया।"
+  ],
+  "Copied. Paste into Canvas for review.": [
+    "ನಕಲಿಸಲಾಗಿದೆ. ಪರಿಶೀಲನೆಗೆ ಕ್ಯಾನ್ವಾಸ್‌ನಲ್ಲಿ ಅಂಟಿಸಿ.",
+    "कॉपी हुआ। समीक्षा के लिए कैनवस में चिपकाएँ।"
+  ],
+  "Different account. Remove the local copy or sign in as its owner.": [
+    "ಬೇರೆ ಖಾತೆ. ಸ್ಥಳೀಯ ಪ್ರತಿ ಅಳಿಸಿ ಅಥವಾ ಮಾಲೀಕರಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ.",
+    "अलग खाता। स्थानीय प्रति हटाएँ या उसके मालिक के खाते से जुड़ें।"
+  ],
+  "Sign in again to sync.": [
+    "ಸಿಂಕ್ ಮಾಡಲು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+    "सिंक करने के लिए फिर साइन इन करें।"
+  ],
+  "Local save failed. Copy your text before leaving.": [
+    "ಉಳಿಸಲು ಆಗಿಲ್ಲ. ಹೊರಡುವ ಮೊದಲು ಪಠ್ಯ ನಕಲಿಸಿ.",
+    "सहेजा नहीं गया। जाने से पहले टेक्स्ट कॉपी करें।"
+  ],
+  "Another tab changed storage. Local saving paused.": [
+    "ಮತ್ತೊಂದು ಟ್ಯಾಬ್ ಬದಲಾವಣೆ ಮಾಡಿದೆ. ಉಳಿಸುವಿಕೆ ನಿಂತಿದೆ.",
+    "दूसरे टैब ने बदलाव किया। स्थानीय सहेजना रुका है।"
+  ]
+}
+let lang='en',message='',warning=''
+const t=key=>labels[key]?.[{kn:0,hi:1}[lang]]||key
+const statusText=text=>{message=text;el('result').textContent=t(text)}
+const nodes=Array.from(document.querySelectorAll('[data-label]'),node=>[node,node.textContent])
+const intro=el('offlineStatus')
+let hint=intro.textContent
+function describe(){
+  el('who').textContent=(draft?'@'+draft.owner+' · ':'')+t('Draft')
+  el('saved').textContent=warning?t(warning):!draft?'':t(local?'Saved on device':'No local copy')+' · '+
+    (draft.dirty?t('Unsynced edits'):t('Version')+' '+draft.revision)
+}
+function language(value){
+  lang=document.documentElement.lang=el('language').value=['kn','hi'].includes(value)?value:'en'
+  for(const [node,key] of nodes)node.textContent=t(key)
+  intro.textContent=t(hint)
+  statusText(message)
+  describe()
+}
+el('language').onchange=e=>{
+  language(e.target.value)
+  try{localStorage.setItem('lang',lang)}catch{}
+}
 let draft,remote,plan,local=false,busy=false
 async function call(path,data,method='GET'){
   const r=await fetch('/api/'+path,{method,headers:{'X-Twin':'web','Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -18,16 +185,15 @@ function run(fn){
 }
 function save(){
   if(local){
-    try{localStorage.setItem(key,JSON.stringify(draft))}
-    catch{el('saved').textContent='Local save failed. Copy your text before leaving.';return}
+    try{localStorage.setItem(key,JSON.stringify(draft));warning=''}
+    catch{warning='Local save failed. Copy your text before leaving.'}
   }
-  el('saved').textContent=(local?'Saved on device':'No local copy')+' · '+(draft.dirty?'Unsynced edits':'Version '+draft.revision)
+  describe()
 }
 function show(d){
   draft=d
   el('note').disabled=false
   el('note').value=d.body
-  el('who').textContent='@'+d.owner+' · Draft'
   el('conflict').hidden=true
   remote=null
   save()
@@ -61,11 +227,11 @@ el('sync').onclick=run(async()=>{
   if(draft?.dirty)await send(draft.revision)
   else compare(await call('notebook'))
 })
-el('take').onclick=run(()=>{if(confirm('Discard your edits?')){show(remote);statusText('Server version loaded.')}})
+el('take').onclick=run(()=>{if(confirm(t('Discard your edits?'))){show(remote);statusText('Server version loaded.')}})
 el('keep').onclick=run(()=>send(remote.revision))
 el('store').onclick=run(()=>{if(draft){local=true;save()}})
 el('forget').onclick=run(()=>{
-  if(confirm('Remove offline access to this draft on this device?')){
+  if(confirm(t('Remove offline access to this draft on this device?'))){
     localStorage.removeItem(key)
     local=false
     location.replace('/pocket.html')
@@ -97,14 +263,26 @@ for(const action of ['limit','subscribe','cancel','renew']){
     statusText('Test plan updated.')
   })
 }
-if(navigator.serviceWorker)navigator.serviceWorker.ready.then(()=>el('offlineStatus').textContent='Offline editor ready. Save a copy below to keep your text.')
+try{
+  language(localStorage.getItem('lang'))
+  document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
+}catch{language('en')}
+if(navigator.serviceWorker)navigator.serviceWorker.ready.then(()=>{
+  hint='Offline editor ready. Save a copy below to keep your text.'
+  intro.textContent=t(hint)
+})
 window.addEventListener('online',()=>statusText('Back online. Sync when ready.'))
 window.addEventListener('offline',()=>statusText('Offline. Save on this device before closing.'))
 window.addEventListener('storage',e=>{
-  if(e.key===key&&local){local=false;el('saved').textContent='Another tab changed storage. Local saving paused.'}
+  if((e.key===key||e.key===null)&&local){
+    local=false
+    warning='Another tab changed storage. Local saving paused.'
+    describe()
+  }
 })
 run(async()=>{
-  const copy=localStorage.getItem(key)
+  let copy
+  try{copy=localStorage.getItem(key)}catch{}
   if(copy){local=true;show(JSON.parse(copy))}
   compare(await call('notebook'))
   billing(await call('trial'))

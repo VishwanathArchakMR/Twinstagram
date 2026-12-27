@@ -272,3 +272,13 @@ See [deployment and limitations](ops/RELEASE.md) and [the full release checklist
 ### Public career sources
 
 In Career, look up a public GitHub repository before adding portfolio evidence, or enable a seven-day Greenhouse job search. Both are optional. The search can be stopped at any time. Combine title and location terms such as `Python remote`. If a board is temporarily unreachable, previous matches stay visible with a warning. The separate circle application tracker supports stage filters. **Export applications** downloads all accessible tracked entries including private notes in plaintext JSON. Keep the file private. See [provider access and local benchmarks](ops/RELEASE.md#career-provider-checks).
+
+## Phase 18 · Navigation, languages and offline writing
+
+The web app uses a side menu on wide screens. On smaller screens swipe through the sections or open **Menu** to show all destinations. Pocket shares the main language and theme settings. After the editor reports that it is ready, choose **Save on this device** to enable offline editing. Opening the home page offline takes you to Pocket. Reconnect and select **Sync draft** to compare changes. Browser copies are readable by anyone using that browser profile and survive sign-out. Remove them before sharing the device.
+
+On Android and iOS, choose **Offline notebook** on the sign-in screen to write without a connection. Explicitly save up to 400 UTF-16 units in Expo SecureStore. The note is device-local, separate from account drafts, and accessible from the sign-in screen even after logout. Use **Erase note** to remove it. Account drafts still require sign-in and manual sync. Feed, messaging and publishing need connectivity.
+
+English, Kannada and Hindi are available for mobile navigation, sign-in, key actions and offline writing. Some detail screens, errors and billing controls remain in English. Native-speaker review is pending.
+
+Run `python ops/pocket_check.py` with Playwright Chromium or `WEBKIT=1` for WebKit. In `mobile/`, run `npm ci` and `npm run check` for both Expo exports. Before release, verify offline save, cold launch, note erasure, keyboard layout, large text and screen readers on physical Android and iOS devices. Signing, push credentials and store distribution are separate release steps.

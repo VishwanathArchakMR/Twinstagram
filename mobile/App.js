@@ -1,5 +1,6 @@
-import React,{useState} from 'react'
-import {SafeAreaView,ScrollView,View,Text,TextInput,Pressable,Platform,Alert,StyleSheet} from 'react-native'
+import React,{useState,useEffect} from 'react'
+import {SafeAreaView,KeyboardAvoidingView,StatusBar,ScrollView,View,Text,TextInput,Pressable,Platform,Alert,StyleSheet} from 'react-native'
+import {translate} from './locale'
 import Community from './Community'
 import * as SecureStore from 'expo-secure-store'
 import Constants from 'expo-constants'
@@ -31,6 +32,20 @@ async function enable(){
 }
 
 export default function App(){
+  const [lang,setLang]=useState(null)
+  const [local,setLocal]=useState(null),[scratch,setScratch]=useState('')
+  const t=key=>translate(lang,key)
+  useEffect(()=>{
+    SecureStore.getItemAsync('ui.language').then(value=>setLang(value||'en'),()=>setLang('en'))
+  },[])
+  const localKey='pocket.offline.v1'
+  async function offline(){
+    const copy=await SecureStore.getItemAsync(localKey)||''
+    setLocal(copy);setScratch(copy)
+  }
+  function close(){
+    setScratch('');setLocal(null);setStatus('')
+  }
   const [name,setName]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState('')
   const [note,setNote]=useState(null),[text,setText]=useState(''),[other,setOther]=useState(null)
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[signed,setSigned]=useState(false)
@@ -81,23 +96,47 @@ export default function App(){
     await api('logout','POST',{})
     setSigned(false);setName('');setNote(null);setText('');setOther(null)
   }
-  function button(label,fn){
-    return <Pressable accessibilityRole="button" disabled={busy} onPress={run(fn)} style={s.button}>
-      <Text style={s.action}>{label}</Text></Pressable>
+  function button(label,fn,primary=false){
+    return <Pressable accessibilityRole="button" disabled={busy} onPress={run(fn)} style={({pressed})=>[s.button,primary&&s.primary,{opacity:(pressed||busy) ? .65:1}]}>
+      <Text style={[s.action,primary&&{color:'white'}]}>{t(label)}</Text></Pressable>
   }
-  return <SafeAreaView style={s.base}><ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+  return <SafeAreaView style={s.base}>
+    <StatusBar barStyle="light-content" backgroundColor="#103631"/>
+    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+    <ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
     <Text style={s.brand}>∞  TWINSTAGRAM POCKET</Text>
-    <Text style={s.title}>{signed?'My space':'Welcome back'}</Text>
-    <Text accessibilityLiveRegion="polite">{busy?'Working…':status}</Text>
-    {signed?<View style={s.card}>
-      <Community api={api} host={host} busy={busy} run={run} owner={note.owner}>
-      <Text>@{note.owner} · Version {note.revision} · {text===note.body?'Saved':'Unsaved edits'}</Text>
-      <TextInput accessibilityLabel="Message" multiline editable={!busy} style={[s.field,{minHeight:148}]} maxLength={1200} value={text} onChangeText={setText}/>
-      <Text>Keep this screen open until you save. Publishing stays in Canvas.</Text>
-      {other?<View><Text style={s.brand}>Another device saved</Text><Text selectable>{other.body||'(empty draft)'}</Text>
+    <View style={s.languages}>{Object.entries({en:'English',kn:'ಕನ್ನಡ',hi:'हिन्दी'}).map(([id,label])=>
+      <Pressable accessibilityRole="button" accessibilityState={{selected:lang===id}} key={id}
+        disabled={!lang||busy} style={[s.chip,id===lang&&s.selected]}
+        onPress={run(async()=>{setLang(id);await SecureStore.setItemAsync('ui.language',id)})}>
+        <Text style={{color:id===lang?'#103631':'white',fontWeight:'600'}}>{label}</Text>
+      </Pressable>)}</View>
+    <Text accessibilityRole="header" style={s.title}>{t(local!==null?'Offline notebook':signed?'My space':'Welcome back')}</Text>
+    {(busy||!!status)&&<Text style={{color:'white'}} accessibilityLiveRegion="polite">{t(busy?'Working…':status)}</Text>}
+    {local!==null?<View style={s.card}>
+      <Text>{t('Anyone using this device can open this note. It stays here after sign-out and never syncs.')}</Text>
+      <TextInput multiline textAlignVertical="top" style={[s.field,{minHeight:180}]} accessibilityLabel={t('Message')}
+        editable={!busy} value={scratch} onChangeText={value=>{setStatus('');setScratch(value)}} maxLength={400}/>
+      <Text>{scratch.length}/400 · {scratch!==local?t('Unsaved edits'):local?t('Saved on device'):t('Draft')}</Text>
+      {button('Save on device',async()=>{
+        await SecureStore.setItemAsync(localKey,scratch)
+        setLocal(scratch);setStatus('Saved on device')
+      },true)}
+      {button('Erase note',()=>Alert.alert(t('Erase note?'),'',[
+        {text:t('Cancel'),style:'cancel'},{text:t('Erase note'),style:'destructive',onPress:run(async()=>{
+          await SecureStore.deleteItemAsync(localKey);close()
+        })}]))}
+      {button('Back',()=>scratch===local?close():Alert.alert(t('Discard unsaved changes?'),'',[
+        {text:t('Keep editing'),style:'cancel'},{text:t('Back'),onPress:close}]))}
+    </View>:signed?<View style={s.card}>
+      <Community t={t} api={api} host={host} busy={busy} run={run} owner={note.owner}>
+      <Text>@{note.owner} · {t('Version')} {note.revision} · {t(text===note.body?'Saved':'Unsaved edits')}</Text>
+      <TextInput accessibilityLabel={t('Message')} multiline editable={!busy} style={[s.field,{minHeight:148}]} maxLength={1200} value={text} onChangeText={setText}/>
+      <Text>{t('Keep this screen open until you save. Publishing stays in Canvas.')}</Text>
+      {other?<View><Text style={{color:'#145549'}}>Another device saved</Text><Text selectable>{other.body||'(empty draft)'}</Text>
         {button('Use server version',()=>apply(other))}
         {button('Replace with my edits',()=>save(other))}
-      </View>:button('Save privately',()=>save(note))}
+      </View>:button('Save privately',()=>save(note),true)}
       {button('Refresh draft',refresh)}
       {button('Save secure device copy',backup)}
       {button('Recover device copy',recover)}
@@ -105,24 +144,27 @@ export default function App(){
       </Community>
       {button('Enable notifications',async()=>{await enable();setStatus('Notifications enabled.')})}
       {button('Disable notifications',async()=>{await api('native-push','DELETE');setStatus('Notifications disabled.')})}
-      {button('Sign out',()=>text===note.body?logout():Alert.alert('Discard unsaved changes?','',[
-        {text:'Keep editing',style:'cancel'},{text:'Discard and sign out',onPress:run(logout)}]))}
+      {button('Sign out',()=>text===note.body?logout():Alert.alert(t('Discard unsaved changes?'),'',[
+        {text:t('Keep editing'),style:'cancel'},{text:t('Discard and sign out'),onPress:run(logout)}]))}
     </View>:<View style={s.card}>
-      <Text>Use your existing Twinstagram account.</Text>
-      <TextInput style={s.field} autoCapitalize="none" autoCorrect={false} placeholder="Handle" value={name} onChangeText={setName}/>
-      <TextInput style={s.field} secureTextEntry placeholder="Password" value={password} onChangeText={setPassword}/>
-      <TextInput style={s.field} placeholder="Authenticator code if enabled" keyboardType="number-pad" value={code} onChangeText={setCode}/>
-      {button('Sign in',login)}
+      <Text>{t('Use your existing Twinstagram account.')}</Text>
+      <TextInput style={s.field} autoCapitalize="none" autoCorrect={false} editable={!busy} accessibilityLabel={t('Handle')} placeholderTextColor="#52695e" placeholder={t('Handle')} value={name} onChangeText={setName}/>
+      <TextInput style={s.field} secureTextEntry editable={!busy} accessibilityLabel={t('Password')} placeholderTextColor="#52695e" placeholder={t('Password')} value={password} onChangeText={setPassword}/>
+      <TextInput style={s.field} editable={!busy} accessibilityLabel={t('Authenticator code if enabled')} placeholderTextColor="#52695e" placeholder={t('Authenticator code if enabled')} keyboardType="number-pad" value={code} onChangeText={setCode}/>
+      {button('Sign in',login,true)}
+      {button('Offline notebook',offline)}
       {note&&button('Discard local edits',()=>{setNote(null);setText('');setOther(null)})}
     </View>}
-  </ScrollView></SafeAreaView>
+  </ScrollView></KeyboardAvoidingView></SafeAreaView>
 }
 
 const s=StyleSheet.create({
-  base:{flex:1,backgroundColor:'#f5f6ef'},pad:{padding:22,paddingTop:50,gap:16},
-  brand:{color:'#145549',fontWeight:'800',letterSpacing:1.5},title:{fontSize:34,fontWeight:'700',color:'#18352e'},
-  card:{backgroundColor:'white',padding:20,borderRadius:20,gap:14},
+  base:{flex:1,backgroundColor:'#103631'},pad:{padding:16,paddingTop:24+(Platform.OS==='android'?StatusBar.currentHeight||0:0),gap:16,width:'100%',maxWidth:760,alignSelf:'center'},
+  languages:{flexDirection:'row',flexWrap:'wrap',gap:6},chip:{paddingHorizontal:16,minHeight:46,justifyContent:'center',borderRadius:24,backgroundColor:'#21534b'},
+  selected:{backgroundColor:'#d8f598'},
+  brand:{color:'#d8f598',fontWeight:'800',letterSpacing:1.5},title:{fontSize:34,fontWeight:'700',color:'white'},
+  card:{backgroundColor:'white',padding:16,borderRadius:24,gap:10},
   field:{borderWidth:1,borderColor:'#b7cdc2',borderRadius:12,padding:12,fontSize:17,color:'#18352e'},
-  button:{backgroundColor:'#145549',borderRadius:14,padding:15,marginVertical:4},
-  action:{color:'white',textAlign:'center',fontWeight:'600',fontSize:16}
+  primary:{backgroundColor:'#145549'},button:{backgroundColor:'#e5f2eb',borderRadius:14,padding:15,marginVertical:4},
+  action:{color:'#145549',textAlign:'center',fontWeight:'600',fontSize:16}
 })

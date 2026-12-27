@@ -39,6 +39,15 @@ def exercise(browser):
     page.goto(origin)
     assert page.input_value("#note")=="Train draft"
     page.fill("#note","Updated offline")
+    page.select_option("#language","kn")
+    page.get_by_role("button",name="ಕರಡು ಸಿಂಕ್ ಮಾಡಿ").wait_for()
+    page.reload()
+    assert page.input_value("#language")=="kn"
+    page.select_option("#language","hi")
+    page.get_by_role("button",name="ड्राफ़्ट सिंक करें").wait_for()
+    assert page.input_value("#note")=="Updated offline"
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.select_option("#language","en")
     page.context.set_offline(False)
     req=page.context.request
     note=req.get(origin+"/api/notebook").json()

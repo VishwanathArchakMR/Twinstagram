@@ -8,6 +8,7 @@ if (invite) history.replaceState(null,'',location.pathname)
 let feedDays=0,feedScope="",feedPage=0,socialData, mode='personal', q='', folder='', pid=new URLSearchParams(location.hash.slice(1)).get('post')||''
 let lang='en'
 const words={
+  Menu:['ಮೆನು','मेन्यू'],Explore:['ಅನ್ವೇಷಿಸಿ','खोजें'],Pocket:['ಪಾಕೆಟ್','पॉकेट'],Orbit:['ಆರ್ಬಿಟ್','ऑर्बिट'],Help:['ಸಹಾಯ','मदद'],
   Career:['ವೃತ್ತಿ','करियर'],Wellbeing:['ಯೋಗಕ್ಷೇಮ','कल्याण'],Studio:['ಸ್ಟುಡಿಯೋ','स्टूडियो'],
   "Newest posts first.":["ಇತ್ತೀಚಿನ ಪೋಸ್ಟ್‌ಗಳು ಮೊದಲು.", "सबसे नई पोस्ट पहले।"],
   "Ranked by pins, interests, friends and follows.":["ಪಿನ್‌ಗಳು, ಆಸಕ್ತಿಗಳು, ಸ್ನೇಹಿತರು ಮತ್ತು ನೀವು ಅನುಸರಿಸುವವರ ಆಧಾರದ ಮೇಲೆ.", "पिन, रुचियों, दोस्तों और फ़ॉलो के आधार पर क्रम।"],
@@ -471,16 +472,51 @@ async function refresh() {
   }
   render()
 }
+const icons={
+  Feed:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
+  Explore:'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
+  Studio:'M3 6h18v13H3zM10 10l5 2.5-5 2.5z',
+  People:'M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a7 7 0 0 1 14 0M18 4q6 4 0 7m1 4q3 1 3 5',
+  Canvas:'M4 20l1-5L17 3l4 4L9 19ZM14 6l4 4',
+  Twin:'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z',
+  Memory:'M4 6h16v15l-8-4-8 4ZM6 3h12',
+  Circles:'M15 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0M21 14a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
+  Inbox:'M3 4h18v14H9l-6 4ZM8 9h8m-8 4h5',
+  Career:'M3 7h18v13H3ZM9 7V4h6v3M3 12h18m-9 0v2',
+  Wellbeing:'M12 21 4 13C-2 6 6 0 12 7 18 0 26 6 20 13Z',
+  Safety:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5'
+}
+function destination(t,count){
+  const label=tr(t)+(count?' · '+count:'')
+  return `<button type="button" data-action="tab" data-id="${t}" aria-pressed="${t===tab}" class="${t===tab?'active':''}">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[t]}"/></svg>${esc(label)}</button>`
+}
 function render() {
   globalThis.liveChat?.stop()
   $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread,Career:home.openings}
-  app.innerHTML = `<nav><a href="/support.html">Support</a><a href="/orbit.html">Orbit</a><a href="/pocket.html">Pocket</a>${['Feed','Explore','Studio','People','Canvas','Twin','Memory','Circles','Inbox','Career','Wellbeing','Safety'].map(t=>button('tab',tr(t)+(badges[t]?' · '+badges[t]:''),t,t===tab?'active':'')).join('')}
+  app.innerHTML = `<div class="workspace"><div class="rail-shell">
+    <button type="button" id="allSections" aria-expanded="false" aria-controls="sections">${tr('Menu')} ☰</button>
+    <nav id="sections" class="rail">
+    ${Object.keys(icons).map(t=>destination(t,badges[t])).join('')}
+    <a href="/pocket.html">${tr('Pocket')}</a><a href="/orbit.html">${tr('Orbit')}</a><a href="/support.html">${lang==='en'?'Support':tr('Help')}</a>
     ${control('refresh','Refresh')}
-    ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav>
-    ${tab==='Explore'?explore():tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}`
+    ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav></div><div class="workspace-body">
+    ${tab==='Explore'?explore():tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}</div></div>`
+  if(document.documentElement){
+    const active=app.querySelector('.rail .active')
+    const rail=active.parentElement
+    const center=()=>{rail.scrollLeft=active.offsetLeft+(active.offsetWidth-rail.clientWidth)/2}
+    center()
+    $('allSections').onclick=e=>{
+      const expanded=rail.classList.toggle('expanded')
+      e.currentTarget.setAttribute('aria-expanded',String(expanded))
+      if(!expanded)center()
+    }
+    rail.scrollTop=active.offsetTop<rail.clientHeight?0:active.offsetTop-rail.clientHeight/2
+  }
   if(tab==='Inbox')globalThis.liveChat?.open(thread,home.name,messages,api)
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight
 }

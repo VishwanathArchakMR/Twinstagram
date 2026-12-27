@@ -4,7 +4,7 @@ body{margin:0;color:var(--ink);background:#f5f6ef;font:16px/1.48 system-ui,sans-
 header,nav,.row,#user{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 header{justify-content:space-between;background:white;border-bottom:1px solid var(--line);padding:16px 5%}
 header strong{font-size:23px;letter-spacing:-1.3px}
-header span{font:700 36px/1 Georgia;vertical-align:middle;color:var(--green)}
+header strong span{font:700 36px/1 Georgia;vertical-align:middle;color:var(--green)}
 main{max-width:1100px;margin:28px auto;padding:0 20px 50px}
 h1,h2,p{margin:0 0 14px;overflow-wrap:anywhere}
 h1,h2{font:normal 30px/1.12 Georgia,serif;letter-spacing:-.7px}
@@ -229,3 +229,48 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 .workspace input,.workspace select{min-width:0}
 .matchWhy,.draftHint{font-size:.91rem;background:var(--soft);border-radius:12px;padding:12px}
 @media print{#resumeView .draftHint{display:none}}
+
+/* One navigation tree for keyboard, touch and wide screens. */
+.workspace,.workspace-body{min-width:0}
+.rail{position:relative;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;gap:4px;margin:0 0 18px;padding:8px;scroll-padding:8px}
+.rail :is(a,button,select){display:flex;align-items:center;gap:12px;min-height:46px;flex:none;padding:10px 14px;white-space:nowrap;font-weight:600;border-radius:12px}
+.rail a{font-size:14px;text-decoration:none;color:var(--muted)}
+.rail a:hover{background:var(--soft)}
+.rail .active svg{color:var(--lime)}
+[data-theme=dark] .rail .active svg{color:var(--on)}
+.rail select{width:auto;margin:0;max-width:100%}
+header strong span{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--accent);color:var(--on);margin-right:5px}
+header strong{letter-spacing:-1px}
+.hero{background:radial-gradient(ellipse at 95% 5%,#327566,transparent 60%),linear-gradient(115deg,#102e30,#125148)}
+article,.rail{box-shadow:0 6px 24px #0b3b3210}
+:lang(hi) :is(h1,h2,small),:lang(kn) :is(h1,h2,small){letter-spacing:normal;line-height:1.45}
+@media screen and (min-width:1120px){
+ main:has(.workspace){max-width:1440px;padding-inline:3%}
+ .workspace{display:grid;grid-template-columns:196px minmax(0,1fr);gap:24px;align-items:start}
+ .rail{position:sticky;top:12px;max-height:calc(100dvh - 24px);flex-direction:column;align-items:stretch}
+ .rail :is(a,button){white-space:normal;text-align:left;overflow-wrap:anywhere}
+ .rail svg{flex:none}
+ .rail a:first-of-type{border-top:1px solid var(--line);border-radius:0}
+}
+@media (pointer:coarse){
+ button,select{min-height:44px}
+ input,textarea,select,header select{font-size:16px}
+ main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:no-preference){
+ .rail :is(button,a),button.primary{transition:background-color .15s,color .15s,transform .15s}
+ .rail button:active,button.primary:active{transform:scale(.97)}
+}
+.rail-shell{min-width:0}
+#allSections{display:none}
+@media screen and (min-width:1120px){
+ .rail-shell{position:sticky;top:12px}
+ .rail{position:relative;top:0}
+}
+@media screen and (max-width:1119px){
+ .rail-shell{display:flex;align-items:flex-start;gap:6px;margin-bottom:16px}
+ #allSections{display:block;min-height:64px;background:var(--soft);padding:6px 10px}
+ .rail{flex:1;min-width:0;margin:0}
+ .rail.expanded{flex-wrap:wrap}
+ .rail.expanded :is(button,a){flex:auto;white-space:normal;max-width:100%}
+}

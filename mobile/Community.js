@@ -6,17 +6,18 @@ const sections=['Draft','Feed','Publish','Twin','Messages','Studio','Career']
 const terms=s=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages:'home',Studio:'studio',Career:'career'}
 
-export default function Community({api,run,owner,busy,host,children}){
+export default function Community({t,api,run,owner,busy,host,children}){
   const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
   const [room,setRoom]=useState(''),[input,setInput]=useState(''),[title,setTitle]=useState('')
   const [circle,setCircle]=useState(null),[draft,setDraft]=useState(null),[photo,setPhoto]=useState(null)
   const [alt,setAlt]=useState(''),[reply,setReply]=useState('')
-  function button(label,fn,key=label){
-    return <Pressable key={key} disabled={busy} accessibilityRole="button" style={s.button} onPress={run(fn)}>
-      <Text style={s.label}>{label}</Text></Pressable>
+  function button(label,fn,key,tab=false){
+    return <Pressable key={key??label} disabled={busy} accessibilityRole="button" accessibilityState={tab?{selected:section===label}:{}}
+      style={[s.button,tab&&section===label&&{backgroundColor:'#145549'}]} onPress={run(fn)}>
+      <Text style={[s.label,tab&&section===label&&{color:'white'}]}>{key===undefined?t(label):label}</Text></Pressable>
   }
   function field(label,value,onChangeText,maxLength=240){
-    return <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#46605a" value={value}
+    return <TextInput accessibilityLabel={t(label)} placeholder={t(label)} placeholderTextColor="#46605a" value={value}
       onChangeText={onChangeText} editable={!busy} style={s.field} multiline maxLength={maxLength}/>
   }
   async function open(next){
@@ -54,8 +55,8 @@ export default function Community({api,run,owner,busy,host,children}){
   }
   const image=(uri,description)=><Image source={{uri:host+'/api/'+uri,cache:'reload'}} accessibilityLabel={description} style={s.photo}/>
   return <>
-    <View style={s.row}>{sections.map(n=>button(n,()=>open(n)))}</View>
-    {section!=='Draft'&&<Text style={s.heading}>{section}</Text>}
+    <View style={s.row}>{sections.map(n=>button(n,()=>open(n),undefined,true))}</View>
+    {section!=='Draft'&&<Text style={s.heading}>{t(section)}</Text>}
     {section==='Draft'&&children}
     {section==='Feed'&&<>
       {data.posts.map(p=><View key={p.id} style={s.entry}>
@@ -139,9 +140,9 @@ export default function Community({api,run,owner,busy,host,children}){
 }
 const s=StyleSheet.create({
  row:{flexDirection:'row',gap:6,flexWrap:'wrap'},label:{fontWeight:'600',color:'#144838'},
- button:{padding:12,borderRadius:12,backgroundColor:'#e0f2dc'},
+ button:{minHeight:46,justifyContent:'center',padding:12,borderRadius:12,backgroundColor:'#e0f2dc'},
  heading:{fontWeight:'700',fontSize:21,color:'#18352e'},
- entry:{borderTopWidth:1,borderColor:'#d3e2d9',paddingVertical:14,gap:10},
+ entry:{backgroundColor:'#f5f8f6',borderRadius:16,paddingHorizontal:14,borderWidth:1,borderColor:'#d3e2d9',paddingVertical:14,gap:10},
  field:{borderWidth:1,borderColor:'#adc6b9',padding:12,borderRadius:10,color:'#18352e'},
  photo:{width:'100%',height:210,resizeMode:'contain'}
 })
