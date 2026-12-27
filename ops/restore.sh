@@ -5,8 +5,15 @@ umask 077
 export PGDATABASE="$RESTORE_DB"
 test "$(psql -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 0
 # Verify authenticated decryption before handing any bytes to pg_restore.
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
+work=$(mktemp -d)
+tmp="$work/archive"
+trap 'rm -rf "$work"' EXIT
 openssl cms -decrypt -binary -inform DER -in "$1" -recip "$BACKUP_CERT" -inkey "$BACKUP_KEY" -out "$tmp"
-pg_restore --single-transaction --no-owner --no-privileges -d "$RESTORE_DB" "$tmp"
+pg_restore --no-owner --no-privileges --file="$work/restore.sql" "$tmp"
+cat >>"$work/restore.sql" <<'SQL'
+UPDATE studio_projects SET state='ready',due=NULL WHERE state='scheduled';
+UPDATE studio_projects SET state='failed' WHERE state IN ('queued','rendering');
+DELETE FROM alert_jobs;
+SQL
+psql -X -q -1 -v ON_ERROR_STOP=1 -d "$RESTORE_DB" -f "$work/restore.sql"
 psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) AS restored_users FROM users'

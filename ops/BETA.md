@@ -41,3 +41,5 @@ The encrypted recovery test compares notebooks and billing counts and excludes l
 ## Release gates
 
 Keep the beta private until the device matrix, live notification delivery, external alert routing, regional recovery, representative sustained load, privacy, moderation, reliability and independent security reviews have signed evidence. Launch and real charges require separate authorization.
+
+See [Phase 20](PHASE20.md) for the additional private monitoring endpoint, registration controls, recovery receipts and simulated Plus refund flow.

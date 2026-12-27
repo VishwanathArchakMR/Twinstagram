@@ -219,17 +219,19 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 12. Monetization and business infrastructure
 
+[Phase 20 rehearsal](ops/PHASE20.md) · Revenue, refunds, ledger checks and Plus quotas use simulations only.
+
 | ID | Work | Status |
 |---:|---|---|
 | 147 | Real payment gateway integration | External |
 | 148 | Subscription management | Partial |
 | 149 | Automated recurring billing | Open |
-| 150 | Payment verification and reconciliation | Open |
-| 151 | Refund management | Open |
-| 152 | Premium AI feature entitlements | Open |
+| 150 | Payment verification and reconciliation | Partial |
+| 151 | Refund management | Partial |
+| 152 | Premium AI feature entitlements | Partial |
 | 153 | Usage-based AI billing | Open |
 | 154 | Creator monetization | Open |
-| 155 | Revenue analytics | Open |
+| 155 | Revenue analytics | Partial |
 | 156 | Tax and invoice management | External |
 | 157 | App Store and Play Store billing integration | External |
 

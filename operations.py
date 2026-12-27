@@ -1,6 +1,7 @@
 """Private beta controls. Data shared with moderators excludes message and memory text."""
 import hashlib
 import os
+import mobile_api
 import secrets
 import time
 from typing import Literal
@@ -70,6 +71,11 @@ def dashboard(db,user):
         "Active today (UTC)":count("SELECT count(*) FROM visits WHERE day=?",day),
         "Active over 30 days":monthly,
         "Returning from prior 30 days":f"{retained} / {previous}",
+        "Simulated ledger mismatches":mobile_api.billing_mismatches(db),
+        "Current simulated Plus accounts":count("SELECT count(*) FROM trials WHERE active=1 AND due>unixepoch()"),
+        "Simulated gross (INR)":int(count("SELECT coalesce(sum(amount),0) FROM trial_receipts WHERE amount>0")),
+        "Simulated refunds (INR)":int(count("SELECT -coalesce(sum(amount),0) FROM trial_receipts WHERE amount<0")),
+        "Simulated net (INR)":int(count("SELECT coalesce(sum(amount),0) FROM trial_receipts")),
         "Published posts":count("SELECT count(*) FROM visible_posts"),
         "Open moderation reviews":count("SELECT count(*) FROM reports WHERE state IN ('open','appealed')"),
         "Open incidents":count("SELECT count(*) FROM tickets WHERE category='Incident' AND state<>'Resolved'"),

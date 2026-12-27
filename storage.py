@@ -55,6 +55,12 @@ def snapshot(source, destination):
                     for table in ("call_seats","call_signals"):
                         if copy.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone():
                             copy.execute(f"DELETE FROM {table}")
+                    if copy.execute("SELECT 1 FROM sqlite_master WHERE name='studio_projects'").fetchone():
+                        copy.execute("UPDATE studio_projects SET state='ready',due=NULL WHERE state='scheduled'")
+                        copy.execute("UPDATE studio_projects SET state='failed' WHERE state IN ('queued','rendering')")
+                    for transient in ("pulse","alert_jobs","orbit_presence","orbit_links","semantic_cache"):
+                        if copy.execute("SELECT 1 FROM sqlite_master WHERE name=?",(transient,)).fetchone():
+                            copy.execute(f"DELETE FROM {transient}")
                     # Restore must never replay a previously approved message.
                     if copy.execute("SELECT 1 FROM sqlite_master WHERE name='twin_grants'").fetchone():
                         copy.execute("DELETE FROM twin_grants")

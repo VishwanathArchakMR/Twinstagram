@@ -33,7 +33,10 @@ def migrate(conn):
 @lru_cache
 def pool():
     from psycopg_pool import ConnectionPool
-    return ConnectionPool(url(), min_size=1, max_size=10, timeout=5,
+    size=int(os.getenv("TWIN_POOL_SIZE","10"))
+    if not 1<=size<=50:
+        raise RuntimeError("TWIN_POOL_SIZE must be 1 to 50")
+    return ConnectionPool(url(), min_size=1, max_size=size, max_waiting=size*4, timeout=5,
                           kwargs={"autocommit":True,"connect_timeout":5}, open=True)
 
 

@@ -247,6 +247,8 @@ function billing(p){
   el('cap').value=p.ceiling
   el('subscribe').hidden=!!p.active
   el('subscribe').textContent='Subscribe for ₹'+p.price
+  el('plan').textContent+=' Model requests per minute · '+p.model_limit
+  el('refund').hidden=!p.refundable
   el('cancel').hidden=!p.active
   el('renew').hidden=!p.renewable
   el('receipts').replaceChildren(...p.history.map(item=>{
@@ -255,8 +257,9 @@ function billing(p){
     return row
   }))
 }
-for(const action of ['limit','subscribe','cancel','renew']){
+for(const action of ['limit','subscribe','cancel','renew','refund']){
   el(action).onclick=run(async()=>{
+    if(action==='refund'&&!confirm('End Plus and reverse the current simulated payment?'))return
     const next=await call('trial')
     if(next.owner!==plan.owner||next.revision!==plan.revision){billing(next);throw Error('Plan changed. Review and retry.')}
     billing(await call('trial',{action,revision:plan.revision,ceiling:Number(el('cap').value)},'POST'))

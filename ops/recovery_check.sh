@@ -8,11 +8,19 @@ trap 'rm -rf "$work"' EXIT
 openssl req -new -x509 -newkey rsa:3072 -nodes -subj /CN=rehearsal -keyout "$BACKUP_KEY" -out "$BACKUP_CERT" -days 1 2>/dev/null
 psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE $RESTORE_DB"
 trap 'psql -X -c "DROP DATABASE $RESTORE_DB"; rm -rf "$work"' EXIT
+started=$SECONDS
 backup=$(bash ops/backup.sh)
 bash ops/restore.sh "$backup"
-for table in users messages posts memories notebooks trials trial_receipts orbit_cards orbit_polls orbit_votes post_photos portraits applications visits tickets; do
+for table in users messages posts memories notebooks trials trial_receipts orbit_cards orbit_polls orbit_votes post_photos portraits applications visits tickets restrictions reports studio_projects studio_assets; do
   test "$(psql -XAt -c "SELECT count(*) FROM $table")" = "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")"
 done
 test "$(psql -XAt -d "$RESTORE_DB" -c 'SELECT count(*) FROM sessions')" = 0
-for table in twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
-echo "Restored table counts verified"
+for table in alert_jobs twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
+test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM studio_projects WHERE state IN ('scheduled','queued','rendering')")" = 0
+echo "Restored counts and replay protection verified in $((SECONDS-started)) seconds"
+if [[ -n "${TWIN_DRILL_RECEIPT:-}" ]]; then
+  umask 077
+  receipt=$(mktemp "${TWIN_DRILL_RECEIPT}.XXXXXXXX")
+  printf '{"verified":true,"finished":%s,"seconds":%s}\n' "$(date +%s)" "$((SECONDS-started))" >"$receipt"
+  mv "$receipt" "$TWIN_DRILL_RECEIPT"
+fi

@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Annotated, Literal
 
+import telemetry
 import intelligence
 import twin_quality
 import automation
@@ -51,7 +52,12 @@ async def protect(request: Request, call_next):
         if request.headers.get("x-twin") != "web" or request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/"):
             return Response(status_code=403)
     started = time.monotonic()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        telemetry.observe(500,time.monotonic()-started)
+        raise
+    telemetry.observe(response.status_code,time.monotonic()-started)
     if runtime.PRODUCTION:
         print(json.dumps({"event":"request","route":getattr(request.scope.get("route"),"path","static"),
                           "status":response.status_code,"ms":round(1000*(time.monotonic()-started))}),flush=True)
@@ -66,6 +72,18 @@ async def protect(request: Request, call_next):
 def database():
     with backend.connect(DB) as db:
         yield db
+
+
+@app.get("/livez")
+async def liveness():
+    return {"alive":True}
+
+
+@app.get("/internal/metrics",include_in_schema=False)
+def scrape(request: Request):
+    telemetry.authorize(request.headers.get("authorization",""))
+    with backend.connect(DB) as db:
+        return Response(telemetry.metrics(db),media_type="text/plain; version=0.0.4")
 
 
 @app.get("/healthz")
@@ -148,6 +166,8 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
     if runtime.SHARED and action=="register":
         runtime.limit("registration/"+bucket,5)
     if action=="register":
+        if os.getenv("TWIN_REGISTRATION","open")!="open":
+            raise HTTPException(403,"Registration is paused.")
         enrollment=os.getenv("TWIN_ENROLLMENT_KEY")
         if enrollment and not secrets.compare_digest(data.enrollment.encode(),enrollment.encode()):
             raise HTTPException(403,"A current beta invitation is required.")
@@ -157,6 +177,11 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
     token = key()
     with db:
         if action == "register":
+            cap=os.getenv("TWIN_ACCOUNT_CAP","")
+            if cap:
+                db.execute("BEGIN IMMEDIATE")
+                if not cap.isascii() or not cap.isdecimal() or len(cap)>9 or db.execute("SELECT count(*) FROM users").fetchone()[0]>=int(cap):
+                    raise HTTPException(403,"Beta capacity reached.")
             try:
                 db.execute("INSERT INTO users VALUES(?,?,?)", (data.name, salt, hashed))
             except sqlite3.IntegrityError:
@@ -600,8 +625,9 @@ def reserve_model(db,user):
     with db:
         db.execute("BEGIN IMMEDIATE")
         trust.require_allowed(db,user,"models")
+        limit=mobile_api.model_limit(db,user)
         trust.ensure(db.execute("""SELECT count(*) FROM actions WHERE owner=? AND action='Model request'
-            AND created>unixepoch()-60""",(user,)).fetchone()[0]<10,429)
+            AND created>unixepoch()-60""",(user,)).fetchone()[0]<limit,429)
         trust.audit(db,user,"Model request")
 
 

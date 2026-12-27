@@ -24,7 +24,7 @@ class Address(Input):
 
 
 class Billing(Input):
-    action: Literal["limit","subscribe","cancel","renew"]
+    action: Literal["limit","subscribe","cancel","renew","refund"]
     revision: int=Field(ge=0,le=2**53-1)
     ceiling: int=Field(default=0,ge=0,le=10000)
 
@@ -57,6 +57,13 @@ PRICE=99
 PERIOD=30*86400
 
 
+def model_limit(db,user):
+    if os.getenv("TWIN_SIMULATE_PLUS")=="1" and db.execute(
+        "SELECT 1 FROM trials WHERE owner=? AND active=1 AND due>unixepoch()",(user,)).fetchone():
+        return 20
+    return 10
+
+
 def trial(db,user,request=None):
     # The beta never collects payment credentials or runs unattended renewals.
     with db:
@@ -71,6 +78,13 @@ def trial(db,user,request=None):
             charge=0
             if action=="limit":
                 state["ceiling"]=request.ceiling
+            elif action=="refund":
+                last=db.execute("""SELECT amount FROM trial_receipts WHERE owner=? AND amount<>0
+                                   ORDER BY revision DESC LIMIT 1""",(user,)).fetchone()
+                ensure(state["active"] and now<state["due"] and last and last[0]>0,409)
+                charge=-last[0]
+                spent+=charge
+                state.update(active=0,due=0)
             elif action=="cancel":
                 ensure(state["active"],409)
                 state["active"]=0
@@ -89,4 +103,20 @@ def trial(db,user,request=None):
                 (user,state["revision"],state["active"],state["ceiling"],state["due"]))
             db.execute("INSERT INTO trial_receipts VALUES(?,?,?,?,?)",(user,state["revision"],action,charge,now))
         return dict(state,simulation=True,price=PRICE,spent=int(spent),renewable=bool(state["active"] and now>=state["due"]),
+                    refundable=bool(state["active"] and now<state["due"]),model_limit=model_limit(db,user),
                     history=rows(db,"SELECT event,created,amount FROM trial_receipts WHERE owner=? ORDER BY revision DESC LIMIT 10",user))
+
+
+def billing_mismatches(db):
+    """Count trial accounts with gaps, unexpected amounts or inconsistent current state."""
+    return db.execute("""SELECT count(*) FROM trials t LEFT JOIN (
+        SELECT owner,count(*) AS entries,min(revision) AS first_rev,max(revision) AS last_rev,
+        sum(amount) AS net,sum(CASE WHEN
+          (event IN ('subscribe','renew') AND amount=?) OR (event='refund' AND amount=?)
+          OR (event IN ('cancel','limit') AND amount=0) THEN 0 ELSE 1 END) AS invalid,
+        max(CASE WHEN event IN ('subscribe','renew') THEN revision ELSE 0 END) AS started,
+        max(CASE WHEN event IN ('cancel','refund') THEN revision ELSE 0 END) AS stopped
+        FROM trial_receipts GROUP BY owner
+    ) r ON r.owner=t.owner WHERE r.entries IS NULL OR r.entries<>t.revision OR r.first_rev<>1
+        OR r.last_rev<>t.revision OR r.net<0 OR r.invalid>0
+        OR t.active<>CASE WHEN r.started>r.stopped THEN 1 ELSE 0 END""",(PRICE,-PRICE)).fetchone()[0]

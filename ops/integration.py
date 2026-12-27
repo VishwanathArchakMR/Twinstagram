@@ -75,7 +75,9 @@ def run():
         login(standalone,"artist")
         assert standalone.get("/api/home").json()["name"]=="artist"
         standalone.post("/api/logout").raise_for_status()
-    env.update(TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
+    import secrets
+    token=secrets.token_urlsafe(32)
+    env.update(TWIN_METRICS_TOKEN=token,TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
     with ExitStack() as stack:
         a,b = [stack.enter_context(server(port,env)) for port in (8221,8222)]
         login(a,"artist")
@@ -222,10 +224,13 @@ def run():
         a.put("/api/notebook",json=note).raise_for_status()
         assert a.put("/api/notebook",json=note).status_code==409
         assert b.put("/api/notebook",json=note).status_code==409
-        for revision,action in enumerate(("limit","subscribe","cancel")):
+        for revision,action in enumerate(("limit","subscribe","refund","subscribe","cancel")):
             plan=a.post("/api/trial",json=dict(action=action,revision=revision,ceiling=100)).raise_for_status().json()
         assert plan["spent"]==99 and not plan["active"]
-        print("PostgreSQL offline conflict and simulated cancellation passed")
+        assert b.get("/internal/metrics").status_code==404
+        metrics=b.get("/internal/metrics",headers={"Authorization":"Bearer "+token}).raise_for_status().text
+        assert "twinstagram_billing_mismatches 0" in metrics
+        print("Cross-instance monitoring, refund and simulated cancellation passed")
         room="/api/orbit/"+cid
         def command(client,action,**args):
             return client.post(room,json=dict(action=action,**args)).raise_for_status().json()

@@ -286,3 +286,7 @@ Run `python ops/pocket_check.py` with Playwright Chromium or `WEBKIT=1` for WebK
 ## Phase 19 · Safety and privacy
 
 Open **Safety** on the web to manage model use, automated replies, incoming requests and follows, or sign out other devices. **My reports** shows moderation outcomes. The [privacy and review guide](ops/TRUST.md#phase-19--account-controls-and-moderation) covers migration 020, worker behavior, data exports, appeal handling and remaining limitations.
+
+## Phase 20 · Scaling and beta operations
+
+[Cloud deployment and recovery runbook](ops/PHASE20.md) covers the Kubernetes generator, bounded PostgreSQL pools, liveness and readiness, private Prometheus metrics, account caps and a read-only beta check. Restored Studio schedules require fresh approval. Pocket adds simulated refunds and optional Plus request quotas. No payment processor or live public deployment is enabled.
