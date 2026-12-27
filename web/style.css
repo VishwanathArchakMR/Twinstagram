@@ -204,3 +204,23 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 .agenda time,#scenePlan small{font-variant-numeric:tabular-nums;font-weight:650}
 .agenda button,#scenePlan button{white-space:normal;overflow-wrap:anywhere}
 #scenePlan:not(:empty){background:var(--soft);border-radius:14px;padding:14px;margin:14px 0}
+
+/* Mood adaptation stays inside the opt-in dashboard. */
+.wellness .wellFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wellness .wellFields label{min-width:0}
+.wellWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:10px}
+.wellWeek>div{border-radius:12px;padding:12px 1px;text-align:center;background:var(--soft);font-size:13px}
+.wellWeek time{font-variant-numeric:tabular-nums}
+.wellWeek b{display:block;margin-top:6px}
+.wellWeek .filled{background:var(--accent);color:var(--on)}
+.wellIdea{border-left:4px solid var(--accent);background:var(--soft);padding:14px 16px;margin:12px 0;border-radius:4px 16px 16px 4px}
+.wellIdea h3{margin:5px 0}
+.wellness.quiet .restHero{background:#294c49;min-height:0;padding:24px}
+.wellness.quiet .restHero:before,.wellness.quiet .restHero:after{display:none}
+.wellness.quiet .restHero h1{font-size:32px}
+.wellness.quiet article{line-height:1.7;box-shadow:none}
+.wellness.quiet *{animation:none!important;transition:none!important}
+.wellness.bright .restHero{background:linear-gradient(120deg,#462972,#994246)}
+.wellness.bright .wellIdea{border-color:#bc6d47}
+@media(max-width:1050px){.wellWeek{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.wellness .wellFields{grid-template-columns:1fr;gap:0}}

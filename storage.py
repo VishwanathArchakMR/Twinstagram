@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql", ROOT / "migrations/016_calls.sql", ROOT / "migrations/017_studio.sql"]
+MIGRATIONS = [ROOT / "migrations/001_memory.sql", ROOT / "migrations/002_jobs.sql", ROOT / "migrations/003_trust.sql", ROOT / "migrations/004_social.sql", ROOT / "migrations/005_live.sql", ROOT / "migrations/006_intelligence.sql", ROOT / "migrations/007_studio.sql", ROOT / "migrations/008_career.sql", ROOT / "migrations/009_mobile.sql", ROOT / "migrations/010_orbit.sql", ROOT / "migrations/011_beta.sql", ROOT / "migrations/012_sources.sql", ROOT / "migrations/013_style.sql", ROOT / "migrations/014_preferences.sql", ROOT / "migrations/015_social.sql", ROOT / "migrations/016_calls.sql", ROOT / "migrations/017_studio.sql", ROOT / "migrations/018_wellbeing.sql"]
 
 
 def initialize(path):

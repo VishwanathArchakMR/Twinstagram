@@ -137,28 +137,93 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       ${section==='Profile'?profile():section==='Network'?network():section==='Jobs'?roles():
         `<div class="directory">${career.projects.map(project).join('')||wrap('Your workspaces','Invite someone from Network to start collaborating.')}</div>`}</section>`
   }
+  const goals=['Pause','Focus','Connect','Reflect']
+  let reminderStart=0,draft=null
+  function guidePanel(){
+    const guide=well.guide
+    const plan=guide?.plan||{goal:'Pause',minutes:5,reminder:0}
+    return `<article id="wellPlan"><h2>${guide?'Ideas for you':'Personalize your breaks'}</h2>
+      ${guide?`<p>${esc(guide.reflection)}</p><small>Optional ideas from your plan · choose what suits you.</small>`:''}
+      ${guide?guide.picks.map(idea=>`<section class="wellIdea">
+        <small>${esc(idea.goal)} · ${idea.minutes} min</small>
+        <h3>${esc(idea.title)}</h3><p>${esc(idea.detail)}</p>
+        <small>${esc(idea.reasons.join(' · '))}</small>
+        <div class="row">${btn(guide.ratings.some(r=>r.id===idea.id&&r.rating==='Helpful')?'Undo helpful':'Helpful',
+          'rate:'+idea.id+':'+(guide.ratings.some(r=>r.id===idea.id&&r.rating==='Helpful')?'Reset':'Helpful'))}
+          ${btn('Hide idea','rate:'+idea.id+':Hide')}</div></section>`).join('')||'<p>No ideas match. Restore a hidden idea or allow more time.</p>':''}
+      ${guide?.ratings.length?`<details><summary>Manage feedback · ${guide.ratings.length}</summary>
+        ${guide.ratings.map(r=>`<div class="entry"><p>${esc(r.title)} · ${r.rating==='Hide'?'Hidden':'Helpful'}</p>
+          ${btn('Reset feedback','rate:'+r.id+':Reset')}</div>`).join('')}</details>`:''}
+      <details ${guide?'':'open'}><summary>${guide?'Adjust my plan':'Choose a plan'}</summary>
+      <p>Suggestions use your choices, the last seven days of check-ins and your feedback. They stay in Wellbeing. No chat, post or step data is used.</p>
+      <form data-growth="plan">
+        <label>My goal<select name="goal">${options(goals,plan.goal)}</select></label>
+        <label>Available minutes<select name="minutes">${options([2,5,10],plan.minutes)}</select></label>
+        <label>Remind me to pause<select name="reminder">${[0,10,20,30].map(n=>`<option value="${n}" ${plan.reminder===n?'selected':''}>${n?'After '+n+' visible minutes':'Off'}</option>`).join('')}</select></label>
+        <label><input type="checkbox" name="adaptive" ${plan.adaptive?'checked':''}> Adapt this page to today’s check-in. Quiet days use a simpler layout.</label>
+        <label><input type="checkbox" name="consent" required> Use my check-ins and store my preferences and feedback for these recommendations.</label>
+        <button class="primary">Save my plan</button>
+      </form></details>
+      ${guide?btn('Turn off and erase plan','erasePlan'):''}</article>`
+  }
+  function weekView(){
+    const days=Array.from({length:7},(_,i)=>{
+      const day=new Date(Date.parse(well.today)-(6-i)*86400000).toISOString().slice(0,10)
+      return {day,entry:well.moods.find(m=>m.day===day)}
+    })
+    return `<h3>Last seven days · UTC</h3><div class="wellWeek">
+      ${days.map(({day,entry})=>`<div class="${entry?'filled':''}"><time datetime="${day}">${day.slice(5)}</time>
+        <b>${esc(entry?.feeling||'—')}</b></div>`).join('')}</div><small>— No check-in</small>`
+  }
+  function empatheticReply(index){
+    const openings={
+      'A hard day':['That sounds difficult.','I’m sorry today has been so difficult. Thank you for telling me.'],
+      'Good news':['That’s lovely to hear!','I’m really glad you shared this with me. I’m happy for you!'],
+      'A disagreement':['I hear your concern.','Thanks for explaining your side. I want to understand what mattered to you.'],
+      'Feeling overwhelmed':['That sounds like a lot.','It sounds like several things are competing for your attention. I’m glad you reached out.']
+    }
+    const context=$('replyContext').value
+    const intro=openings[context][$('replyTone').value==='Warm'?1:0]
+    const next=context==='Good news'?['What was the best part?','I hope you get a moment to celebrate.','Would you like company to celebrate?']:
+      context==='A disagreement'?['What would you like me to hear first?','We can take this one point at a time.','Would it help to talk through what to do next?']:
+      ['Would you like me to just listen?','It’s okay to take your time.','Is there one thing I could help with?']
+    const draft=$('kindDraft')
+    if(draft.value&&!confirm('Replace your current draft?'))return
+    draft.value=intro+' '+next[index]
+    draft.focus()
+  }
   function wellness(){
     if(!well.enabled)return `<div class="grid"><div class="hero"><small>Optional · Wellbeing</small><h1>A moment to check in</h1>
       <p>Your career profile and matches work the same if you skip this.</p></div>
       ${wrap('Your choice',`<p>Save a daily mood privately, choose a calmer display and share encouragement. Check-ins stay on your account until you erase them. Step imports need separate permission.</p>
         <div class="row">${btn('Enable wellbeing','enable','primary')+button('tab','Skip to career','Career')}</div>`)}</div>`
     const moods=well.moods
-    const current=moods.find(m=>m.day===well.today)?.feeling
+    const entry=moods.find(m=>m.day===well.today)
+    const current=entry?.feeling
+    const style=well.calm?'standard':well.guide?.style||'standard'
+    const title=style==='quiet'?'Take this at your pace':style==='bright'?'What would you like to do today?':'How are you today?'
     const minutes=Math.floor(elapsed/60)
-    return `<section class="growth"><div class="hero restHero"><small>Wellbeing · private</small><h1>How are you today?</h1>
+    return `<section class="growth wellness ${style}"><div class="hero restHero"><small>Wellbeing · private</small><h1>${title}</h1>
       <p>Choose a feeling if you like. You can change it anytime today.</p></div>
       <div class="stats"><div><b>${moods.length}</b>Check-ins · 30 days</div><div><b>${current||'—'}</b>Today · UTC</div><div><b id="focusTime">${minutes} min</b>Visible time this visit</div></div>
       <div class="grid"><section><article><h2>Daily check-in</h2>
+      <p>Choose optional details, then select a feeling to save today’s entry.</p>
+      <div class="wellFields"><label>Energy<select id="energy"><option value="">Skip</option>${options(['Quiet','Steady','High'],entry?.energy)}</select></label>
+      <label>What would help?<select id="need"><option value="">Skip</option>${options(goals,entry?.need)}</select></label></div>
       <div class="row">${['Low','Tired','Okay','Good','Great'].map(m=>btn(m,'mood:'+m,current===m?'active':'')).join('')}</div>
-      <p id="breakTip">${minutes>=20?'You’ve been here a while. Consider a screen break.':current==='Tired'||current==='Low'?'You could close the feed and check in with someone you trust.':'Choose one thing you want to do here, then take a pause.'}</p>
+      ${current?btn('Delete today’s check-in','eraseDay:'+well.today):''}
       ${btn(well.calm?'Use standard display':'Use calm display','calm')}
+      <div id="breakTip" role="status" hidden><p>Ready for a pause?</p>${btn('Restart reminder','restart')}</div>
+      </article>${guidePanel()}<article>${weekView()}
       <h3>Your monthly check-ins</h3>
       ${well.months.map(m=>`<p>${esc(m.month)} · ${m.days} check-ins</p>
        <small>${Object.entries(m.feelings).map(([label,n])=>esc(label)+' '+n).join(' · ')}</small>`).join('')||'<p>No entries yet.</p>'}
-      <details><summary>Last 30 days</summary>${moods.map(m=>`<p>${m.day} · ${esc(m.feeling)}</p>`).join('')||'No check-ins yet.'}</details></article>
+      <details><summary>Last 30 days</summary>${moods.map(m=>`<p>${m.day} · ${esc([m.feeling,m.energy,m.need].filter(Boolean).join(' · '))} ${m.day===well.today?'':btn('Delete '+m.day,'eraseDay:'+m.day)}</p>`).join('')||'No check-ins yet.'}</details></article>
       <article><h2>Help me respond</h2><p>Choose a starting point. Edit it privately here and copy it when ready.</p>
+      <div class="wellFields"><label>Situation<select id="replyContext">${options(['A hard day','Feeling overwhelmed','A disagreement','Good news'],draft?.situation)}</select></label>
+      <label>Tone<select id="replyTone">${options(['Warm','Brief'],draft?.tone)}</select></label></div>
       <div class="row">${['Listen','Encourage','Offer help'].map((label,i)=>btn(label,'phrase:'+i)).join('')}</div>
-      <label>Private draft<textarea id="kindDraft"></textarea></label>${btn('Copy draft','copy')}</article>
+      <label>Private draft<textarea id="kindDraft">${esc(draft?.text||'')}</textarea></label>${btn('Copy draft','copy')}</article>
       <article><h2>Support circles</h2><p>Share one preset note per topic. Other opted-in users see totals for seven days without your handle. The server keeps your selection.</p>
       <form data-growth="support"><label>Topic<select name="topic">${options(well.topics)}</select></label>
       <label>Encouragement<select name="phrase">${options(well.phrases)}</select></label><button>Share encouragement</button></form>
@@ -167,7 +232,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       ${well.wearable?`<form data-growth="steps"><label>JSON file with day (YYYY-MM-DD) and steps<input type="file" required accept=".json,application/json" name="file"></label><button>Import steps</button></form>
       ${well.activity.map(a=>`<p>${a.day} · ${a.steps} steps</p>`).join('')}
       ${btn('Revoke and erase steps','stopSteps')}`:btn('Allow step imports','allowSteps')}</article>
-      ${wrap('Privacy',`<p>Disable this area to erase check-ins, imported steps and encouragement.</p>${btn('Disable and erase wellbeing','disable')}`)}</aside></div></section>`
+      ${wrap('Privacy',`<p>Disable this area to erase check-ins, your plan, feedback, imported steps and encouragement.</p>${btn('Disable and erase wellbeing','disable')}`)}</aside></div></section>`
   }
   async function submit(form,data){
     const action=form.dataset.growth
@@ -198,6 +263,11 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         if(typeof entry?.day!=='string'||!Number.isInteger(entry.steps))throw Error('Include day and steps.')
         await api('wellbeing/activity',{day:entry.day,steps:entry.steps});break
       }
+      case 'plan':
+        await api('wellbeing/plan',{goal:data.goal,minutes:+data.minutes,reminder:+data.reminder,
+          adaptive:!!data.adaptive,consent:!!data.consent},'PUT')
+        reminderStart=elapsed
+        break
       case 'support':await api('wellbeing/support',data);break
     }
   }
@@ -240,19 +310,23 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         const value=['confirm','revise'].includes(b)?item.outcome:c||''
         await api('career/projects/'+a,{action:b,value});break
       }
-      case 'mood':await api('wellbeing/mood',{feeling:a});break
+      case 'mood':
+        await api('wellbeing/mood',{feeling:a,energy:$('energy').value||null,need:$('need').value||null});break
+      case 'rate':await api('wellbeing/feedback',{suggestion:a,rating:b},'PUT');break
+      case 'restart':reminderStart=elapsed;$('breakTip').hidden=true;return 'stay'
+      case 'erasePlan':
+        if(!confirm('Erase your plan and feedback? Your check-ins will stay.'))return 'stay'
+        await api('wellbeing/plan',{consent:false},'PUT');break
+      case 'eraseDay':
+        if(!confirm('Erase the check-in for '+a+'?'))return 'stay'
+        await api('wellbeing/mood/'+a,undefined,'DELETE');break
       case 'enable':case 'disable':case 'calm':
         if(action==='disable'&&!confirm('Erase all wellbeing records?'))return 'stay'
         await api('wellbeing',{consent:action!=='disable',calm:action==='calm'&&!well.calm},'PUT')
         break
       case 'allowSteps':case 'stopSteps':
         await api('wellbeing/wearable',{consent:action==='allowSteps'},'PUT');break
-      case 'phrase':
-        $('kindDraft').value=['I’m here to listen. Would you like to talk about it?',
-          'That sounds like a lot to handle. I’m glad you told me.',
-          'Would it help if I took something off your plate today?'][+a]
-        $('kindDraft').focus()
-        return 'stay'
+      case 'phrase':empatheticReply(+a);return 'stay'
       case 'copy':
         await navigator.clipboard.writeText($('kindDraft').value)
         $('notice').textContent='Draft copied'
@@ -260,26 +334,31 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     }
   }
   function reset(){
-    career=account=well=null;section='Profile';resume=[];started=elapsed=0
+    career=account=well=draft=null;section='Profile';resume=[];started=elapsed=reminderStart=0
     document.documentElement.classList.remove('calm')
   }
   async function load(tab,home){
     if(account?.name!==home.name)reset()
     account=home
     if(tab==='Career'){career=await api('career');resume=[]}
+    if(tab!=='Wellbeing')draft=null
     if(tab==='Wellbeing'){
+      const previous=$('kindDraft')
+      draft=previous&&well?.enabled?{text:previous.value,situation:$('replyContext').value,tone:$('replyTone').value}:null
       well=await api('wellbeing')
+      if(!well.enabled)draft=null
       started=well.enabled?Date.now():0
-      if(!started)elapsed=0
+      if(!started)elapsed=reminderStart=0
       document.documentElement.classList.toggle('calm',!!well.calm)
     }
   }
   setInterval(()=>{
     if(!started)return
-    if(!document.hidden)elapsed+=Math.min(2,(Date.now()-started)/1000)
+    if(!document.hidden)elapsed+=Math.max(0,Math.min(2,(Date.now()-started)/1000))
     started=Date.now()
     if($('focusTime'))$('focusTime').textContent=Math.floor(elapsed/60)+' min'
-    if($('breakTip')&&elapsed>=1200)$('breakTip').textContent='You’ve been here a while. Consider a screen break.'
+    const interval=well?.guide?.plan.reminder
+    if($('breakTip')&&interval&&elapsed-reminderStart>=interval*60)$('breakTip').hidden=false
   },1000)
   document.addEventListener('input',e=>{
     if(e.target.id==='applicationStage'){

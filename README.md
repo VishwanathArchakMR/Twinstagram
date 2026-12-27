@@ -216,6 +216,19 @@ Each account has 20 render attempts in a rolling day, 15 saved briefs per hour, 
 
 Run `python check.py` and the browser exercise in `ops/social_check.py`. The tests cover render quotas, simulated AI responses, approval, cancellation, source access, withdrawal, playback and seeking. PostgreSQL scheduling is exercised by `ops/integration.py` on a disposable database.
 
+## Phase 16 · Personal wellbeing
+
+**Wellbeing** is optional. Select a feeling to save one check-in per UTC day. Energy and what would help are optional. Choose a feeling again to replace today’s entry. The seven-day view shows gaps without guessing how you felt. Delete today’s entry directly, or open **Last 30 days** to remove a recent entry. Monthly counts cover the preceding year.
+
+**Choose a plan** asks separately for permission to personalize suggestions. Pick a goal (Pause, Focus, Connect or Reflect) and 2, 5 or 10 available minutes. The server ranks a small set of activities using explicit choices. Today’s request takes priority over the standing goal. The ranking also considers today’s feeling and energy, repeated requests in the past seven UTC days and activities marked helpful. The dashboard shows up to three different categories with reasons. Hide any suggestion or restore it under **Manage feedback**. No chat, feed, Twin memory, career, wearable or external model data enters this ranking.
+
+- Check **Adapt this page** to let today’s energy or feeling select a quieter or brighter Wellbeing layout. Explicit energy takes precedence. The manual calm display overrides adaptive styling. Other tabs never use mood to change their appearance.
+- Optional reminders appear on the Wellbeing dashboard after 10, 20 or 30 visible minutes in this visit. The tab tracks this locally after opening Wellbeing. Restart the reminder when ready. It sends no push notification.
+- **Help me respond** combines a chosen situation, tone and intent into a private, editable reply starter. Drafts stay in the page until you leave Wellbeing. Copying is manual. The app never sends these drafts automatically.
+- **Turn off and erase plan** removes preferences and feedback while keeping check-ins. **Disable and erase wellbeing** also removes check-ins, imported steps and preset support posts from the active database. Account export includes saved plans and ratings. Existing backups may retain earlier data.
+
+This pilot uses transparent rules and preset language. It provides no diagnosis, mental health monitoring or emergency support. Independent review and direct Apple Health and Health Connect sync remain pending.
+
 ## Phase 8 · Career and wellbeing
 
 **Career** works independently of Wellbeing. Save a private profile and attach portfolio claims with HTTPS evidence links. Opt into sharing to show the profile and portfolio to members of shared circles. Returning to private cancels pending invitations. Existing collaborations and separately posted openings stay in place.

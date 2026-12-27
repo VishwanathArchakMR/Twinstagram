@@ -200,7 +200,12 @@ def run():
         before=b.get("/api/career").raise_for_status().json()
         a.put("/api/wellbeing",json=dict(consent=True)).raise_for_status()
         a.post("/api/wellbeing/mood",json=dict(feeling="Okay")).raise_for_status()
-        assert a.get("/api/wellbeing").raise_for_status().json()["moods"]
+        a.put("/api/wellbeing/plan",json=dict(consent=True,goal="Focus",minutes=5)).raise_for_status()
+        a.put("/api/wellbeing/feedback",json=dict(suggestion="single",rating="Hide")).raise_for_status()
+        dashboard=a.get("/api/wellbeing").raise_for_status().json()
+        assert dashboard["moods"] and dashboard["guide"]["picks"][0]["id"]=="start"
+        a.put("/api/wellbeing/plan",json=dict(consent=False)).raise_for_status()
+        assert a.get("/api/wellbeing").raise_for_status().json()["guide"] is None
         assert before==b.get("/api/career").raise_for_status().json()
         print("PostgreSQL collaboration, resume and wellbeing isolation passed")
         note=a.get("/api/notebook").raise_for_status().json()

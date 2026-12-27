@@ -109,13 +109,15 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 6. Emotional intelligence and wellbeing
 
+[Phase 16 pilot](README.md#phase-16--personal-wellbeing) · Recommendations use explicit check-ins and feedback. Reply starters use local templates. Adaptation is confined to Wellbeing. Independent review, native health connections and expanded community moderation remain outstanding.
+
 | ID | Work | Status |
 |---:|---|---|
-| 71 | Advanced emotional intelligence with explicit consent | Partial |
-| 72 | Personalized wellbeing recommendations | Partial |
+| 71 | Advanced emotional intelligence with explicit consent | Pilot |
+| 72 | Personalized wellbeing recommendations | Pilot |
 | 73 | Long-term wellness analytics | Pilot |
-| 74 | Adaptive interface personalization | Partial |
-| 75 | Advanced empathetic response generation | Partial |
+| 74 | Adaptive interface personalization | Pilot |
+| 75 | Advanced empathetic response generation | Pilot |
 | 76 | Real wearable integrations | Partial |
 | 77 | Apple Health integration | External |
 | 78 | Android Health Connect integration | External |

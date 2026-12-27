@@ -1095,6 +1095,21 @@ def check_in(data: wellbeing.Mood,user: User,db: Db):
     return wellbeing.change(db,user,data)
 
 
+@app.put("/api/wellbeing/plan")
+def wellbeing_plan(data: wellbeing.Plan,user: User,db: Db):
+    return wellbeing.change(db,user,data)
+
+
+@app.put("/api/wellbeing/feedback")
+def wellbeing_feedback(data: wellbeing.Feedback,user: User,db: Db):
+    return wellbeing.change(db,user,data)
+
+
+@app.delete("/api/wellbeing/mood/{day}")
+def erase_checkin(day: wellbeing.date,user: User,db: Db):
+    return wellbeing.erase_day(db,user,day)
+
+
 @app.put("/api/wellbeing/wearable")
 def wearable_permission(data: wellbeing.Permission,user: User,db: Db):
     return wellbeing.change(db,user,data)

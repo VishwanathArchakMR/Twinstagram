@@ -105,3 +105,92 @@ class Growth(unittest.TestCase):
         self.a.put(W,json=dict(consent=True)).raise_for_status()
         data=self.a.get(W).json()
         self.assertFalse(data["wearable"] or data["wall"] or data["moods"])
+
+
+class WellbeingPilot(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.people=[]
+        for name in ("planner16","reader16"):
+            client=TestClient(app,headers={"X-Twin":"web"},client=("phase16",50160))
+            client.post("/api/auth/register",json=dict(name=name,password="example only 321")).raise_for_status()
+            cls.people.append(client)
+        cls.me,cls.other=cls.people
+
+    def setUp(self):
+        for client in self.people:
+            client.put(W,json=dict(consent=False)).raise_for_status()
+            client.put(W,json=dict(consent=True)).raise_for_status()
+        self.plan=dict(consent=True,minutes=5,goal="Focus",adaptive=True,reminder=20)
+
+    def guide(self):
+        return self.me.get(W).raise_for_status().json()["guide"]
+
+    def test_consent_and_validation(self):
+        self.assertIsNone(self.guide())
+        vote=dict(suggestion="single",rating="Helpful")
+        self.assertEqual(self.me.put(W+"/feedback",json=vote).status_code,403)
+        for field in (dict(goal="invalid"),dict(consent=1),dict(minutes=3),dict(reminder=-1),dict(infer=True)):
+            self.assertEqual(self.me.put(W+"/plan",json=dict(self.plan,**field)).status_code,422)
+        self.me.put(W+"/plan",json=self.plan).raise_for_status()
+        self.assertEqual(self.me.put(W+"/feedback",json=dict(vote,suggestion="unknown")).status_code,422)
+        self.assertEqual(self.me.post(W+"/mood",json=dict(feeling="Low",notes="test")).status_code,422)
+        self.me.put(W,json=dict(consent=False)).raise_for_status()
+        self.assertEqual(self.me.put(W+"/plan",json=self.plan).status_code,403)
+
+    def test_choice_time_and_feedback(self):
+        self.me.put(W+"/plan",json=self.plan).raise_for_status()
+        self.assertEqual(self.guide()["picks"][0]["id"],"single")
+        self.me.post(W+"/mood",json=dict(feeling="Good",energy="Quiet",need="Connect")).raise_for_status()
+        guide=self.guide()
+        self.assertEqual(guide["style"],"quiet")
+        self.assertTrue(all(i["minutes"]<=5 and i["reasons"] for i in guide["picks"]))
+        self.assertEqual(guide["picks"][0]["id"],"hello")
+        for rating,first in [("Hide","thanks"),("Reset","hello")]:
+            self.me.put(W+"/feedback",json=dict(suggestion="hello",rating=rating)).raise_for_status()
+            self.assertEqual(self.guide()["picks"][0]["id"],first)
+        self.me.put(W+"/feedback",json=dict(suggestion="thanks",rating="Helpful")).raise_for_status()
+        self.assertEqual(self.guide()["picks"][0]["id"],"thanks")
+        self.me.put(W+"/plan",json=dict(self.plan,minutes=2,adaptive=False)).raise_for_status()
+        self.assertEqual(self.guide()["style"],"standard")
+        self.assertEqual(self.guide()["picks"][0]["id"],"hello")
+
+    def test_seven_day_window(self):
+        from datetime import date,timedelta
+        from unittest.mock import patch
+        now=date(2026,12,27)
+        self.me.put(W+"/plan",json=self.plan).raise_for_status()
+        for days in (7,6,1):
+            with patch("wellbeing.today",return_value=now-timedelta(days=days)):
+                self.me.post(W+"/mood",json=dict(feeling="Low",need="Reflect")).raise_for_status()
+        with patch("wellbeing.today",return_value=now):
+            guide=self.guide()
+            self.assertEqual(guide["style"],"standard")
+            self.assertIn("Chosen on 2 of the last 7 days",str(guide["picks"]))
+            self.me.post(W+"/mood",json=dict(feeling="Great")).raise_for_status()
+            self.assertEqual(self.guide()["style"],"bright")
+            self.me.delete(W+"/mood/"+now.isoformat()).raise_for_status()
+            self.assertEqual(self.guide()["style"],"standard")
+
+    def test_export_and_independent_erasure(self):
+        self.me.put(W+"/plan",json=self.plan).raise_for_status()
+        self.me.post(W+"/mood",json=dict(feeling="Tired",need="Pause")).raise_for_status()
+        self.me.put(W+"/feedback",json=dict(suggestion="screen",rating="Hide")).raise_for_status()
+        path=W+"/mood/"+today().isoformat()
+        self.assertEqual(self.other.delete(path).status_code,404)
+        other=self.other.get(W).json()
+        self.assertFalse(other["guide"] or other["moods"])
+        def export():
+            return self.me.post("/api/security/export",json={"password":"example only 321"}).raise_for_status().json()
+        data=export()
+        self.assertEqual(data["wellbeing_feedback"][0]["rating"],"Hide")
+        self.assertEqual(data["wellbeing_plans"][0]["goal"],"Focus")
+        self.me.put(W+"/plan",json=dict(consent=False)).raise_for_status()
+        data=export()
+        self.assertFalse(data["wellbeing_plans"] or data["wellbeing_feedback"])
+        self.assertEqual(data["moods"][0]["need"],"Pause")
+        self.me.put(W+"/plan",json=self.plan).raise_for_status()
+        self.assertFalse(self.guide()["ratings"])
+        self.me.put(W,json=dict(consent=False)).raise_for_status()
+        self.me.put(W,json=dict(consent=True)).raise_for_status()
+        self.assertFalse(self.guide() or self.me.get(W).json()["moods"])
