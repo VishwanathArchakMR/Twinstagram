@@ -15,6 +15,7 @@ import memory
 import live
 from fastapi import WebSocket, BackgroundTasks
 import studio
+import storyboard
 import career
 import sources
 import mobile_api
@@ -977,6 +978,14 @@ def remove_comment(comment: str,user: User,db: Db):
 def studio_list(user: User,db: Db):
     db.execute("BEGIN")
     return studio.listing(db,user)
+
+
+
+
+@app.post("/api/studio/plan")
+def studio_plan(data: storyboard.Plan,user: User,db: Db):
+    trust.ensure(operations.enabled(db,user,"studio"),403)
+    return storyboard.draft(db,user,data)
 
 
 @app.post("/api/studio/brief")

@@ -200,3 +200,7 @@ article,.stats div{box-shadow:0 5px 18px #12362e06}
 #thread time{display:block;font-size:.78rem;opacity:.8}
 #thread p[hidden]{display:none}
 #summary{overflow-wrap:anywhere}
+.agenda>div,#scenePlan>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--soft);overflow-wrap:anywhere}
+.agenda time,#scenePlan small{font-variant-numeric:tabular-nums;font-weight:650}
+.agenda button,#scenePlan button{white-space:normal;overflow-wrap:anywhere}
+#scenePlan:not(:empty){background:var(--soft);border-radius:14px;padding:14px;margin:14px 0}

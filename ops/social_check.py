@@ -120,6 +120,12 @@ def exercise(browser):
     desktop.fill(".project [name=due]",time.strftime("%Y-%m-%dT%H:%M",time.localtime(time.time()+86400)))
     desktop.check(".project [name=approve]")
     click(desktop,"Confirm publication")
+    desktop.get_by_text("Publishing calendar",exact=True).wait_for()
+    desktop.get_by_text("Change time",exact=True).click()
+    desktop.fill(".project [name=due]",time.strftime("%Y-%m-%dT%H:%M",time.localtime(time.time()+172800)))
+    desktop.check(".project [name=approve]")
+    click(desktop,"Reschedule")
+    desktop.locator(".project [name=due]").wait_for(state="hidden")
     click(desktop,"Cancel schedule")
     desktop.check(".project [name=approve]")
     click(desktop,"Confirm publication")
@@ -134,6 +140,10 @@ def exercise(browser):
     desktop.check("#studioBrief [value=Reel]")
     desktop.fill("#studioBrief [name=title]","Short reel")
     desktop.fill("#studioBrief [name=brief]","Scene one\nScene two")
+    click(desktop,"Build automatic reel")
+    click(desktop,"Move up")
+    assert desktop.input_value("#studioBrief [name=brief]")=="Scene two\nScene one"
+    assert desktop.input_value("#studioBrief [name=motion]")=="Zoom"
     desktop.fill("#studioBrief [name=alt]","Two illustrated scenes")
     desktop.check("#studioBrief [name=rights]")
     click(desktop,"Save private brief")

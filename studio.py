@@ -1,5 +1,6 @@
 """Immutable creative briefs, subject releases and transactional publishing."""
 import base64
+import os
 import secrets
 import time
 from typing import Literal
@@ -33,6 +34,12 @@ class Brief(Form):
     subject: str|None = Field(default=None,pattern=r"^[a-z0-9_]{3,24}$")
     rights: StrictBool
     ai: StrictBool=False
+    generation: Literal["standard","image","restyle","video","video_edit"]="standard"
+    model_upload: StrictBool=False
+    instruction: str=Field(default="",max_length=320,pattern=r"^[^\x00]*$")
+    pace: int=Field(default=3,strict=True,ge=2,le=5)
+    motion: Literal["Still","Zoom","Drift"]="Still"
+    captions: StrictBool=False
     synthetic: StrictBool=False
     sources: list[Source] = Field(default_factory=list,max_length=5)
 
@@ -50,8 +57,27 @@ class Brief(Form):
             raise ValueError("Use a single video for a reel")
         if self.start_at and not video:
             raise ValueError("Trim applies to clips only")
-        if self.ai and (self.sources or self.subject):
-            raise ValueError("AI backgrounds are text only")
+        if self.ai:
+            if self.generation!="standard":
+                raise ValueError("Choose one model")
+            self.generation="image"
+        if self.instruction and self.generation=="standard":
+            raise ValueError("Choose an AI model to use a visual instruction")
+        if self.generation in ("restyle","video_edit"):
+            if not self.model_upload or self.subject or len(self.sources)!=1 or video!=(self.generation=="video_edit"):
+                raise ValueError("Model editing requires one matching source, no depicted members and explicit consent")
+        elif self.model_upload or (self.generation!="standard" and self.sources):
+            raise ValueError("Text generation does not accept uploads")
+        if self.generation=="video" and self.kind!="Reel":
+            raise ValueError("Video generation requires a reel")
+        if self.generation=="video_edit" and self.start_at:
+            raise ValueError("Trim before uploading for model editing")
+        if self.kind!="Reel" and (self.captions or self.motion!="Still" or self.pace!=3):
+            raise ValueError("Timing and motion apply to reels")
+        if self.kind=="Reel" and max(len(lines),len(self.sources))*self.pace>15:
+            raise ValueError("Use at most 15 seconds of captions")
+        if self.motion!="Still" and (video or self.generation=="video"):
+            raise ValueError("Motion applies to still scenes")
         if self.subject and not self.sources:
             raise ValueError("Subject releases require source media")
         if sum(len(s.data) for s in self.sources)>2796220:
@@ -63,6 +89,7 @@ class Review(Form):
     story: StrictBool=False
     approve: StrictBool
     due: int|None=None
+    previous_due: int|None=None
 
 
 def permitted(db,p):
@@ -81,7 +108,10 @@ def store(db,project,slot,mime,raw):
 
 
 def create(db,user,data):
-    ensure(not data.ai or studio_render.ai_enabled(),503)
+    if data.generation in ("image","restyle"):
+        ensure(studio_render.ai_enabled(),503)
+    if data.generation in ("video","video_edit"):
+        ensure(studio_render.video_enabled(),503)
     key=secrets.token_urlsafe(18)
     sources=[]
     total=0
@@ -100,7 +130,7 @@ def create(db,user,data):
             ensure(raw[4:8]==b"ftyp" if source.mime=="video/mp4" else raw.startswith(b"\x1aE\xdf\xa3"),422)
             scanning.check(raw)
             sources.append((source.mime,raw))
-    engine="AI" if data.ai else "Synthetic" if data.synthetic or not sources else "Edited"
+    engine="AI" if data.generation!="standard" else "Synthetic" if data.synthetic or not sources else "Edited"
     with db:
         db.execute("BEGIN IMMEDIATE")
         ensure(db.execute("SELECT 1 FROM members WHERE circle=? AND name=?",(data.circle,user)).fetchone())
@@ -112,9 +142,9 @@ def create(db,user,data):
         ensure(db.execute("SELECT count(*) FROM actions WHERE owner=? AND action='Studio brief' AND created>unixepoch()-3600",
                           (user,)).fetchone()[0]<15,429)
         db.execute("""INSERT INTO studio_projects(id,owner,circle,subject,title,brief,alt,kind,look,start_at,
-            source_type,engine,state,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,unixepoch())""",
+            source_type,engine,state,created,generation,pace,motion,captions,instruction) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,unixepoch(),?,?,?,?,?)""",
             (key,user,data.circle,data.subject,data.title,data.brief,data.alt,data.kind,data.look,data.start_at,
-             sources[0][0] if sources else "",engine,"waiting" if data.subject else "draft"))
+             sources[0][0] if sources else "",engine,"waiting" if data.subject else "draft",data.generation,data.pace,data.motion,int(data.captions),data.instruction))
         for index,(mime,raw) in enumerate(sources,1):
             store(db,key,-index,mime,raw)
         audit(db,user,"Studio brief")
@@ -127,7 +157,7 @@ def listing(db,user):
         (SELECT 1 FROM moments WHERE post=p.post AND expires<=unixepoch()) ORDER BY p.created DESC,p.id""",user,user)
     for p in data:
         p["assets"]=rows(db,"SELECT slot,mime FROM studio_assets WHERE project=? ORDER BY slot",p["id"])
-    return dict(projects=data,ai=studio_render.ai_enabled())
+    return dict(projects=data,ai=studio_render.ai_enabled(),video=studio_render.video_enabled(),planner=bool(os.getenv("TWIN_MODEL")))
 
 
 def lookup(db,key):
@@ -179,7 +209,8 @@ def begin(db,user,key,queue=False):
                 return None
             raise HTTPException(429,"Daily render limit reached")
         audit(db,user,"Studio render")
-        db.execute("UPDATE studio_projects SET state='rendering',started=unixepoch() WHERE id=?",(key,))
+        p["render_token"]=secrets.token_urlsafe(16)
+        db.execute("UPDATE studio_projects SET state='rendering',started=unixepoch(),render_token=? WHERE id=?",(p["render_token"],key))
         sources=[base64.b64decode(r[0]) for r in db.execute(
             "SELECT payload FROM studio_assets WHERE project=? AND slot<0 ORDER BY slot DESC",(key,))]
         return p,sources
@@ -193,12 +224,12 @@ def render(db,user,key,queue=False):
         outputs=studio_render.render(*job)
     except Exception:
         with db:
-            db.execute("UPDATE studio_projects SET state='failed' WHERE id=? AND state='rendering'",(key,))
+            db.execute("UPDATE studio_projects SET state='failed' WHERE id=? AND state='rendering' AND render_token=?",(key,job[0]["render_token"]))
         raise HTTPException(422,"Render failed. Check your source, trim point or local model.")
     with db:
         db.execute("BEGIN IMMEDIATE")
         p=lookup(db,key)
-        ensure(p["state"]=="rendering" and permitted(db,p),409)
+        ensure(p["state"]=="rendering" and p["render_token"]==job[0]["render_token"] and permitted(db,p),409)
         for index,(mime,raw) in enumerate(outputs):
             store(db,key,index,mime,raw)
         db.execute("UPDATE studio_projects SET state='ready' WHERE id=?",(key,))
@@ -214,7 +245,7 @@ def publish(db,p,story=False):
         (p["id"],p["circle"],p["owner"],"Story" if story else p["kind"],p["title"],p["brief"],p["engine"]))
     if story:
         db.execute("INSERT INTO moments SELECT id,NULL,published+86400 FROM posts WHERE id=?",(p["id"],))
-    db.execute("UPDATE studio_projects SET state='published',post=id,due=NULL WHERE id=?",(p["id"],))
+    db.execute("UPDATE studio_projects SET state='published',post=id,due=NULL,story=? WHERE id=?",(int(story),p["id"],))
     audit(db,p["owner"],"Published studio project "+p["id"])
 
 
@@ -223,18 +254,22 @@ def review(db,user,key,data):
         db.execute("BEGIN IMMEDIATE")
         p=lookup(db,key)
         ensure(p["owner"]==user)
-        ensure(not data.story or (data.approve and data.due is None),422)
+        ensure(data.approve or (not data.story and data.due is None),422)
+        if data.previous_due is not None:
+            ensure(p["state"]=="scheduled" and p["due"]==data.previous_due,409)
         if not data.approve:
             ensure(p["state"]=="scheduled",409)
-            db.execute("UPDATE studio_projects SET state='ready',due=NULL WHERE id=?",(key,))
+            db.execute("UPDATE studio_projects SET state='ready',due=NULL,story=0 WHERE id=?",(key,))
             audit(db,user,"Cancelled studio schedule "+key)
         else:
-            ensure(p["state"]=="ready" and permitted(db,p),409)
+            changing=data.previous_due is not None
+            ensure((changing or p["state"]=="ready") and permitted(db,p),409)
+            ensure(not changing or data.due is not None,422)
             if data.due is None:
                 publish(db,p,data.story)
             else:
                 ensure(time.time()<data.due<=time.time()+2592000,422)
-                db.execute("UPDATE studio_projects SET state='scheduled',due=? WHERE id=?",(data.due,key))
+                db.execute("UPDATE studio_projects SET state='scheduled',due=?,story=? WHERE id=?",(data.due,int(data.story),key))
                 audit(db,user,"Scheduled studio project "+key)
     return {}
 
@@ -242,12 +277,12 @@ def review(db,user,key,data):
 def process(db):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        db.execute("UPDATE studio_projects SET state='failed' WHERE state='rendering' AND started<unixepoch()-180")
+        db.execute("UPDATE studio_projects SET state='failed' WHERE state='rendering' AND started<unixepoch()-420")
         due=db.execute("SELECT * FROM studio_projects WHERE state='scheduled' AND due<=unixepoch() ORDER BY due LIMIT 1").fetchone()
         if due:
             if permitted(db,due):
                 try:
-                    publish(db,due)
+                    publish(db,due,bool(due["story"]))
                 except HTTPException as exc:
                     if exc.status_code!=429:
                         raise

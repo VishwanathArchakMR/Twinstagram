@@ -172,14 +172,18 @@ def run():
         with database.connect(None) as db:
             assert worker.studio.process(db)
         assert b.get(project+"/asset/0").status_code==404
-        a.post(project+"/review",json={"approve":True,"due":int(time.time())+300}).raise_for_status()
+        due=int(time.time())+300
+        a.post(project+"/review",json=dict(approve=True,due=due,story=True)).raise_for_status()
+        a.post(project+"/review",json=dict(approve=True,due=due+60,story=True,previous_due=due)).raise_for_status()
         with database.connect(None) as db:
             with db:
                 db.execute("UPDATE studio_projects SET due=1 WHERE id=?",(key,))
             assert worker.studio.process(db)
             assert not worker.studio.process(db)
         assert b.get(project+"/asset/0").raise_for_status().headers["content-type"]=="image/jpeg"
-        print("PostgreSQL studio render and scheduled publication passed")
+        story=b.get("/api/social",params={"pid":key}).raise_for_status().json()["posts"][0]
+        assert story["expires"]-story["published"]==86400
+        print("PostgreSQL studio render and rescheduled story passed")
         for client in (a,b):
             client.put("/api/career/profile",json=dict(headline="Engineer",skills=["Python"],
                        seeking=[],goal="Team",visible=True)).raise_for_status()

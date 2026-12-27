@@ -169,7 +169,8 @@ class Studio(unittest.TestCase):
         self.create(kind="Reel",brief="Today\nOnly")
         self.render()
         scheduled=dict(approve=True,story=True,due=int(time.time())+300)
-        self.assertEqual(self.owner.post(self.path+"/review",json=scheduled).status_code,422)
+        self.owner.post(self.path+"/review",json=scheduled).raise_for_status()
+        self.review(approve=False)
         self.review(story=True)
         item=self.subject.get("/api/social?mode=stories&scope="+self.cid).json()["posts"][0]
         self.assertEqual(item["expires"]-item["published"],86400)
@@ -179,3 +180,101 @@ class Studio(unittest.TestCase):
         for client in (self.owner,self.subject):
             self.assertEqual(client.get(self.asset).status_code,404)
         self.assertFalse(self.owner.get("/api/social?pid="+self.key).json()["posts"])
+
+
+class AdvancedStudio(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from test_app import TestClient, app
+        cls.owner=TestClient(app,headers={"X-Twin":"web"},client=("studio15",50015))
+        cls.owner.post("/api/auth/register",json=dict(name="studio15",password="example only 321")).raise_for_status()
+        cid=cls.owner.post("/api/circles",json={"title":"Editing"}).raise_for_status().json()["id"]
+        cls.brief=dict(title="Garden",kind="Reel",look="Lagoon",circle=cid,brief="Morning\nEvening",rights=True,alt="Two landscapes")
+
+    create=Studio.create
+    render=Studio.render
+    review=Studio.review
+    tick=Studio.tick
+    due=Studio.due
+
+    def test_scene_draft(self):
+        import os
+        path="/api/studio/plan"
+        idea="First light. Late afternoon. Night sky."
+        result=self.owner.post(path,json={"idea":idea}).raise_for_status().json()
+        self.assertEqual(result["lines"],["First light.","Late afternoon.","Night sky."])
+        with patch.dict(os.environ,TWIN_MODEL="fixture"),patch("storyboard.httpx.post") as model:
+            model.return_value.json.return_value={"response":'{"lines":["Sunrise","Sunset"]}'}
+            draft=self.owner.post(path,json=dict(idea=idea,ai=True)).raise_for_status().json()
+            self.assertEqual(draft["lines"],["Sunrise","Sunset"])
+            model.return_value.json.return_value={"response":'{"lines":["Only one"]}'}
+            self.assertEqual(self.owner.post(path,json=dict(idea=idea,ai=True)).status_code,502)
+        self.assertFalse(any(p["title"]==idea for p in self.owner.get("/api/studio").json()["projects"]))
+
+    def test_model_permissions(self):
+        for change in (dict(generation="restyle",sources=[photo()]),
+                       dict(generation="image",sources=[photo()]),
+                       dict(generation="restyle",model_upload=True,sources=[photo()],subject="subject7"),
+                       dict(generation="video_edit",model_upload=True,sources=[photo()]),
+                       dict(brief="One\nTwo\nThree\nFour",pace=5),dict(motion="Other")):
+            self.assertEqual(self.owner.post("/api/studio/brief",json=dict(self.brief,**change)).status_code,422)
+
+    def test_model_scene_and_photo(self):
+        import os,json
+        with patch.dict(os.environ,TWIN_STUDIO_AI="1"),patch("studio_render.httpx.stream") as model:
+            model.return_value.__enter__.return_value.iter_bytes.return_value=[json.dumps({"images":[photo()["data"]]}).encode()]
+            self.create(kind="Carousel",generation="image")
+            self.render()
+            self.assertEqual([c.kwargs["json"]["prompt"] for c in model.call_args_list],["Morning","Evening"])
+            self.create(kind="Poster",brief="Garden",instruction="Warm tones",generation="restyle",
+                        model_upload=True,sources=[photo()])
+            self.render()
+            self.assertTrue(model.call_args.args[1].endswith("/img2img"))
+            self.assertEqual(model.call_args.kwargs["json"]["prompt"],"Warm tones")
+            self.assertIn("init_images",model.call_args.kwargs["json"])
+            self.review()
+            post=self.owner.get("/api/social?pid="+self.key).json()["posts"][0]
+            self.assertNotIn("Warm tones",str(post))
+            self.assertEqual(post["engine"],"AI")
+
+    def test_motion_and_video_adapter(self):
+        import os, imageio_ffmpeg, tempfile
+        self.create(motion="Drift",pace=2)
+        self.render()
+        clip=self.owner.get(self.asset).raise_for_status().content
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as movie:
+            movie.write(clip)
+            movie.flush()
+            count,duration=imageio_ffmpeg.count_frames_and_secs(movie.name)
+            self.assertEqual(count,96)
+            self.assertAlmostEqual(duration,4,delta=.1)
+        with patch.dict(os.environ,TWIN_STUDIO_VIDEO="1"),patch("studio_render.httpx.stream") as model:
+            model.return_value.__enter__.return_value.iter_bytes.return_value=[clip]
+            self.create(generation="video",captions=True,pace=2)
+            self.render()
+            self.assertNotIn("source",model.call_args.kwargs["json"])
+            self.assertEqual(model.call_args.kwargs["json"]["seconds"],4)
+            self.assertEqual(self.owner.get(self.asset).content[4:8],b"ftyp")
+            self.create(generation="video_edit",model_upload=True,captions=True,
+                        sources=[dict(mime="video/mp4",data=base64.b64encode(clip).decode())])
+            self.render()
+            self.assertIn("source",model.call_args.kwargs["json"])
+            model.return_value.__enter__.return_value.iter_bytes.return_value=[b"invalid"]
+            self.create(generation="video")
+            self.assertEqual(self.owner.post(self.path+"/render").status_code,422)
+            self.assertEqual(self.owner.get(self.asset).status_code,404)
+
+    def test_reschedule_story(self):
+        self.create(kind="Poster",brief="One")
+        self.render()
+        due=int(time.time())+300
+        self.review(story=True,due=due)
+        self.review(story=True,previous_due=due,due=due+200)
+        stale=dict(approve=True,previous_due=due,due=due+600)
+        self.assertEqual(self.owner.post(self.path+"/review",json=stale).status_code,409)
+        self.assertFalse(self.tick())
+        self.due()
+        self.assertTrue(self.tick())
+        self.assertFalse(self.tick())
+        item=self.owner.get("/api/social?pid="+self.key).json()["posts"][0]
+        self.assertEqual((item["kind"],item["expires"]-item["published"]),("Story",86400))

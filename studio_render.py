@@ -12,6 +12,7 @@ import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
 import media
+import scanning
 
 PALETTES={
     "Lagoon":("#083b43","#68dcbb","#e1fcac"),
@@ -25,22 +26,70 @@ def ai_enabled():
     return os.getenv("TWIN_STUDIO_AI")=="1"
 
 
-def generate(prompt):
-    if not ai_enabled():
-        raise ValueError("Image model disabled")
-    # A single server-controlled loopback endpoint. No member uploads go to it.
-    with httpx.stream("POST","http://127.0.0.1:7860/sdapi/v1/txt2img",trust_env=False,timeout=45,
-                      json={"prompt":prompt,"width":512,"height":704,"steps":16,
-                            "batch_size":1,"n_iter":1,"save_images":False}) as response:
+def video_enabled():
+    return os.getenv("TWIN_STUDIO_VIDEO")=="1"
+
+
+def inference(url,params,limit,timeout):
+    with httpx.stream("POST",url,trust_env=False,timeout=timeout,json=params) as response:
         response.raise_for_status()
         buf=bytearray()
         for chunk in response.iter_bytes(65536):
             buf.extend(chunk)
-            if len(buf)>6000000:
-                raise ValueError("Image too large")
+            if len(buf)>limit:
+                raise ValueError("Model output too large")
+    return bytes(buf)
+
+
+def generate(prompt,photo=None):
+    if not ai_enabled():
+        raise ValueError("Image model disabled")
+    params=dict(prompt=prompt,width=512,height=704,steps=16,batch_size=1,n_iter=1,save_images=False)
+    if photo:
+        params.update(init_images=[base64.b64encode(photo).decode()],denoising_strength=0.4)
+    path="img2img" if photo else "txt2img"
+    buf=inference("http://127.0.0.1:7860/sdapi/v1/"+path,params,6000000,45)
     import json
     raw=base64.b64decode(json.loads(buf)["images"][0],validate=True)
     return media.clean_image(raw,"image/png")
+
+
+def generate_video(project,source=None):
+    if not video_enabled():
+        raise ValueError("Video model disabled")
+    params=dict(prompt=project.get("instruction") or project["brief"],seconds=project["pace"]*sum(bool(s.strip()) for s in project["brief"].splitlines()),
+                width=540,height=960,audio=False)
+    if source:
+        params.update(mime=project["source_type"],source=base64.b64encode(source).decode())
+    raw=inference("http://127.0.0.1:7861/v1/render",params,3500000,120)
+    if raw[4:8]!=b"ftyp":
+        raise ValueError("Expected MP4")
+    scanning.check(raw)
+    return raw
+
+
+def subtitle(line,synthetic):
+    overlay=Image.new("RGBA",(540,960))
+    draw=ImageDraw.Draw(overlay)
+    font=ImageFont.load_default(size=24)
+    rows=[]
+    for word in line.split():
+        if rows and font.getlength(rows[-1]+" "+word)<444:
+            rows[-1]+=" "+word
+            continue
+        rows.append("")
+        for ch in word:
+            if font.getlength(rows[-1]+ch)>444:
+                rows.append("")
+            rows[-1]+=ch
+    y=830-32*len(rows)
+    draw.rounded_rectangle((24,y-16,516,874),radius=18,fill=(10,19,31,215))
+    for row in rows:
+        draw.text((270,y),row,font=font,anchor="mt",fill="white")
+        y+=32
+    draw.text((270,840),"TWINSTAGRAM   /   "+("SYNTHETIC" if synthetic else "EDITED"),
+              anchor="mt",font=ImageFont.load_default(size=14),fill="#99ead5")
+    return overlay
 
 
 def frame(project,line,index,count,photo=None):
@@ -109,6 +158,8 @@ def movie(project,frames,clip):
         out=root/"result.mp4"
         cmd=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-v","error","-max_alloc","67108864",
              "-threads","1","-filter_threads","1","-protocol_whitelist","file"]
+        pace=project.get("pace",3)
+        mapping=["-map","0:v:0"]
         if clip:
             source=root/"clip"
             source.write_bytes(clip)
@@ -118,12 +169,31 @@ def movie(project,frames,clip):
             filters+={"Mono":",hue=s=0","Lagoon":",eq=contrast=1.08:saturation=1.1",
                       "Indigo":",colorbalance=bs=.15","Sunset":",colorbalance=rs=.15"}[project["look"]]
             filters+=",fade=in:d=0.35"
+            if project.get("captions"):
+                lines=[x.strip() for x in project["brief"].splitlines() if x.strip()]
+                for i,line in enumerate(lines):
+                    subtitle(line,project["engine"]!="Edited").save(root/f"caption{i}.png")
+                cmd+=["-framerate",f"1/{pace}","-i",str(root/"caption%d.png"),"-filter_complex_threads","1",
+                      "-filter_complex",f"[0:v]{filters}[base];[base][1:v]overlay=eof_action=repeat[out]"]
+                mapping=["-map","[out]"]
+                filters=""
         else:
             for i,raw in enumerate(frames):
                 (root/f"{i}.jpg").write_bytes(raw)
-            cmd+=["-framerate","1/3","-i",str(root/"%d.jpg")]
-            filters="fps=24,fade=in:d=0.25,fade=out:st="+str(3*len(frames)-0.35)+":d=0.35"
-        cmd+=["-map","0:v:0","-map_metadata","-1","-an","-sn","-dn","-t","15","-vf",filters,
+            cmd+=["-framerate",f"1/{pace}","-i",str(root/"%d.jpg")]
+            motion=project.get("motion","Still")
+            filters="fps=24"
+            if motion!="Still":
+                ticks=pace*24
+                t=f"mod(on,{ticks})/{ticks-1}"
+                z=f"1+0.045*{t}" if motion=="Zoom" else "1.05"
+                x="(iw-iw/zoom)/2" if motion=="Zoom" else f"(iw-iw/zoom)*{t}"
+                filters=(f"scale=1080:1920,zoompan=z='{z}':x='{x}':y='(ih-ih/zoom)/2':"
+                         f"d={ticks}:s=540x960:fps=24")
+            filters+=f",fade=in:d=0.25,fade=out:st={pace*len(frames)-0.35}:d=0.35"
+        if filters:
+            cmd+=["-vf",filters]
+        cmd+=mapping+["-map_metadata","-1","-an","-sn","-dn","-t","15",
               "-threads","2","-c:v","libx264","-pix_fmt","yuv420p","-preset","veryfast",
               "-b:v","950k","-maxrate","1200k","-bufsize","1800k","-movflags","+faststart",str(out)]
         subprocess.run(cmd,check=True,timeout=35,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -134,9 +204,16 @@ def movie(project,frames,clip):
 
 def render(project,sources):
     clip=project["source_type"].startswith("video/")
-    if project["engine"]=="AI":
-        sources=[generate(project["brief"])]
     lines=[s.strip() for s in project["brief"].splitlines() if s.strip()]
+    mode=project.get("generation","standard")
+    if mode in ("video","video_edit"):
+        sources=[generate_video(project,sources[0] if mode=="video_edit" else None)]
+        project=dict(project,source_type="video/mp4")
+        clip=True
+    elif mode=="image":
+        sources=[generate((project.get("instruction","")+" "+line).strip()) for line in lines]
+    elif mode=="restyle":
+        sources=[generate(project.get("instruction") or project["brief"],sources[0])]
     size=max(len(lines),len(sources))
     if project["kind"]=="Poster":
         size=1

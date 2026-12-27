@@ -197,7 +197,7 @@ function gallery(p,assets,source=false){
       <figcaption>${a.mime.startsWith('video/')?'Video · ':''}${esc(alt)}</figcaption></figure>`
     }).join('')}</div>
     ${assets.length>1?`<div class="row">${button('previousSlide','← Previous',group)}<span aria-live="polite">1 / ${assets.length}</span>${button('nextSlide','Next →',group)}</div>`:''}
-    <small>${source?'Submitted source':p.engine==='AI'?'AI-generated background · Synthetic media':p.engine==='Edited'?'Edited media':'Synthetic media'}</small>
+    <small>${source?'Submitted source':p.engine==='AI'?'AI-assisted · Synthetic media':p.engine==='Edited'?'Edited media':'Synthetic media'}</small>
     </div>`
 }
 function showProject(p){
@@ -210,6 +210,8 @@ function showProject(p){
     <h2>${esc(p.title)}</h2><p class="body">${esc(p.brief)}</p>
     <p>Audience · <b>${esc(p.audience)}</b></p>
     ${p.subject?`<p>Subject · @${esc(p.subject)} · ${p.approved?'Approved '+when(p.approved):'Awaiting permission'}</p>`:''}
+    ${p.kind==='Reel'?`<small>${p.pace}s per scene · ${esc(p.motion)}${p.captions?' · Timed captions':''}</small>`:''}
+    ${p.instruction?`<p>Model direction · ${esc(p.instruction)}</p>`:''}
     ${p.start_at?`<p>Trim from ${p.start_at}s</p>`:''}
     ${gallery(p,outputs)}
     ${originals.length?`<details ${p.state==='waiting'?'open':''}><summary>Source media</summary>${gallery(p,originals,true)}</details>`:''}
@@ -217,10 +219,15 @@ function showProject(p){
     ${own&&['draft','failed'].includes(p.state)?`<div class="row">${button('renderStudio','Render preview',p.id,'primary') +button('queueStudio','Queue render',p.id)}</div>`:''}
     ${p.state==='failed'?'<p>Render failed. Check the source, model and daily budget.</p>':''}
     ${['rendering','queued'].includes(p.state)?'<p>Refresh to check progress.</p>':''}
-    ${p.state==='scheduled'?`<p>Scheduled for ${when(p.due)}</p>${own?button('cancelStudio','Cancel schedule',p.id):''}`:''}
+    ${p.state==='scheduled'?`<p>${p.story?'Story':'Post'} scheduled for ${when(p.due)}</p>
+      ${own?`<details><summary>Change time</summary><form data-project="${p.id}" data-due="${p.due}">
+      <label>New local time<input type="datetime-local" name="due" required></label>
+      ${p.story?'<input type="hidden" name="story" value="1">':''}
+      <label><input type="checkbox" name="approve" required> Confirm the new publication time</label>
+      <button>Reschedule</button></form></details>${button('cancelStudio','Cancel schedule',p.id)}`:''}`:''}
     ${own&&p.state==='ready'?`<form id="review-${p.id}" data-project="${p.id}">
       <label>Schedule in local time, or leave empty to publish now<input type="datetime-local" name="due"></label>
-      <label><input type="checkbox" name="story"> Publish as a 24-hour story · leave schedule empty</label>
+      <label><input type="checkbox" name="story"> Publish as a 24-hour story · starts at publication</label>
       <label><input type="checkbox" name="approve" required> I reviewed the preview, description and audience.</label>
       <button class="primary">Confirm publication</button></form>`:''}
     <div class="row">${p.state==='published'?button('viewStudio','View post',p.id):''}
@@ -228,16 +235,29 @@ function showProject(p){
     </article>`
 }
 function studioView(){
-  const {projects,ai}=workspace
+  const {projects,ai,video,planner}=workspace
+  const schedule=projects.filter(p=>p.owner===home.name&&p.state==='scheduled').sort((a,b)=>a.due-b.due)
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
   return `<div class="hero studioHero"><small>Creative Studio</small><h1>Make a story.</h1>
     <p>Turn a short brief into a poster, a carousel or a silent vertical reel.</p></div>
+    ${schedule.length?`<article class="agenda"><h2>Publishing calendar</h2><small>${esc(zone)} · next 30 days</small>
+      ${schedule.map(p=>`<div><time>${when(p.due)}</time>${button('jumpStudio',p.title,p.id)}<small>${p.story?'24-hour story':esc(p.kind)} · ${esc(p.audience)}</small></div>`).join('')}</article>`:''}
     <div class="grid studioGrid"><article><h2>New project</h2>
     <form id="studioBrief">
       <fieldset class="formats"><legend>Format</legend>${['Poster','Carousel','Reel'].map((k,i)=>`<label><input type="radio" name="kind" value="${k}" ${i?'':'checked'}>${k}</label>`).join('')}</fieldset>
       <label>Circle<select name="circle">${home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
       <label>Title<input name="title" required maxlength="42" placeholder="Weekend sketch walk"></label>
       <label>Brief<textarea name="brief" required maxlength="804" placeholder="Meet at the lake&#10;Draw the skyline&#10;Share your sketches"></textarea></label>
-      <small>One line for a poster. Use up to five lines of 160 characters for slides or scenes. Each reel scene lasts three seconds.</small>
+      <small>One line for a poster. Use up to five lines of 160 characters for slides or scenes.</small>
+      <div class="row">${button('planStudio','Build automatic reel','split')}
+      ${planner?button('planStudio','Draft AI captions','ai'):''}</div>
+      <small>Split your idea locally into editable scenes.${planner?' AI captions send only this text to the local language model.':''}</small>
+      <div id="scenePlan" aria-live="polite"></div>
+      <details><summary>Reel timing and motion</summary>
+      <label>Seconds per scene<select name="pace"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+      <label>Still-image movement<select name="motion"><option>Still</option><option>Zoom</option><option>Drift</option></select></label>
+      <label><input type="checkbox" name="captions"> Burn scene captions into a video clip</label>
+      <small>Up to 15 seconds. Slides already include their captions. Clip captions follow your scene timing and the last one stays until the end.</small></details>
       <label>Accessible description<input name="alt" maxlength="400" required placeholder="Describe the visuals for someone who cannot see them"></label>
       <label>Palette and filter<select name="look"><option>Lagoon</option><option>Sunset</option><option>Indigo</option><option>Mono</option></select></label>
       <details><summary>Add or edit media</summary>
@@ -247,7 +267,13 @@ function studioView(){
       <label>Depicted member’s handle, if applicable<input name="subject" placeholder="handle without @" pattern="[a-z0-9_]{3,24}"></label>
       <small>The named member can review the original source and revoke permission at any time. Only one subject is supported.</small>
       <label><input type="checkbox" name="synthetic"> My source contains synthetic media</label></details>
-      ${ai?'<label><input type="checkbox" name="ai"> Generate a background from my brief using the server’s local image model. Text only.</label>':''}
+      ${ai||video?`<fieldset><legend>Creative engine</legend>
+        <select name="generation" aria-label="Creative engine"><option value="standard">Local design tools</option>
+        ${ai?'<option value="image">AI image per scene</option><option value="restyle">AI photo edit</option>':''}
+        ${video?'<option value="video">AI video from text</option><option value="video_edit">AI video edit</option>':''}</select>
+        <label>Optional visual direction · excluded from post<input name="instruction" maxlength="320" placeholder="Soft morning light, cool shadows"></label>
+        <small>Generation uses text. Editing sends one source to a local model, including any original video audio. Only use objects or scenery for model edits.</small>
+        <label><input type="checkbox" name="model_upload"> For AI editing, I authorize sending this source to the model and confirm it depicts no people.</label></fieldset>`:''}
       <label><input type="checkbox" name="rights" required> I hold the rights and have identified any person depicted. No face or voice cloning.</label>
       <button class="primary">Save private brief</button>
       <p><small>20 renders per day. A preview stays private until you approve publication.</small></p>
@@ -269,6 +295,14 @@ async function saveBrief(form,data){
     reader.readAsDataURL(file)
   })))
   delete data.source
+  if(data.kind==='Reel'){
+    if(count*Number(data.pace)>15)throw Error('Shorten the scenes to fit 15 seconds.')
+    data.pace=Number(data.pace)
+    data.captions=!!data.captions
+    if((files[0]?.type.startsWith('video/')||['video','video_edit'].includes(data.generation))&&data.motion!=='Still')
+      throw Error('Set movement to Still when using video.')
+  }else{delete data.pace;delete data.motion;delete data.captions}
+  data.model_upload=!!data.model_upload
   return api('studio/brief',{...data,sources,subject:data.subject.trim()||null,start_at:+data.start_at,
     ai:!!data.ai,synthetic:!!data.synthetic,rights:!!data.rights})
 }
@@ -833,8 +867,8 @@ async function submit(form) {
   if(form.dataset?.project){
     const due=data.due?new Date(data.due).getTime()/1000:null
     if(due && (due<=Date.now()/1000||due>Date.now()/1000+2592000))throw Error('Choose a future time in the next 30 days.')
-    if(due&&data.story)throw Error('Clear the schedule to publish a story.')
-    await api('studio/'+form.dataset.project+'/review',{approve:!!data.approve,story:!!data.story,due})
+    if(data.due&&!Number.isFinite(due))throw Error('Choose a valid time.')
+    await api('studio/'+form.dataset.project+'/review',{approve:!!data.approve,story:!!data.story,due,previous_due:Number(form.dataset.due)||null})
     return refresh()
   }
   if(form.dataset?.post){
@@ -988,12 +1022,57 @@ async function act(action,id) {
       group.querySelector('span').textContent=(index+1)+' / '+slides.length
       return
     }
+    case 'jumpStudio':$('project-'+id)?.focus();return
+    case 'planStudio':{
+      const form=$('studioBrief'),fields=form.elements,idea=fields.brief.value
+      if(!idea.trim())throw Error('Write a short idea first.')
+      const plan=await api('studio/plan',{idea,ai:id==='ai'})
+      if(!form.isConnected||fields.brief.value!==idea)return
+      const refreshPlan=()=>{
+        const seconds=Number(fields.pace.value)
+        const lines=fields.brief.value.split('\n').filter(l=>l.trim())
+        const panel=$('scenePlan')
+        const files=fields.source.files
+        const secondsTotal=Math.max(lines.length,files.length)*seconds
+        panel.innerHTML=`<small>${esc(plan.engine)} · ${secondsTotal}s of scenes · ${secondsTotal>15?'shorten to 15 seconds':'review before saving'}</small>`
+        lines.slice(0,5).forEach((line,i)=>{
+          const row=document.createElement('div'),move=document.createElement('button')
+          row.textContent=`${i*seconds}s · ${line} `
+          if(i){
+            move.type='button';move.textContent='Move up'
+            move.onclick=()=>{
+              const scene=lines.splice(i,1)[0]
+              lines.splice(i-1,0,scene)
+              fields.brief.value=lines.join('\n')
+              refreshPlan()
+            }
+            row.append(move)
+          }
+          panel.append(row)
+        })
+      }
+      fields.kind.value='Reel'
+      fields.brief.value=plan.lines.join('\n')
+      fields.pace.value='3'
+      fields.motion.value=fields.source.files[0]?.type.startsWith('video/')||['video','video_edit'].includes(fields.generation?.value)?'Still':'Zoom'
+      fields.captions.checked=true
+      fields.brief.oninput=fields.pace.onchange=refreshPlan
+      fields.source.onchange=()=>{
+        if(fields.source.files[0]?.type.startsWith('video/'))fields.motion.value='Still'
+        refreshPlan()
+      }
+      if(fields.generation)fields.generation.onchange=()=>{
+        if(['video','video_edit'].includes(fields.generation.value))fields.motion.value='Still'
+      }
+      refreshPlan()
+      return
+    }
     case 'renderStudio':case 'queueStudio':
       $('notice').textContent='Preparing your preview…'
       try{await api('studio/'+id+'/render'+(action==='queueStudio'?'?queue=true':''),{})}
       finally{$('notice').textContent=''}
       await refresh();$('project-'+id)?.focus();return
-    case 'cancelStudio':await api('studio/'+id+'/review',{approve:false});break
+    case 'cancelStudio':await api('studio/'+id+'/review',{approve:false,previous_due:workspace.projects.find(p=>p.id===id).due});break
     case 'releaseStudio':await api('studio/'+id+'/release',await proof());break
     case 'withdrawStudio':
       if(!confirm('Remove the project, its schedule and any published post?'))return

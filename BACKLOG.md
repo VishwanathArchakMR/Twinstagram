@@ -88,15 +88,17 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 5. AI Creative Studio
 
+[Phase 15 pilot](README.md#phase-15--advanced-creative-studio) · Automatic scene planning, real MP4 rendering, caption overlays, slide ordering and story scheduling are available. Generative model adapters have contract tests. Live model deployment and quality checks remain pending.
+
 | ID | Work | Status |
 |---:|---|---|
 | 57 | Live text-to-image model deployment | Partial |
 | 58 | Generative text-to-video integration | Partial |
 | 59 | Advanced AI photo editing | Partial |
 | 60 | Advanced AI video editing | Partial |
-| 61 | Intelligent automatic reel generation | Partial |
-| 62 | AI-generated captions and subtitles | Open |
-| 63 | Advanced carousel generation | Partial |
+| 61 | Intelligent automatic reel generation | Pilot |
+| 62 | AI-generated captions and subtitles | Partial |
+| 63 | Advanced carousel generation | Pilot |
 | 64 | Independent likeness verification | External |
 | 65 | Consent-based voice and face cloning safeguards | Partial |
 | 66 | Synthetic media detection | Open |
