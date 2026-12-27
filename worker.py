@@ -10,6 +10,7 @@ import studio
 import sources
 import memory
 import mobile_api
+import recovery_mail
 
 
 def enqueue(db, pid):
@@ -68,6 +69,7 @@ if __name__ == "__main__":
                 last=time.monotonic()
                 sources.process(conn)
             worked = mobile_api.renew_due(conn)
+            worked = recovery_mail.process(conn) or worked
             worked = automation.process(conn) or worked
             worked = process(conn) or worked
             worked = studio.process(conn) or worked

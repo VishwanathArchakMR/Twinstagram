@@ -298,3 +298,7 @@ Read the [product audit and release decision](ops/PHASE21.md) before upgrading. 
 ## Phase 22 · Pilot features and reliability
 
 [Read the updated inventory and rollout guide](ops/PHASE22.md). Migration 022 adds optional verified email recovery, simulated renewal and usage settings, and creator credits. The web app adds Orbit circle audio, matching local copies against Studio outputs and experimental protected file downloads in local builds. Live payments remain disabled. Keep public registration paused.
+
+## Phase 23 · Private beta operations
+
+[Run the private cohort checks](ops/PHASE23.md) before issuing invitations. Migration 023 adds a shared moderator pause and an encrypted delivery queue for recovery codes. Staging and production email now require a shared TWIN_MAIL_KEY. Deploy matching API and worker versions together. Registration stays paused by default in both environments.

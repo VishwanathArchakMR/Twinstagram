@@ -68,7 +68,21 @@ window.addEventListener('pagehide',hideCode)
 async function invitations(){
   const state=await call('admission')
   $('admission').textContent='Registration · '+state.mode+' · Account limit · '+(state.cap||'Unspecified')
-  $('issue').disabled=state.mode==='open'
+  $('admission').textContent+=' · '+state.accounts+' accounts · '+state.pending+' pending'+(state.frozen?' · Paused by moderator':'')
+  $('issue').disabled=state.frozen||state.mode==='open'
+  const freeze=$('freeze')
+  freeze.textContent=state.frozen?'Clear registration pause':'Pause registration'
+  freeze.disabled=state.frozen&&state.mode==='open'
+  freeze.onclick=async()=>{
+    if(!confirm(state.frozen?'Restore the configured registration policy?':'Pause signups and revoke all unused invitations?'))return
+    freeze.disabled=true
+    hideCode()
+    try{
+      await call('admission/freeze',{frozen:!state.frozen,revision:state.revision},'POST')
+      await invitations()
+      $('status').textContent=state.frozen?'Moderator pause cleared.':'Registration paused. Unused invitations revoked.'
+    }catch(e){showError(e);freeze.disabled=false}
+  }
   $('invitations').replaceChildren(...state.invites.map(item=>{
     const row=element('p',item.id+' · @'+item.issuer+' · '+item.status+' · '+new Date(item.expires*1000).toLocaleString()+' ')
     if(item.status==='pending'){

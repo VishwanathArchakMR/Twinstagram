@@ -14,12 +14,38 @@ def mode():
     return value if value in ("open","invite") else "paused"
 
 
+def control(db):
+    row=db.execute("SELECT frozen,revision FROM beta_control WHERE id=1").fetchone()
+    ensure(row,503)
+    return bool(row[0]),row[1]
+
+
+def effective(db):
+    return "paused" if control(db)[0] else mode()
+
+
+def freeze(db,user,frozen,revision):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        ensure(admin(db,user),403)
+        # A moderator cannot use this control to enable public registration.
+        ensure(frozen or mode()!="open",409)
+        changed=db.execute("""UPDATE beta_control SET frozen=?,revision=revision+1
+                              WHERE id=1 AND revision=? AND frozen<>?""",(int(frozen),revision,int(frozen)))
+        ensure(changed.rowcount==1,409)
+        if frozen:
+            db.execute("""UPDATE beta_invites SET fingerprint=NULL,state='revoked'
+                          WHERE state='pending' AND expires>unixepoch()""")
+        audit(db,user,"Froze beta and revoked pending invitations" if frozen else "Cleared beta freeze")
+    return {}
+
+
 def fingerprint(code):
     return hashlib.sha256(code.strip().encode()).hexdigest()
 
 
 def check(db,code):
-    policy=mode()
+    policy=effective(db)
     if policy=="paused":
         raise HTTPException(403,"Registration is paused.")
     if policy=="invite":
@@ -36,21 +62,24 @@ def check(db,code):
 def claim(db,policy,code):
     """Call inside the transaction inserting the new user and session."""
     cap=os.getenv("TWIN_ACCOUNT_CAP","")
-    if cap or policy=="invite" or os.getenv("TWIN_ENV")=="production":
-        db.execute("BEGIN IMMEDIATE")
-        if cap or os.getenv("TWIN_ENV")=="production":
-            if not cap.isascii() or not cap.isdecimal() or len(cap)>9 or db.execute(
-                    "SELECT count(*) FROM users").fetchone()[0]>=int(cap):
-                raise HTTPException(403,"Beta capacity reached.")
-        if policy=="invite":
-            used=db.execute("""UPDATE beta_invites SET fingerprint=NULL,state='used'
-                WHERE fingerprint=? AND state='pending' AND expires>unixepoch()""",(fingerprint(code),))
-            ensure(used.rowcount==1,403)
+    db.execute("BEGIN IMMEDIATE")
+    ensure(effective(db)==policy and policy!="paused",403)
+    if cap or os.getenv("TWIN_ENV")=="production":
+        if not cap.isascii() or not cap.isdecimal() or len(cap)>9 or db.execute(
+                "SELECT count(*) FROM users").fetchone()[0]>=int(cap):
+            raise HTTPException(403,"Beta capacity reached.")
+    if policy=="invite":
+        used=db.execute("""UPDATE beta_invites SET fingerprint=NULL,state='used'
+            WHERE fingerprint=? AND state='pending' AND expires>unixepoch()""",(fingerprint(code),))
+        ensure(used.rowcount==1,403)
 
 
 def panel(db,user):
     ensure(admin(db,user),403)
-    return dict(mode=mode(),cap=os.getenv("TWIN_ACCOUNT_CAP") or None,
+    frozen,revision=control(db)
+    accounts=db.execute("SELECT count(*) FROM users").fetchone()[0]
+    pending=db.execute("SELECT count(*) FROM beta_invites WHERE state='pending' AND expires>unixepoch()").fetchone()[0]
+    return dict(mode=mode(),frozen=frozen,revision=revision,accounts=accounts,pending=pending,cap=os.getenv("TWIN_ACCOUNT_CAP") or None,
                 invites=rows(db,"""SELECT id,issuer,expires,CASE WHEN state='pending' AND expires<=unixepoch()
                        THEN 'expired' ELSE state END AS status FROM beta_invites
                        WHERE expires>unixepoch()-2592000
@@ -62,7 +91,7 @@ def create(db,user):
     with db:
         db.execute("BEGIN IMMEDIATE")
         ensure(admin(db,user),403)
-        ensure(mode()!="open",409)
+        ensure(mode()!="open" and not control(db)[0],409)
         db.execute("DELETE FROM beta_invites WHERE expires<=unixepoch()-2592000")
         ensure(db.execute("SELECT count(*) FROM beta_invites WHERE issuer=? AND created>unixepoch()-3600",
                           (user,)).fetchone()[0]<20,429)

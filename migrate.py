@@ -24,14 +24,16 @@ def transfer(source, target, commit=False):
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or src.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity checks failed")
-        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22):
+        if src.execute("PRAGMA user_version").fetchone()[0] not in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23):
             raise ValueError("Upgrade a snapshot using storage.initialize first")
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if tables - set(TABLES) - {"mail_tokens","trial_options","beta_invites","sqlite_sequence","request_limits","sessions","devices","challenges","moderators","call_signals","call_seats","call_links","push_devices","native_push","orbit_presence","orbit_links","pulse","job_watches","semantic_cache","twin_pairing","twin_grants","twin_tasks"}:
+        if tables - set(TABLES) - {"mail_dispatch","beta_control","mail_tokens","trial_options","beta_invites","sqlite_sequence","request_limits","sessions","devices","challenges","moderators","call_signals","call_seats","call_links","push_devices","native_push","orbit_presence","orbit_links","pulse","job_watches","semantic_cache","twin_pairing","twin_grants","twin_tasks"}:
             raise ValueError("Unknown source tables")
         with psycopg.connect(target,autocommit=True) as pg:
             with pg.transaction(force_rollback=not commit):
                 database.migrate(pg)
+                if "beta_control" in tables and src.execute("SELECT frozen FROM beta_control WHERE id=1").fetchone()[0]:
+                    pg.execute("UPDATE beta_control SET frozen=1,revision=revision+1 WHERE id=1")
                 for name in (*TABLES,"sessions","request_limits"):
                     table = sql.Identifier(name)
                     pg.execute(sql.SQL("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE").format(table))

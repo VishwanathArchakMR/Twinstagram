@@ -268,7 +268,24 @@ def run():
             fields["name"]="second21"
             assert applicant.post("http://127.0.0.1:8222/api/auth/register",json=fields).status_code==403
         assert b.get("/api/admission").json()["invites"][0]["status"]=="used"
-        print("Single-use admission verified across API replicas")
+        revision=b.get("/api/admission").json()["revision"]
+        b.post("/api/admission/freeze",json=dict(frozen=True,revision=revision)).raise_for_status()
+        assert a.get("/api/registration").json()["paused"]
+        b.post("/api/admission/freeze",json=dict(frozen=False,revision=revision+1)).raise_for_status()
+        assert not a.get("/api/registration").json()["paused"]
+        print("Single-use admission and emergency pause verified across API replicas")
+        from cryptography.fernet import Fernet
+        import recovery_mail
+        with database.connect(None) as db,patch.dict(os.environ,TWIN_MAIL_KEY=Fernet.generate_key().decode(),
+                TWIN_RESEND_KEY="test",TWIN_SMTP_FROM="sender@example.org"):
+            with db:
+                recovery_mail.issue(db,"builder","user@example.org","verify",None)
+            with patch("recovery_mail.deliver",return_value=True) as send:
+                assert recovery_mail.process(db)
+                with db:
+                    assert recovery_mail.consume(db,"builder","verify",send.call_args.args[3])=="user@example.org"
+                assert not recovery_mail.process(db)
+        print("PostgreSQL recovery queue round trip passed")
         dashboard=b.get("/api/operations").raise_for_status().json()
         assert dashboard["metrics"]["Active today (UTC)"]>=2
         ticket=dashboard["queue"][0]["id"]

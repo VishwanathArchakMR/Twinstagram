@@ -956,8 +956,8 @@ Provider = Literal["google","apple","passkey"]
 
 
 @app.get("/api/registration")
-def signup_policy():
-    mode=admission.mode()
+def signup_policy(db: Db):
+    mode=admission.effective(db)
     return {"email":recovery_mail.enabled(),"paused":mode=="paused","invitation":mode=="invite" or bool(os.getenv("TWIN_ENROLLMENT_KEY"))}
 
 
@@ -1317,6 +1317,16 @@ def orbit_command(cid: str,data: orbit.Command,request: Request,user: User,db: D
 @app.get("/api/connected-card")
 def connected_card(request: Request,db: Db):
     return orbit.shared(db,request.headers.get("authorization",""))
+
+
+class BetaFreeze(BaseModel):
+    frozen: bool = Field(strict=True)
+    revision: int = Field(ge=0,le=2147483647,strict=True)
+
+
+@app.post("/api/admission/freeze")
+def change_freeze(data: BetaFreeze,user: User,db: Db):
+    return admission.freeze(db,user,data.frozen,data.revision)
 
 
 @app.get("/api/admission")

@@ -1,6 +1,8 @@
 """Bounded process-local Prometheus counters and shared database gauges."""
 import os
 import mobile_api
+import admission
+import recovery_mail
 import secrets
 import threading
 from collections import Counter
@@ -43,9 +45,19 @@ def metrics(db):
     for bound in _bounds:
         lines.append(f'{name}_bucket{{le="{bound}"}} {counts[bound]}')
     lines.extend([f'{name}_bucket{{le="+Inf"}} {n}',f"{name}_count {n}",f"{name}_sum {total}"])
+    cap=os.getenv("TWIN_ACCOUNT_CAP","")
+    ceiling=int(cap) if cap.isascii() and cap.isdecimal() and len(cap)<=9 else 0
+    lines.extend([f"twinstagram_account_cap {ceiling}",
+                  f"twinstagram_invite_only {int(admission.effective(db)=='invite')}",
+                  f"twinstagram_mail_configured {int(recovery_mail.enabled())}"])
     gauges={
+        "accounts":"SELECT count(*) FROM users",
+        "recent_email_reset":"SELECT CASE WHEN EXISTS(SELECT 1 FROM actions WHERE action='Password reset via verified email' AND created BETWEEN unixepoch()-86400 AND unixepoch()) THEN 1 ELSE 0 END",
         "worker_recent":"SELECT count(*) FROM pulse WHERE service='worker' AND seen>unixepoch()-120",
         "alerts_exhausted":"SELECT count(*) FROM alert_jobs WHERE attempts>=5",
+        "mail_exhausted":"SELECT count(*) FROM mail_dispatch WHERE attempts>=5 AND due<=unixepoch()",
+        "oldest_mail_seconds":"SELECT coalesce(unixepoch()-min(created),0) FROM mail_dispatch",
+        "registration_frozen":"SELECT frozen FROM beta_control WHERE id=1",
         "alerts_due":"SELECT count(*) FROM alert_jobs WHERE attempts<5 AND due<=unixepoch()",
         "oldest_alert_seconds":"SELECT coalesce(unixepoch()-min(CASE WHEN j.due=0 THEN p.published ELSE j.due END),0) FROM alert_jobs j JOIN posts p ON p.id=j.post WHERE j.attempts<5 AND j.due<=unixepoch()",
         "incidents_open":"SELECT count(*) FROM tickets WHERE category='Incident' AND state<>'Resolved'",

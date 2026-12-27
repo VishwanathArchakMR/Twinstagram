@@ -101,8 +101,17 @@ class Release(unittest.TestCase):
             receipt=Path(folder)/"drill.json"
             receipt.write_text(json.dumps(dict(verified=True,seconds=89,finished=now)))
             metrics="\n".join("twinstagram_"+k+" "+str(v) for k,v in
-                dict(worker_recent=1,alerts_exhausted=0,oldest_alert_seconds=1,incidents_open=0,billing_mismatches=0).items())
+                dict(registration_frozen=0,mail_exhausted=0,oldest_mail_seconds=0,worker_recent=1,alerts_exhausted=0,oldest_alert_seconds=1,incidents_open=0,billing_mismatches=0).items())
             self.assertEqual(failures(metrics,backup,receipt,now),[])
+            cohort=metrics+"".join("\ntwinstagram_"+k+" "+str(v) for k,v in
+                dict(account_cap=10,accounts=9,invite_only=1,mail_configured=1,recent_email_reset=1).items())
+            self.assertEqual(failures(cohort,backup,receipt,now,10,True),[])
+            for gauge in ("invite_only","recent_email_reset","mail_configured"):
+                self.assertIn(gauge,failures(cohort.replace(gauge+" 1",gauge+" 0"),backup,receipt,now,10,True))
+            self.assertIn("accounts",failures(cohort.replace("accounts 9","accounts 10"),backup,receipt,now,10))
+            self.assertIn("account_cap",failures(cohort,backup,receipt,now,15))
+            for gauge in ("mail_exhausted","oldest_mail_seconds","registration_frozen"):
+                self.assertIn(gauge,failures(metrics.replace(gauge+" 0",gauge+" 121"),backup,receipt,now))
             self.assertIn("worker_recent",failures(metrics.replace("recent 1","recent 0"),backup,receipt,now))
             self.assertIn("backup",failures(metrics,backup,receipt,now+27*3600))
             self.assertIn("recovery",failures(metrics,backup,receipt,now+8*86400))

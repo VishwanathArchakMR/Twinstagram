@@ -4,7 +4,7 @@ import json
 import re
 
 
-def render(image,host,cap,opening=False,invite=False):
+def render(image,host,cap,opening=False,invite=False,resend=False):
     if opening and invite:
         raise ValueError("Choose one registration mode")
     if not re.fullmatch(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}",image):
@@ -27,6 +27,9 @@ def render(image,host,cap,opening=False,invite=False):
         variables=[dict(name=k,value=v) for k,v in env.items()]
         for key in ["TWIN_DATABASE_URL","TWIN_REDIS_URL"]+(["TWIN_METRICS_TOKEN"] if api else []):
             variables.append(dict(name=key,valueFrom=dict(secretKeyRef=dict(name="twinstagram-runtime",key=key))))
+        if resend:
+            for key in ("TWIN_MAIL_KEY","TWIN_SMTP_FROM","TWIN_RESEND_KEY"):
+                variables.append(dict(name=key,valueFrom=dict(secretKeyRef=dict(name="twinstagram-mail",key=key))))
         container=dict(name=role,image=image,env=variables,
             securityContext=dict(allowPrivilegeEscalation=False,readOnlyRootFilesystem=True,capabilities=dict(drop=["ALL"])),
             resources=dict(requests=dict(cpu="500m",memory="512Mi"),limits=dict(cpu="2",memory="2Gi")),
@@ -64,5 +67,6 @@ if __name__=="__main__":
     modes=parser.add_mutually_exclusive_group()
     modes.add_argument("--open-registration",action="store_true")
     modes.add_argument("--invite-only",action="store_true")
+    parser.add_argument("--resend",action="store_true")
     args=parser.parse_args()
-    print(json.dumps(render(args.image,args.host,args.cap,args.open_registration,args.invite_only),indent=2))
+    print(json.dumps(render(args.image,args.host,args.cap,args.open_registration,args.invite_only,args.resend),indent=2))
