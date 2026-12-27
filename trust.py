@@ -68,9 +68,9 @@ def export(db,user,token):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
     for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
-    for table in ("careers","portfolio","opportunities","wellness","wellbeing_plans","wellbeing_feedback","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","job_watches","curation","reposts","public_notes"):
+    for table in ("careers","job_preferences","team_members","project_votes","portfolio","opportunities","wellness","wellbeing_plans","wellbeing_feedback","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","job_watches","curation","reposts","public_notes"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
-    data["workspaces"]=rows(db,"SELECT * FROM workspaces WHERE creator=? OR peer=?",user,user)
+    data["workspaces"]=rows(db,"SELECT * FROM workspaces WHERE id IN (SELECT project FROM workspace_roster WHERE owner=?)",user)
     data["work_items"]=rows(db,"SELECT * FROM work_items WHERE author=?",user)
     data["studio"]=rows(db,"SELECT * FROM studio_projects WHERE owner=? OR subject=?",user,user)
     data["live_messages"]=rows(db,"SELECT * FROM live_messages WHERE author=?",user)
@@ -89,6 +89,7 @@ def evict(db,cid,target):
     db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM studio_projects WHERE circle=? AND subject=?)",(cid,target))
     db.execute("DELETE FROM posts WHERE circle=? AND author=?",(cid,target))
     db.execute("DELETE FROM intros WHERE guest=? AND post IN (SELECT id FROM posts WHERE circle=?)",(target,cid))
+    db.execute("DELETE FROM workspaces WHERE circle=? AND id IN (SELECT project FROM team_members WHERE owner=?)",(cid,target))
     db.execute("DELETE FROM members WHERE circle=? AND name=?",(cid,target))
     db.execute("INSERT OR IGNORE INTO bans VALUES(?,?)",(cid,target))
     db.execute("UPDATE circles SET invite=? WHERE id=?",(secrets.token_urlsafe(18),cid))
@@ -105,6 +106,7 @@ def erase(db,user):
     db.execute("DELETE FROM posts WHERE id IN (SELECT post FROM studio_projects WHERE subject=?)",(user,))
     db.execute("DELETE FROM posts WHERE author=?",(user,))
     db.execute("DELETE FROM intros WHERE guest=?",(user,))
+    db.execute("DELETE FROM workspaces WHERE id IN (SELECT project FROM team_members WHERE owner=?)",(user,))
     db.execute("DELETE FROM members WHERE name=?",(user,))
     for row in rows(db,"SELECT id FROM circles WHERE owner=?",user):
         cid=row["id"]

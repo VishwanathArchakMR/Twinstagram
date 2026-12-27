@@ -853,7 +853,12 @@ async function submit(form) {
       data.photo=await upload(data.photo)
     }else{delete data.photo;delete data.alt}
   }
-  if(form.dataset?.growth){if(await growth.submit(form,data)==='stay')return;return refresh()}
+  if(form.dataset?.growth){
+    const result=await growth.submit(form,data)
+    if(result==='stay')return
+    if(result==='resume'){render();$('resumeView').focus();return}
+    return refresh()
+  }
   if(form.id==='studioBrief'){
     const result=await saveBrief(form,data)
     await refresh()

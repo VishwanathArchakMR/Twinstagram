@@ -48,3 +48,14 @@ print("Live constrained extraction",classified)
 assert classified[:2]==[dict(index=0,kind="Skill"),dict(index=1,kind="Project")]
 assert all(set(row)=={"index","kind"} and row["index"] in (0,1,2) for row in classified)
 print("Live embedding, pgvector, cache, isolation and deletion passed")
+
+# Exercise the same constrained selection and post-inference validation as the API.
+import career
+with database.connect("unused") as db:
+    career.save(db,"alice",career.Profile(headline="Engineer",skills=["Python","SQL"],seeking=[],goal="Team"))
+    career.add_work(db,"alice",career.Work(title="API",claim="Built Python services",link="https://example.org/api"))
+    career.add_work(db,"alice",career.Work(title="Layout",claim="Drew a poster",link="https://example.org/design"))
+    draft=career.tailor(db,"alice",career.Target(target="Python API engineer",ai=True))
+    assert draft["matched"]==["Python"] and draft["engine"]=="Local AI"
+    assert draft["lines"][2:][0]==dict(text="API — Built Python services",source="https://example.org/api")
+    print("Live resume selection retained source evidence")

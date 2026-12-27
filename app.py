@@ -789,7 +789,8 @@ def safety(action: Literal["block","unblock","report","hide","dismiss","appeal",
         db.execute("BEGIN IMMEDIATE")
         if action=="block":
             db.execute("""DELETE FROM workspaces WHERE state='invited' AND
-                ((creator=? AND peer=?) OR (creator=? AND peer=?))""",(user,target,target,user))
+                id IN (SELECT a.project FROM workspace_roster a JOIN workspace_roster b
+                ON a.project=b.project WHERE a.owner=? AND b.owner=?)""",(user,target))
             for project in trust.rows(db,"""SELECT id,post FROM studio_projects
                  WHERE (owner=? AND subject=?) OR (owner=? AND subject=?)""",user,target,target,user):
                 studio.remove(db,project)
@@ -1050,6 +1051,16 @@ def career_save(data: career.Profile,user: User,db: Db):
 @app.get("/api/career/resume")
 def resume_draft(user: User,db: Db):
     return career.resume(db,user)
+
+
+@app.post("/api/career/resume")
+def tailored_resume(data: career.Target,user: User,db: Db):
+    return career.tailor(db,user,data)
+
+
+@app.put("/api/career/preferences")
+def job_preferences(data: career.Preferences,user: User,db: Db):
+    return career.preferences(db,user,data)
 
 
 @app.post("/api/career/work")

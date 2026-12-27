@@ -1,5 +1,6 @@
 // Career and wellbeing have separate response shapes. No wellness fields enter career views.
 globalThis.createGrowth=function growth({api,button,esc,when}){
+  let target="",tailored=null
   let career,well,account,section='Profile',resume=[],started=0,elapsed=0
   const $=id=>document.getElementById(id)
   const split=s=>s.split(',').map(v=>v.trim()).filter(Boolean)
@@ -18,6 +19,9 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <label>Headline<input required name="headline" maxlength="100" placeholder="Backend engineer and AI builder" value="${esc(p.headline)}"></label>
       <label>Skills you offer<input name="skills" placeholder="Python, FastAPI, SQL" value="${esc(p.skills.join(', '))}"></label>
       <label>Skills you need<input name="seeking" placeholder="Design, TypeScript" value="${esc(p.seeking.join(', '))}"></label>
+      <label>Fields of interest<input name="interests" placeholder="Education, developer tools" value="${esc(p.interests.join(', '))}"></label>
+      <label>Hours per week · 0 to leave blank<input name="hours" type="number" min="0" max="80" value="${p.hours}"></label>
+      <label>Project stage<select name="stage">${options(['Open','Idea','Prototype','Launched'],p.stage)}</select></label>
       <label>Looking for<select name="goal">${options(['Team','Co-founder','Networking'],p.goal)}</select></label>
       <label><input type="checkbox" name="visible" ${p.visible?'checked':''}> Show my profile, interests and portfolio to members of all shared circles.</label>
       <small>Going private cancels pending project invitations. Accepted workspaces stay available.</small>
@@ -32,15 +36,24 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       <label>Evidence link<input type="url" name="link" required placeholder="https://…" maxlength="500"></label>
       <button>Add evidence</button></form>`:'Save a profile to attach your first project.')}
       ${p.headline?wrap('Resume draft',`<p>Built from your own profile, linked work and confirmed outcomes. Review every claim before sharing.</p>
-        ${btn('Build resume','resume','primary')}`):''}</div></div>
+        ${btn('Build resume','resume','primary')}
+        <form data-growth="tailor"><label>Target role and skills<textarea name="target" maxlength="500" required placeholder="Backend engineer · Python, SQL">${esc(target)}</textarea></label>
+          ${account.generation?'<label><input type="checkbox" name="ai"> Let the local AI select evidence. Send the target and up to 12 portfolio claims or confirmed project outcomes to the configured model.</label>':''}
+          <button>Generate tailored resume</button>
+          <small>Uses your existing facts. The target stays out of the exported claims.</small></form>`):''}</div></div>
       ${resume.length?`<article id="resumeView" tabindex="-1"><h2>Resume · @${esc(account.name)}</h2>
+      ${tailored?`<p class="draftHint">${esc(tailored.engine)} · ${tailored.matched.length?'Matched skills · '+esc(tailored.matched.join(', ')):'No exact skill matches'} · review before sharing</p>`:''}
       ${resume.map((r,i)=>`<div class="entry"><p>${esc(r.text)}</p><small>[${i+1}] ${r.source.startsWith('https://')?link(r.source,r.source):esc(r.source)}</small></div>`).join('')}
       ${btn('Download with sources','download')+btn('Print or save PDF','print')}</article>`:''}`
   }
   function network(){
     return `<label>Filter by skill or collaboration goal<input id="skillFilter" type="search" placeholder="Co-founder, Python…"></label>
-      <div class="directory">${career.people.map(p=>`<article data-search="${esc([p.owner,p.goal,...p.skills,...p.seeking].join(' ').toLowerCase())}">
+      <div class="directory">${career.people.map(p=>`<article data-search="${esc([p.owner,p.goal,p.stage,...p.interests,...p.skills,...p.seeking].join(' ').toLowerCase())}">
       <small>@${esc(p.owner)} · ${esc(p.goal)}</small><h2>${esc(p.headline)}</h2><p>${tags(p.skills)}</p>
+      <p>${esc(p.stage)} stage ${p.hours?'· '+p.hours+' hours per week':''}</p>
+      ${p.reasons.length?`<p class="matchWhy">${esc(p.reasons.join(' · '))}</p>`:''}
+      ${p.interests.length?`<p>Interests · ${esc(p.interests.join(', '))}</p>`:''}
+      ${p.shared_interests.length?`<p>Shared interests · ${esc(p.shared_interests.join(', '))}</p>`:''}
       ${p.offers.length?`<p>Offers what you need · ${esc(p.offers.join(', '))}</p>`:''}
       ${p.needs.length?`<p>Needs your skills · ${esc(p.needs.join(', '))}</p>`:''}
       ${p.common.length?`<p>Shared skills · ${esc(p.common.join(', '))}</p>`:''}
@@ -48,6 +61,8 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       ${career.profile.visible?`<details><summary>Invite to a project</summary>
         <form data-growth="invite"><input type="hidden" name="peer" value="${esc(p.owner)}">
         <label>Shared circle<select name="circle">${circleOptions(p.circles)}</select></label>
+        <label>Additional teammates · optional<input name="extra" placeholder="alex, priya"></label>
+        <small>Up to four additional handles from the selected circle. All invitees must have visible career profiles and can see the full roster, title and goal. Anyone can decline for the group.</small>
         <label>Project name<input name="title" required maxlength="80"></label>
         <label>Goal<textarea name="goal" required maxlength="300"></textarea></label>
         <button>Send project invite</button></form></details>`:'<small>Share your professional profile to invite a partner.</small>'}</article>`).join('')||
@@ -72,7 +87,9 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         <small>Allow five minutes between checks. Refreshing keeps the same end date.</small>
         ${w.state==='unavailable'?`<p role="status">Board unavailable. ${w.results.length?'Showing previous matches. Listings may have closed.':'Check the board token or try again later.'}</p>`:''}
         ${w.results.some(r=>r.new)?btn('Mark openings seen','seenWatch'):''}
-        ${w.results.map(r=>`<section class="entry">${r.new?'<small>New · </small>':''}${link(r.link,r.title)}<p>${esc(r.location)}</p></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
+        ${w.results.map(r=>`<section class="entry">${r.new?'<small>New · </small>':''}${link(r.link,r.title)}<p>${esc(r.location)}</p>
+        ${r.mentioned.length?`<small>Skills in listing text · ${esc(r.mentioned.join(', '))}</small>`:''}
+        <small>${esc(r.reasons.join(' · '))}</small></section>`).join('')||(w.state==='ready'?'<p>No matches yet.</p>':'')}`:`
       <form data-growth="watch"><label>Greenhouse board token<input name="board" required maxlength="80"></label>
       <label>Words in title or location<input placeholder="Python remote" name="keyword" minlength="2" maxlength="60" required></label>
       <label><input type="checkbox" name="consent" required> Search now and check hourly with the background worker.</label>
@@ -90,44 +107,72 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
         ${career.roles.some(r=>r.id===a.role)?'':tracker(a.role)}</section>`).join('')}`
   }
   function roles(){
+    const prefs=career.preferences
     return `<div class="grid"><section>
+      <article><h2>Job preferences</h2>
+        <form data-growth="preferences">
+        <label>Target terms · comma separated<input name="terms" placeholder="Backend, Python, Mysuru" value="${esc(prefs.terms.join(', '))}"></label>
+        <label>Preferred role<select name="kind">${options(['Any','Job','Internship'],prefs.kind)}</select></label>
+        <label>Work arrangement<select name="arrangement">${options(['Any','Remote','Hybrid','On-site'],prefs.arrangement)}</select></label>
+        <small>Private preferences rank circle jobs. Target terms also rank saved Greenhouse results using their title and location.</small>
+        <div class="row"><button>Save job preferences</button>${btn('Reset preferences','resetJobs')}</div></form></article>
       <label>Filter openings<input type="search" id="skillFilter" placeholder="Internship, company, skill…"></label>
-      ${career.roles.map(r=>`<article data-search="${esc([r.kind,r.company,r.title,...r.skills].join(' ').toLowerCase())}">
+      ${career.roles.map(r=>`<article data-search="${esc([r.kind,r.company,r.title,r.location,r.arrangement,...r.skills].join(' ').toLowerCase())}">
        <small>${esc(r.kind)} · ${esc(r.audience)} · @${esc(r.owner)}</small><h2>${esc(r.title)}</h2>
-       <p>${esc(r.company)}</p><p>${tags(r.skills)}</p>
+       <p>${esc([r.company,r.location,r.arrangement].filter(Boolean).join(' · '))}</p><p>${tags(r.skills)}</p>
+       <p class="matchWhy">${esc(r.reasons.join(' · '))}</p>
+       ${career.profile.headline?btn('Tailor resume for role','target:'+r.id):''}
        <p>${r.match.length?'Matched skills · '+esc(r.match.join(', ')):'No skills matched yet'}</p>
        ${r.gaps.length?`<p>Explore · ${esc(r.gaps.join(', '))}</p>`:''}
        ${tracker(r.id)}<small>Listing expires ${when(r.expires)}</small>
        <div class="row">${link(r.link,'View opening') }${r.owner===account.name?btn('Close listing','remove:roles:'+r.id):''}</div></article>`).join('')||
        '<article>No active openings in your circles yet.</article>'}</section>
        <aside>${opportunities()}${wrap('My applications',applications())}
-       ${wrap('Skills to explore',career.gaps.map(([skill,n])=>`<p>${esc(skill)} · ${n} listing${n===1?'':'s'}</p>`).join('')||'Missing skills from current openings will appear here.')}
+       ${wrap('Skills to explore',career.steps.map(step=>`<section class="entry"><strong>${esc(step.skill)} · ${step.count} listing${step.count===1?'':'s'}</strong>
+        <p>Try a small project using this skill for ${esc(step.roles.join(', '))}. Add evidence when you can show your work.</p></section>`).join('')||'Missing skills from current openings will appear here.')}
        <article><h2>Share an opening</h2><small>Community listings are unverified. Check the employer and application details.</small>
        ${account.circles.length?`<form data-growth="role">
         <label>Circle<select name="circle">${circleOptions(account.circles)}</select></label>
         <label>Type<select name="kind"><option>Job</option><option>Internship</option></select></label>
         <label>Role<input name="title" required maxlength="80"></label>
         <label>Company<input name="company" required maxlength="80"></label>
+        <label>Location<input name="location" maxlength="80"></label>
+        <label>Work mode<select name="arrangement">${options(['Unspecified','Remote','Hybrid','On-site'])}</select></label>
         <label>Relevant skills<input name="skills" required placeholder="Python, SQL"></label>
         <label>Opening URL<input name="link" type="url" maxlength="500" required placeholder="https://…"></label>
         <label>Keep listed for days<input name="days" type="number" min="1" max="60" required value="14"></label>
         <button>Share listing</button></form>`:'<p>Join a circle first.</p>'}</article></aside></div>`
   }
   function project(p){
-    const invited=p.state==='invited',active=p.state==='active'
+    const invited=p.state==='invited',active=p.state==='active',team=p.members.length>2
+    const own=p.members.find(m=>m.owner===account.name)
     const action=(label,op)=>btn(label,'project:'+p.id+':'+op)
-    return `<article><small>${esc(p.audience)} · @${esc(p.creator)} + @${esc(p.peer)}</small><h2>${esc(p.title)}</h2>
+    const assignment=t=>`<label>Assign to<select name="assignee"><option value="">Unassigned</option>
+      ${options(p.members.map(m=>m.owner),t?.assignee)}</select></label>
+      <label>Due date<input type="date" name="deadline" value="${esc(t?.deadline||'')}"></label>`
+    const done=p.tasks.filter(t=>t.done).length
+    const today=new Date().toISOString().slice(0,10)
+    return `<article class="workspace"><small>${esc(p.audience)} · ${p.members.length} members</small><h2>${esc(p.title)}</h2>
       <span class="tag">${esc(p.state)}</span><p>${esc(p.goal)}</p>
-      ${invited&&account.name===p.peer?action('Accept project','accept'):''}
-      ${p.tasks.map(t=>`<div class="entry"><small>@${esc(t.author)}</small>
-      <p>${t.done?'✓ ':''}${esc(t.task)}</p>${active?action(t.done?'Reopen':'Mark done','toggle:'+t.id):''}</div>`).join('')}
-      ${active?`<form data-growth="add" data-key="${p.id}"><label>New task<input name="value" maxlength="300" required></label><button>Add task</button></form>
-      ${p.tasks.some(t=>t.done)?`<form data-growth="propose" data-key="${p.id}"><label>Useful outcome<textarea name="value" maxlength="300" required></textarea></label>
+      <div class="row">${p.members.map(m=>`<small>@${esc(m.owner)} · ${invited?(m.accepted?'Accepted':'Invited'):
+        p.state==='review'?(m.voted||p.proposer===m.owner?'Approved':'Review pending'):m.owner===p.creator?'Creator':'Member'}</small>`).join('')}</div>
+      ${invited&&!own.accepted?action('Accept project','accept'):''}
+      ${invited?'<p>Work begins after everyone accepts. All members can see tasks and must approve the outcome.</p>':''}
+      ${p.tasks.length?`<label>${done} of ${p.tasks.length} tasks complete<progress max="${p.tasks.length}" value="${done}"></progress></label>`:''}
+      ${p.tasks.map(t=>`<section class="entry"><small>Added by @${esc(t.author)} · ${t.assignee?'Assigned to @'+esc(t.assignee):'Unassigned'}</small>
+        ${t.deadline?`<p><strong>${!t.done&&t.deadline<today?'Overdue':'Due'} · ${esc(t.deadline)}</strong></p>`:''}
+        <p>${t.done?'✓ ':''}${esc(t.task)}</p>${active?action(t.done?'Reopen':'Mark done','toggle:'+t.id):''}
+        ${active?`<details><summary>Edit assignment</summary><form data-growth="assign" data-key="${p.id}">
+          <input type="hidden" name="value" value="${t.id}">${assignment(t)}<button>Update assignment</button></form></details>`:''}
+      </section>`).join('')}
+      ${active?`<form data-growth="add" data-key="${p.id}"><label>New task<input name="value" maxlength="300" required></label>
+        ${assignment()}<button>Add task</button></form>
+      ${done?`<form data-growth="propose" data-key="${p.id}"><label>Useful outcome<textarea name="value" maxlength="300" required></textarea></label>
         <button>Propose outcome</button></form>`:'<p>Complete a task before proposing a shared outcome.</p>'}`:''}
       ${p.outcome?`<div class="entry"><strong>Outcome from @${esc(p.proposer)}</strong><p>${esc(p.outcome)}</p></div>`:''}
-      ${p.state==='review'?`<div class="row">${p.proposer!==account.name?action('Confirm outcome','confirm'):'Waiting for your partner'}${action('Request revision','revise')}</div>`:''}
-      ${p.state==='confirmed'?`<small>Both confirmed · ${esc(p.id)}</small>`:''}
-      <div class="row">${action(invited?'Dismiss invitation':'Delete workspace','close')}</div></article>`
+      ${p.state==='review'?`<div class="row">${p.proposer!==account.name&&!own.voted?action('Confirm outcome','confirm'):team?'Waiting for teammates':'Waiting for your partner'}${action('Request revision','revise')}</div>`:''}
+      ${p.state==='confirmed'?`<small>${team?'Everyone confirmed':'Both confirmed'} · ${esc(p.id)}</small>`:''}
+      ${invited||!team||account.name===p.creator?`<div class="row">${action(invited?'Dismiss invitation':'Delete workspace','close')}</div>`:''}</article>`
   }
   function view(){
     return `<section class="growth"><div class="hero careerHero"><small>Career · @${esc(account.name)}</small>
@@ -237,8 +282,15 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
   async function submit(form,data){
     const action=form.dataset.growth
     switch(action){
+      case 'preferences':
+        await api('career/preferences',{...data,terms:split(data.terms)},'PUT');break
+      case 'tailor':
+        target=data.target
+        tailored=await api('career/resume',{target,ai:!!data.ai})
+        resume=tailored.lines
+        return 'resume'
       case 'profile':
-        await api('career/profile',{...data,skills:split(data.skills),seeking:split(data.seeking),visible:!!data.visible},'PUT')
+        await api('career/profile',{...data,skills:split(data.skills),seeking:split(data.seeking),interests:split(data.interests),hours:+data.hours,visible:!!data.visible},'PUT')
         break
       case 'watch':await api('career/watch',{...data,consent:!!data.consent},'PUT');break
       case 'github':{
@@ -253,8 +305,10 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'track':await api('applications/'+form.dataset.key,data,'PUT');break
       case 'work':await api('career/work',data);break
       case 'role':await api('career/roles',{...data,days:+data.days,skills:split(data.skills)});break
-      case 'invite':await api('career/projects',data);section='Projects';break
-      case 'add':case 'propose':
+      case 'invite':await api('career/projects',{...data,extra:split(data.extra).map(s=>s.replace(/^@/,''))});section='Projects';break
+      case 'add':case 'assign':
+        await api('career/projects/'+form.dataset.key,{...data,action,deadline:data.deadline||null});break
+      case 'propose':
         await api('career/projects/'+form.dataset.key,{action,value:data.value});break
       case 'steps':{
         if(data.file.size>65536)throw Error('Use a JSON file smaller than 64 KiB.')
@@ -278,7 +332,13 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'refreshWatch':await api('career/watch/refresh',{});break
       case 'stopWatch':await api('career/watch',undefined,'DELETE');break
       case 'section':section=a;break
-      case 'resume':resume=await api('career/resume');return 'resume'
+      case 'resetJobs':await api('career/preferences',{},'PUT');break
+      case 'target':{
+        const role=career.roles.find(r=>r.id===a)
+        target=[role.title,...role.skills].join(', ').slice(0,500)
+        section='Profile';break
+      }
+      case 'resume':tailored=null;resume=await api('career/resume');return 'resume'
       case 'print':window.print();return 'stay'
       case 'exportApplications':{
         if(!confirm('Download all tracked applications and private notes as an unencrypted JSON file on this device?'))return 'stay'
@@ -305,7 +365,7 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
       case 'remove':if(!confirm('Remove this entry?'))return 'stay'
         await api('career/'+a+'/'+b,undefined,'DELETE');break
       case 'project':{
-        if(b==='close'&&!confirm('Remove the invitation or workspace and its records for both people?'))return 'stay'
+        if(b==='close'&&!confirm('Remove the invitation or workspace and its records for all members?'))return 'stay'
         const item=career.projects.find(p=>p.id===a)
         const value=['confirm','revise'].includes(b)?item.outcome:c||''
         await api('career/projects/'+a,{action:b,value});break
@@ -334,13 +394,13 @@ globalThis.createGrowth=function growth({api,button,esc,when}){
     }
   }
   function reset(){
-    career=account=well=draft=null;section='Profile';resume=[];started=elapsed=reminderStart=0
+    target='';tailored=null;career=account=well=draft=null;section='Profile';resume=[];started=elapsed=reminderStart=0
     document.documentElement.classList.remove('calm')
   }
   async function load(tab,home){
     if(account?.name!==home.name)reset()
     account=home
-    if(tab==='Career'){career=await api('career');resume=[]}
+    if(tab==='Career'){career=await api('career');resume=[];tailored=null}
     if(tab!=='Wellbeing')draft=null
     if(tab==='Wellbeing'){
       const previous=$('kindDraft')

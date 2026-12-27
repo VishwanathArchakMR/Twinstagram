@@ -126,18 +126,20 @@ The 181 original work items are tracked below. Pilot means the named function is
 
 ## 7. Professional networking
 
+[Phase 17 pilot](README.md#phase-17--professional-networking-pilot) · Six-person workspaces, unanimous outcomes, private job ranking and source-backed résumé selection are available. The external board integration remains limited to Greenhouse. GitHub portfolio lookup does not verify ownership.
+
 | ID | Work | Status |
 |---:|---|---|
 | 81 | External job and internship integrations | Partial |
 | 82 | Employer and recruiter verification | External |
-| 83 | Advanced skill-based recommendations | Partial |
-| 84 | AI-powered resume optimization | Partial |
+| 83 | Advanced skill-based recommendations | Pilot |
+| 84 | AI-powered resume optimization | Pilot |
 | 85 | Professional PDF resume generation | Pilot |
 | 86 | Portfolio integrations with GitHub | Partial |
-| 87 | Advanced co-founder matching | Partial |
-| 88 | Multi-member collaboration workspaces | Partial |
-| 89 | Project management and task tracking | Partial |
-| 90 | Career progression recommendations | Partial |
+| 87 | Advanced co-founder matching | Pilot |
+| 88 | Multi-member collaboration workspaces | Pilot |
+| 89 | Project management and task tracking | Pilot |
+| 90 | Career progression recommendations | Pilot |
 | 91 | Job application tracking | Pilot |
 
 ## 8. Frontend and user experience

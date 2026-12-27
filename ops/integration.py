@@ -191,12 +191,15 @@ def run():
                    goal="Host a workshop")).raise_for_status().json()["id"]
         path="/api/career/projects/"+key
         b.post(path,json=dict(action="accept")).raise_for_status()
-        a.post(path,json=dict(action="add",value="Present")).raise_for_status()
+        a.post(path,json=dict(action="add",value="Present",assignee="builder",deadline="2028-01-01")).raise_for_status()
         task=b.get("/api/career").raise_for_status().json()["projects"][0]["tasks"][0]["id"]
         b.post(path,json=dict(action="toggle",value=task)).raise_for_status()
         a.post(path,json=dict(action="propose",value="Presented demo")).raise_for_status()
         b.post(path,json=dict(action="confirm",value="Presented demo")).raise_for_status()
         assert key in a.get("/api/career/resume").raise_for_status().text
+        a.put("/api/career/preferences",json=dict(terms=["API"],kind="Job")).raise_for_status()
+        draft=a.post("/api/career/resume",json=dict(target="Python developer")).raise_for_status().json()
+        assert draft["matched"]==["Python"] and key in str(draft["lines"])
         before=b.get("/api/career").raise_for_status().json()
         a.put("/api/wellbeing",json=dict(consent=True)).raise_for_status()
         a.post("/api/wellbeing/mood",json=dict(feeling="Okay")).raise_for_status()

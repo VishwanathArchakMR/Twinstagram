@@ -194,3 +194,115 @@ class WellbeingPilot(unittest.TestCase):
         self.me.put(W,json=dict(consent=False)).raise_for_status()
         self.me.put(W,json=dict(consent=True)).raise_for_status()
         self.assertFalse(self.guide() or self.me.get(W).json()["moods"])
+
+
+class CareerPilot(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.users=[]
+        for handle in ("pilot17","design17","sales17","observer17"):
+            client=TestClient(app,headers={"X-Twin":"web"},client=("phase17",50017))
+            client.post("/api/auth/register",json=dict(name=handle,password="example only 321")).raise_for_status()
+            cls.users.append(client)
+        cls.a,cls.b,cls.c,cls.outside=cls.users
+
+    def setUp(self):
+        self.cid=self.a.post("/api/circles",json={"title":"Pilot team"}).raise_for_status().json()["id"]
+        code=next(c["invite"] for c in self.a.get("/api/home").json()["circles"] if c["id"]==self.cid)
+        self.profile=dict(headline="Engineer",skills=["Python","SQL"],seeking=["Design"],interests=["Education"],
+                          goal="Co-founder",hours=12,stage="Prototype",visible=True)
+        for person in self.users:
+            if person!=self.a:
+                person.post("/api/join",json={"code":code}).raise_for_status()
+            person.put(C+"/profile",json=self.profile).raise_for_status()
+        self.invitation=dict(circle=self.cid,peer="design17",extra=["sales17"],title="Lab",goal="Build prototype")
+
+    def invite(self):
+        return self.a.post(C+"/projects",json=self.invitation).raise_for_status().json()["id"]
+
+    def test_team(self):
+        key=self.invite()
+        path=C+"/projects/"+key
+        def act(client,action,value="",**extra):
+            return client.post(path,json=dict(action=action,value=value,**extra))
+        def project():
+            return next(p for p in self.c.get(C).json()["projects"] if p["id"]==key)
+        self.assertEqual(act(self.outside,"accept").status_code,404)
+        act(self.b,"accept").raise_for_status()
+        self.assertEqual(act(self.b,"add","early").status_code,409)
+        act(self.c,"accept").raise_for_status()
+        self.assertEqual(act(self.b,"add","task",assignee="observer17").status_code,422)
+        act(self.a,"add","Demo",assignee="sales17",deadline="2027-04-02").raise_for_status()
+        task=project()["tasks"][0]
+        self.assertEqual(task["assignee"],"sales17")
+        act(self.c,"assign",task["id"],assignee="design17",deadline="2027-04-03").raise_for_status()
+        self.assertEqual(project()["tasks"][0]["deadline"],"2027-04-03")
+        act(self.b,"toggle",task["id"]).raise_for_status()
+        act(self.c,"propose","First draft").raise_for_status()
+        act(self.a,"confirm","First draft").raise_for_status()
+        self.assertNotIn(key,self.b.get(C+"/resume").text)
+        act(self.b,"revise","First draft").raise_for_status()
+        act(self.c,"propose","Shared result").raise_for_status()
+        act(self.b,"confirm","Shared result").raise_for_status()
+        self.assertEqual(project()["state"],"review")
+        self.assertEqual(act(self.a,"confirm","First draft").status_code,409)
+        act(self.a,"confirm","Shared result").raise_for_status()
+        for person in (self.a,self.b,self.c):
+            self.assertIn(key,person.get(C+"/resume").text)
+        self.assertNotIn(key,self.outside.get(C+"/resume").text)
+        self.c.post("/api/safety/block/design17").raise_for_status()
+        try:
+            self.assertNotIn(key,self.a.get(C+"/resume").text)
+            self.assertEqual(act(self.a,"close").status_code,404)
+        finally:
+            self.c.post("/api/safety/unblock/design17").raise_for_status()
+        self.a.delete("/api/circles/"+self.cid+"/members/sales17").raise_for_status()
+        self.assertNotIn(key,self.a.get(C+"/resume").text)
+
+    def test_invite_privacy(self):
+        key=self.invite()
+        self.c.put(C+"/profile",json=dict(self.profile,visible=False)).raise_for_status()
+        self.assertNotIn(key,self.a.get(C).text)
+        self.assertEqual(self.a.post(C+"/projects",json=self.invitation).status_code,404)
+        self.assertEqual(self.a.post(C+"/projects",json=dict(self.invitation,extra=["design17"])).status_code,422)
+
+    def test_matching(self):
+        self.b.put(C+"/profile",json=dict(self.profile,skills=["Design"],seeking=["Python"])).raise_for_status()
+        role=dict(title="Developer",company="Lab",circle=self.cid,kind="Job",skills=["SQL","Rust"],days=7,
+                  link="https://example.org/listing")
+        for data in (role,dict(role,title="Backend",kind="Internship",arrangement="Remote")):
+            self.b.post(C+"/roles",json=data).raise_for_status()
+        self.a.put(C+"/preferences",json=dict(terms=["Backend","backend"],kind="Internship",arrangement="Remote")).raise_for_status()
+        result=self.a.get(C).json()
+        self.assertEqual(result["people"][0]["owner"],"design17")
+        self.assertIn("Complementary skills both ways",result["people"][0]["reasons"])
+        self.assertEqual(result["roles"][0]["title"],"Backend")
+        self.assertEqual(result["steps"][0]["skill"],"rust")
+        self.assertEqual(result["preferences"]["terms"],["Backend"])
+        self.assertFalse(self.b.get(C).json()["preferences"]["terms"])
+
+    def test_resume_sources(self):
+        import os
+        from unittest.mock import patch
+        work=dict(title="Inventory",claim="Built Python tools",link="https://example.org/tool")
+        self.a.post(C+"/work",json=work).raise_for_status()
+        path=C+"/resume"
+        with patch.dict(os.environ,TWIN_MODEL="fixture"),patch("career.httpx.post") as model:
+            result=self.a.post(path,json=dict(target="Python")).raise_for_status().json()
+            model.assert_not_called()
+            self.assertEqual(result["matched"],["Python"])
+            model.return_value.json.return_value=dict(response='{"order":[0]}')
+            request=dict(target="Python",ai=True)
+            draft=self.a.post(path,json=request).raise_for_status().json()
+            self.assertEqual(draft["lines"][2]["source"],work["link"])
+            self.assertNotIn(work["link"],model.call_args.kwargs["json"]["prompt"])
+            for answer in ['{"order":[0,0]}','{"order":[99]}','{"order":[true]}','{"order":[0],"claim":"invented"}']:
+                model.return_value.json.return_value=dict(response=answer)
+                self.assertEqual(self.a.post(path,json=request).status_code,502)
+            def remove(*args,**kwargs):
+                item=self.a.get(C).json()["portfolio"][0]
+                self.a.delete(C+"/work/"+item["id"]).raise_for_status()
+                return type("Reply",(),{"raise_for_status":lambda self:None,
+                    "json":lambda self:dict(response='{"order":[0]}')})()
+            model.side_effect=remove
+            self.assertEqual(self.a.post(path,json=request).status_code,409)
