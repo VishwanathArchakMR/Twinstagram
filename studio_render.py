@@ -4,6 +4,7 @@ import hashlib
 import io
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -152,6 +153,24 @@ def frame(project,line,index,count,photo=None):
     return out.getvalue()
 
 
+def transcode(cmd,root):
+    # Set limits before exec without using preexec_fn in a threaded server.
+    if sys.platform.startswith("linux"):
+        cmd=[sys.executable,"-I","-S","-c", """
+import os,resource,sys
+for kind,size in [(resource.RLIMIT_CORE,0),(resource.RLIMIT_CPU,30),
+                  (resource.RLIMIT_FSIZE,3500000),(resource.RLIMIT_AS,1536*1024**2)]:
+    hard=resource.getrlimit(kind)[1]
+    value=size if hard==resource.RLIM_INFINITY else min(size,hard)
+    resource.setrlimit(kind,(value,value))
+os.execv(sys.argv[1],sys.argv[1:])
+""",*cmd]
+    env={k:os.environ[k] for k in ("SystemRoot","WINDIR") if k in os.environ}
+    env.update(TMPDIR=str(root),HOME=str(root))
+    subprocess.run(cmd,check=True,timeout=35,env=env,cwd=root,stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
+
 def movie(project,frames,clip):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder)
@@ -196,7 +215,7 @@ def movie(project,frames,clip):
         cmd+=mapping+["-map_metadata","-1","-an","-sn","-dn","-t","15",
               "-threads","2","-c:v","libx264","-pix_fmt","yuv420p","-preset","veryfast",
               "-b:v","950k","-maxrate","1200k","-bufsize","1800k","-movflags","+faststart",str(out)]
-        subprocess.run(cmd,check=True,timeout=35,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        transcode(cmd,root)
         if not 1000<=out.stat().st_size<=3500000:
             raise ValueError("No playable video")
         return out.read_bytes()

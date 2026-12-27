@@ -290,3 +290,7 @@ Open **Safety** on the web to manage model use, automated replies, incoming requ
 ## Phase 20 · Scaling and beta operations
 
 [Cloud deployment and recovery runbook](ops/PHASE20.md) covers the Kubernetes generator, bounded PostgreSQL pools, liveness and readiness, private Prometheus metrics, account caps and a read-only beta check. Restored Studio schedules require fresh approval. Pocket adds simulated refunds and optional Plus request quotas. No payment processor or live public deployment is enabled.
+
+## Phase 21 · Controlled beta admission
+
+Read the [product audit and release decision](ops/PHASE21.md) before upgrading. Compose now starts with registration paused. Operators can issue expiring single-use invitations in Support, and staging and production Studio renders use the worker. Use `python ops/product_audit.py` to check all 181 inventory entries.

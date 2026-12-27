@@ -33,3 +33,6 @@ def limit(bucket, maximum):
 
 def session(token):
     return "twin:session:"+token
+
+if os.getenv("TWIN_ENV")=="production" and os.getenv("TWIN_SIMULATE_PLUS")=="1":
+    raise RuntimeError("Simulated Plus quotas cannot authorize production model usage")

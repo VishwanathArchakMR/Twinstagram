@@ -1,5 +1,6 @@
 """Private job tracking, memory consent and support ticket browser tests."""
 import json
+import sqlite3
 import os
 import subprocess
 import sys
@@ -134,6 +135,39 @@ def exercise(browser):
     assert not errors,errors
 
 
+def admission_flow(browser):
+    staff=browser.new_page(viewport={"width":360,"height":810})
+    guest=browser.new_page()
+    for page in (staff,guest):
+        page.set_default_timeout(6000)
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.goto(origin)
+    staff.fill("[name=name]","desktop4")
+    staff.fill("[name=password]","example secret only")
+    click(staff,"Sign in")
+    staff.get_by_role("link",name="Support",exact=True).click()
+    click(staff,"Create invitation")
+    staff.locator("#code").wait_for()
+    code=staff.input_value("#code")
+    assert code
+    click(staff,"Hide code")
+    assert not staff.input_value("#code")
+    click(guest,"Create account")
+    assert guest.locator("[name=enrollment]").evaluate("el=>el.required")
+    guest.fill("[name=name]","pilot_guest")
+    guest.fill("[name=password]","example secret only")
+    guest.fill("[name=enrollment]",code)
+    click(guest,"Create account")
+    guest.locator("#create").wait_for()
+    staff.reload()
+    staff.locator("#invitations",has_text="used").wait_for()
+    click(staff,"Create invitation")
+    click(staff,"Revoke")
+    staff.locator("#invitations",has_text="revoked").wait_for()
+    assert staff.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert not errors,errors
+
+
 errors=[]
 origin="http://localhost:8388"
 with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
@@ -149,6 +183,18 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
                 time.sleep(.1)
         browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=["--disable-gpu"])
         exercise(browser)
+        proc.terminate()
+        proc.wait()
+        with sqlite3.connect(d+"/browser.sqlite") as db:
+            db.execute("INSERT INTO moderators VALUES('desktop4')")
+        proc=subprocess.Popen(proc.args,env=dict(env,TWIN_DB=d+"/browser.sqlite",TWIN_REGISTRATION="invite"))
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(origin,timeout=1):
+                    break
+            except OSError:
+                time.sleep(.1)
+        admission_flow(browser)
         browser.close()
         print("Tracker, consent and support flow passed")
     finally:

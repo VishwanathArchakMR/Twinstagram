@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Annotated, Literal
 
+import admission
 import telemetry
 import intelligence
 import twin_quality
@@ -166,22 +167,14 @@ def auth(request: Request, action: Literal["register", "login"], data: Credentia
     if runtime.SHARED and action=="register":
         runtime.limit("registration/"+bucket,5)
     if action=="register":
-        if os.getenv("TWIN_REGISTRATION","open")!="open":
-            raise HTTPException(403,"Registration is paused.")
-        enrollment=os.getenv("TWIN_ENROLLMENT_KEY")
-        if enrollment and not secrets.compare_digest(data.enrollment.encode(),enrollment.encode()):
-            raise HTTPException(403,"A current beta invitation is required.")
+        policy=admission.check(db,data.enrollment)
     row = db.execute("SELECT * FROM users WHERE name=?", (data.name,)).fetchone()
     salt = row["salt"] if row else secrets.token_bytes(16)
     hashed = hashlib.scrypt(data.password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
     token = key()
     with db:
         if action == "register":
-            cap=os.getenv("TWIN_ACCOUNT_CAP","")
-            if cap:
-                db.execute("BEGIN IMMEDIATE")
-                if not cap.isascii() or not cap.isdecimal() or len(cap)>9 or db.execute("SELECT count(*) FROM users").fetchone()[0]>=int(cap):
-                    raise HTTPException(403,"Beta capacity reached.")
+            admission.claim(db,policy,data.enrollment)
             try:
                 db.execute("INSERT INTO users VALUES(?,?,?)", (data.name, salt, hashed))
             except sqlite3.IntegrityError:
@@ -907,6 +900,12 @@ def remove_member(cid: str,target: str,user: User,db: Db):
 Provider = Literal["google","apple","passkey"]
 
 
+@app.get("/api/registration")
+def signup_policy():
+    mode=admission.mode()
+    return {"paused":mode=="paused","invitation":mode=="invite" or bool(os.getenv("TWIN_ENROLLMENT_KEY"))}
+
+
 @app.get("/api/providers")
 def providers():
     return federation.enabled()
@@ -1071,7 +1070,9 @@ def studio_release(project: str,data: Proof,user: User,db: Db):
 
 @app.post("/api/studio/{project}/render")
 def studio_render(project: str,user: User,db: Db,queue: bool=False):
-    return studio.render(db,user,project,queue)
+    queued=queue or runtime.PRODUCTION
+    result=studio.render(db,user,project,queued)
+    return {"queued":True} if queued else result
 
 
 @app.post("/api/studio/{project}/review")
@@ -1261,6 +1262,21 @@ def orbit_command(cid: str,data: orbit.Command,request: Request,user: User,db: D
 @app.get("/api/connected-card")
 def connected_card(request: Request,db: Db):
     return orbit.shared(db,request.headers.get("authorization",""))
+
+
+@app.get("/api/admission")
+def invitation_status(user: User,db: Db):
+    return admission.panel(db,user)
+
+
+@app.post("/api/admission")
+def issue_invitation(user: User,db: Db):
+    return admission.create(db,user)
+
+
+@app.delete("/api/admission/{ref}")
+def revoke_invitation(ref: str,user: User,db: Db):
+    return admission.revoke(db,user,ref)
 
 
 @app.get("/api/operations")

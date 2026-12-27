@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const app = $('app'), dialog = $('review')
-let providers=[], safety, journal, editing, twin, home, circle, posts = [], tab = location.hash==='#inbox'?'Inbox':'Canvas', thread, messages, busy = false
+let registration={},providers=[], safety, journal, editing, twin, home, circle, posts = [], tab = location.hash==='#inbox'?'Inbox':'Canvas', thread, messages, busy = false
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite')
 let code = invite || ''
 if (invite) history.replaceState(null,'',location.pathname)
@@ -442,9 +442,9 @@ function login(register=false) {
     <form id="${register?'register':'login'}">
     <label>${tr('Handle')}<input name="name" required pattern="[a-z0-9_]{3,24}" autocomplete="username" placeholder="3–24 lowercase letters, digits or _"></label>
     <label>${tr('Password')}<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters"></label>
-    ${register?'<label>Beta invitation if required<input name="enrollment" type="password" autocomplete="off" maxlength="128"></label>':'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
+    ${register?`<label>${registration.invitation?'Beta invitation required':'Beta invitation if required'}<input name="enrollment" type="password" autocomplete="off" maxlength="128" ${registration.invitation?'required':''}></label>`:'<label>Authenticator code if enabled<input name="code" autocomplete="one-time-code" inputmode="numeric"></label>'+providerButtons('login')+button('keyLogin',tr('Use passkey'))+button('recover',tr('Account recovery'))}
     <div class="row"><button class="primary">${register?tr('Create account'):tr('Sign in')}</button>
-    ${register?button('signin',tr('Sign in instead')):control('signup','Create account')}</div></form></article></div>`
+    ${register?button('signin',tr('Sign in instead')):registration.paused?'<small>Registration is paused. Existing members can sign in.</small>':control('signup','Create account')}</div></form></article></div>`
 }
 async function refresh() {
   home = await api('home')
@@ -1135,9 +1135,12 @@ async function act(action,id) {
     }
     case 'renderStudio':case 'queueStudio':
       $('notice').textContent='Preparing your preview…'
-      try{await api('studio/'+id+'/render'+(action==='queueStudio'?'?queue=true':''),{})}
+      let rendered
+      try{rendered=await api('studio/'+id+'/render'+(action==='queueStudio'?'?queue=true':''),{})}
       finally{$('notice').textContent=''}
-      await refresh();$('project-'+id)?.focus();return
+      await refresh()
+      if(rendered?.queued)$('notice').textContent='Preview queued. Refresh Studio to check progress.'
+      $('project-'+id)?.focus();return
     case 'cancelStudio':await api('studio/'+id+'/review',{approve:false,previous_due:workspace.projects.find(p=>p.id===id).due});break
     case 'releaseStudio':await api('studio/'+id+'/release',await proof());break
     case 'withdrawStudio':
@@ -1415,7 +1418,7 @@ async function startProvider(mode,provider){
   location.assign(url+'?'+params)
 }
 run(async()=>{
-  providers=await api('providers')
+  ;[providers,registration]=await Promise.all([api('providers'),api('registration')])
   const query=new URLSearchParams(location.search)
   if(query.has('state')){
     history.replaceState(null,'',location.pathname)

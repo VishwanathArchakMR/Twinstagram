@@ -57,6 +57,7 @@ if __name__ == "__main__":
                 with conn:
                     conn.execute("BEGIN IMMEDIATE")
                     memory.purge(conn)
+                    conn.execute("DELETE FROM beta_invites WHERE expires<=unixepoch()-2592000")
                     for table in ("call_links","call_seats","call_signals"):
                         conn.execute(f"DELETE FROM {table} WHERE expires<=unixepoch()")
                     conn.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")

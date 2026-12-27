@@ -2,7 +2,7 @@
 
 The 181 original work items are tracked below. Pilot means the named function is available within the private build. Partial means limited functionality, simulation or missing live verification. External means operator resources, devices, participants or independent review are needed. Open means implementation remains. None of these labels establishes production readiness.
 
-[Pilot evidence and limits](ops/RELEASE.md) · [Beta gates](ops/BETA.md) · [Trust](ops/TRUST.md) · [Orbit](ops/ORBIT.md)
+[Phase 21 audit](ops/PHASE21.md) · [Pilot evidence and limits](ops/RELEASE.md) · [Beta gates](ops/BETA.md) · [Trust](ops/TRUST.md) · [Orbit](ops/ORBIT.md)
 
 ## 1. Backend and infrastructure
 
@@ -103,7 +103,7 @@ The 181 original work items are tracked below. Pilot means the named function is
 | 65 | Consent-based voice and face cloning safeguards | Partial |
 | 66 | Synthetic media detection | Open |
 | 67 | GPU inference infrastructure | External |
-| 68 | Isolated media transcoding | Open |
+| 68 | Isolated media transcoding | Partial |
 | 69 | Production media storage and delivery | Partial |
 | 70 | Multilingual font rendering | Partial |
 

@@ -23,6 +23,14 @@
 <h1>Operations</h1>
 <p>Active accounts opened the signed-in home API during the period. Returning accounts were active in both consecutive 30-day periods. Only data collected since the upgrade is available.</p>
 <div class="stats" id="metrics"></div>
+<article><h2>Beta invitations</h2>
+<p id="admission"></p>
+<p>Each code admits one account in invite mode and expires after 48 hours. Only share it privately. An invitation does not reserve a place.</p>
+<button class="primary" id="issue" disabled>Create invitation</button>
+<section id="secret" hidden>
+<label>Copy now. This code is shown only once.<input readonly id="code" autocomplete="off"></label>
+<button id="clear">Hide code</button></section>
+<div id="invitations"></div></article>
 <article><h2>Feature rollout</h2>
 <p>Set the percentage of accounts allowed to add photos, create Studio briefs or approve new automation rules. Existing content and previously granted rules remain in effect.</p>
 <div id="switches"></div></article>

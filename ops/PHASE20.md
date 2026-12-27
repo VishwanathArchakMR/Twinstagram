@@ -15,7 +15,7 @@ The service is cluster-internal. Configure a trusted gateway separately for TLS,
 
 The API starts with two replicas and targets 65% CPU utilization, up to six replicas. Each has five database connections. The single worker uses two. Allow headroom for rollout overlap, draining pods, migrations and administration beyond the 32 steady-state connections. Compose keeps its existing default of ten per process. `TWIN_POOL_SIZE` accepts 1–50 and the waiting queue is four times the pool size. Size memory for concurrent sign-ins and rendering using staging measurements.
 
-Registration starts paused in the generated release. Existing logins still work. Before increasing exposure, verify the cap using synthetic simultaneous registrations. After review, render with `--open-registration` for a separately approved rollout. The cap covers all existing accounts. Pausing applies to new registrations after all replicas receive the change. An existing invitation key, if configured, is still required. Local and Compose installations retain their existing registration behavior unless `TWIN_REGISTRATION` or `TWIN_ACCOUNT_CAP` is set.
+Registration starts paused in the generated release and Compose. Existing logins still work. Set a positive production cap covering all accounts. After review, use --invite-only for a restricted cohort. The separately approved --open-registration mode honors the legacy shared key when configured. Confirm consistent settings across all replicas before routing traffic. See [Phase 21](PHASE21.md).
 
 ## Observe the service
 

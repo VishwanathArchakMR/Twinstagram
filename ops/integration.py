@@ -77,7 +77,7 @@ def run():
         standalone.post("/api/logout").raise_for_status()
     import secrets
     token=secrets.token_urlsafe(32)
-    env.update(TWIN_METRICS_TOKEN=token,TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
+    env.update(TWIN_REGISTRATION="invite",TWIN_METRICS_TOKEN=token,TWIN_DATABASE_URL=target,TWIN_REDIS_URL=os.environ["TWIN_REDIS_URL"],TWIN_ASYNC="1")
     with ExitStack() as stack:
         a,b = [stack.enter_context(server(port,env)) for port in (8221,8222)]
         login(a,"artist")
@@ -253,6 +253,14 @@ def run():
         with database.connect(None) as db:
             with db:
                 db.execute("INSERT INTO moderators VALUES(?) ON CONFLICT DO NOTHING",("builder",))
+        invite=b.post("/api/admission").raise_for_status().json()
+        with httpx.Client(headers=headers,trust_env=False) as applicant:
+            fields=dict(name="pilot21",password="synthetic test secret",enrollment=invite["code"])
+            applicant.post("http://127.0.0.1:8221/api/auth/register",json=fields).raise_for_status()
+            fields["name"]="second21"
+            assert applicant.post("http://127.0.0.1:8222/api/auth/register",json=fields).status_code==403
+        assert b.get("/api/admission").json()["invites"][0]["status"]=="used"
+        print("Single-use admission verified across API replicas")
         dashboard=b.get("/api/operations").raise_for_status().json()
         assert dashboard["metrics"]["Active today (UTC)"]>=2
         ticket=dashboard["queue"][0]["id"]
