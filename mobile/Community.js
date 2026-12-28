@@ -74,7 +74,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
     {section!=='Draft'&&<Text style={s.heading}>{t(section)}</Text>}
     {section==='Draft'&&children}
     {section==='Feed'&&<>
-      <View style={s.row}>{['latest','personal','following','saved','events'].map(k=>
+      <View style={s.row}>{['latest','personal','following','saved','events','attending'].map(k=>
         button((mode===k?'✓ ':'')+t(k),()=>loadFeed(k),k))}</View>
       {field('Search topics',query,setQuery,100)}
       {button('Search',()=>loadFeed(mode,0,query.trim()))}
@@ -85,6 +85,13 @@ export default function Community({t,api,run,owner,busy,host,children}){
         {p.assets?.filter(a=>a.mime==='image/jpeg').map(a=><View key={a.slot}>{image('studio/'+a.post+'/asset/'+a.slot,a.alt)}</View>)}
         <Text>{p.comments.length} recent comments</Text>
         {p.comments.slice(0,3).map(c=><Text key={c.id}>@{c.owner} · {c.body}</Text>)}
+        {!!p.starts&&<View>
+          <Text>{new Date(p.starts*1000).toLocaleString()} · {p.total} {t('attending')}</Text>
+          {p.starts*1000>Date.now()&&button(p.going?'Cancel RSVP':'Going',async()=>{
+            await api('social/'+p.id+'/rsvp','POST',p.going?'no':'yes')
+            await loadFeed(mode,data.page)
+          })}
+        </View>}
         {p.kind!=='Story'&&button(p.folder?'Remove bookmark':'Bookmark',async()=>{
           await api('social/'+p.id+'/save','POST',p.folder?'':'Favorites')
           await loadFeed(mode,data.page)
