@@ -290,6 +290,11 @@ def cancel_brief(user: User,db: Db):
     return briefs.change(db,user,None)
 
 
+@app.post("/api/brief/reset")
+def reset_brief_feedback(data: briefs.Revision,user: User,db: Db):
+    return briefs.reset_feedback(db,user,data)
+
+
 @app.post("/api/brief/refresh")
 def refresh_brief(data: briefs.Revision,user: User,db: Db):
     return briefs.refresh(db,user,data.revision)

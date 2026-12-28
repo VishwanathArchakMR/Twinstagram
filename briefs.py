@@ -197,3 +197,15 @@ def process(db):
         with db:
             db.execute("UPDATE twin_briefs SET due=unixepoch()+60 WHERE owner=? AND revision=?",(row[0],row[1]))
     return True
+
+
+def reset_feedback(db,user,data):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        snapshot=state(db,user)
+        trust.ensure(snapshot and snapshot[0]["revision"]==data.revision,409)
+        db.execute("DELETE FROM brief_items WHERE owner=?",(user,))
+        db.execute("""UPDATE twin_briefs SET revision=?,due=unixepoch(),refreshed=NULL,engine=NULL
+                      WHERE owner=?""",(version(),user))
+        memory.log(db,user,"Cleared daily brief ratings")
+    return {}
