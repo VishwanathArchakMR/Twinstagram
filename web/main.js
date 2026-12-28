@@ -1566,6 +1566,11 @@ async function startProvider(mode,provider){
 }
 run(async()=>{
   ;[providers,registration]=await Promise.all([api('providers'),api('registration')])
+  const target=new URLSearchParams(location.hash.slice(1)).get('view')
+  if(Object.hasOwn(icons,target)&&!invite&&!pid){
+    tab=target
+    history.replaceState(null,'',location.pathname+location.search)
+  }
   const query=new URLSearchParams(location.search)
   if(query.has('state')){
     history.replaceState(null,'',location.pathname)

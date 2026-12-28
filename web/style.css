@@ -291,3 +291,7 @@ header strong span{background:linear-gradient(130deg,#124b64,#086c60);color:#fff
 .nextStep{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
 .nextStep>div{flex:1 1 300px;min-width:0}
 .nextStep h2{margin:7px 0}.nextStep p{margin:0;color:var(--muted)}
+
+.subnav{max-width:1050px;margin:18px auto 0;justify-content:center;gap:12px}
+.subnav a{color:var(--green);padding:7px 10px;text-decoration:none;font-weight:600}
+.subnav a:hover{text-decoration:underline}
