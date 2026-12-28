@@ -97,6 +97,12 @@ export default function Community({t,api,run,owner,busy,host,children}){
     </>}
     {section==='Memory'&&<>
       <Text>{data.paused?'Memory paused':'Private memory'} · {data.cards.length}/24</Text>
+      {button(data.paused?'Resume memory':'Pause memory',()=>Alert.alert(t(data.paused?'Resume memory':'Pause memory'),
+        data.paused?'Use saved details again?':'Stops daily briefs and removes pending drafts linked to memory.',[
+        {text:t('Cancel')},{text:'Confirm',onPress:run(async()=>{
+          await api('memory/settings','PUT',{paused:!data.paused,tone:data.tone})
+          await open('Memory')
+        })}]))}
       <View style={s.row}>{['Goal','Skill','Project'].map(k=>button((kind===k?'✓ ':'')+t(k),()=>setKind(k),k))}</View>
       {field('Private detail',input,setInput,180)}
       <Text>{t('Choose scope')}</Text>
@@ -111,6 +117,11 @@ export default function Community({t,api,run,owner,busy,host,children}){
         <Text style={s.heading}>{c.kind}</Text>
         <Text selectable>{c.detail}</Text>
         <Text>{c.scope?data.circles.find(r=>r.id===c.scope)?.title||'Unavailable':'All circles'} · {new Date(c.expires*1000).toLocaleDateString()}</Text>
+        {button('Forget',()=>Alert.alert('Forget this detail?', 'Linked pending drafts and daily briefs will be removed.',[
+          {text:t('Cancel')},{text:t('Forget'),style:'destructive',onPress:run(async()=>{
+            await api('memory/'+c.id,'DELETE')
+            await open('Memory')
+          })}]))}
       </View>)}
     </>}
     {section==='Twin'&&<>
