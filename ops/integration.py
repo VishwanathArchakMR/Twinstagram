@@ -135,6 +135,15 @@ def run():
         pid=event.json()["id"]
         b.post("/api/social/"+pid+"/rsvp",json="yes").raise_for_status()
         assert a.get("/api/social",params={"pid":pid}).raise_for_status().json()["posts"][0]["total"]==1
+        for label in ("First","Next"):
+            b.post("/api/social/"+pid+"/comment",json=label).raise_for_status()
+        b.post("/api/social/"+pid+"/react",json="Thanks").raise_for_status()
+        detail=a.get("/api/social",params={"pid":pid}).raise_for_status().json()["posts"][0]
+        assert detail["comment_count"]==2 and detail["counts"]=={"Thanks":1}
+        first,second=detail["comments"]
+        older=b.get("/api/social/"+pid+"/comments",params={"before":first["created"],"anchor":first["id"]})
+        assert older.raise_for_status().json()["items"][0]["id"]==second["id"]
+        print("PostgreSQL comment pagination and aggregate counts passed")
         a.put(f"/api/circles/{cid}/settings",json=dict(locked=False,guidelines="Be kind")).raise_for_status()
         a.post(f"/api/feed/{pid}/pin").raise_for_status()
         b.post(f"/api/feed/{pid}/repost").raise_for_status()
