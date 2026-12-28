@@ -484,14 +484,21 @@ async function refresh() {
   if(['Feed','People'].includes(tab)) socialData=await api('social?'+new URLSearchParams({mode,q,folder,pid,scope:feedScope,days:feedDays,page:feedPage,...batches.at(-1)}))
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
   if ((code || !circle) && !['Memory','Safety','Feed','People','Explore','Career','Wellbeing'].includes(tab)) tab = 'Circles'
-  if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
-  if(tab==='Memory')journal.brief=await api('brief')
+  if(tab==='Memory'){
+    const [cards,brief]=await Promise.all([api('memory'),api('brief')])
+    journal={...cards,brief}
+  }
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
   if(growth)await growth.load(tab,home)
   if (tab === 'Studio') workspace=await api('studio')
-  if (tab === 'Twin') {twin = await api('twin');twin.intelligence=await api('intelligence')}
-  if (tab === 'Canvas') posts = await api('circles/'+circle.id)
+  if(tab==='Twin'){
+    const [matches,intelligence]=await Promise.all([api('twin'),api('intelligence')])
+    twin={...matches,intelligence}
+  }
+  if(tab==='Canvas'){
+    [journal,posts]=await Promise.all([api('memory'),api('circles/'+circle.id)])
+  }
   if (tab === 'Inbox' && thread) {
     if (home.intros.some(i => i.id===thread && i.state==="accepted") || home.circles.some(c=>"g."+c.id===thread)) messages = await api('chat/'+thread)
     else thread = null
