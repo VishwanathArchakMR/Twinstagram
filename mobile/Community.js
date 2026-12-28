@@ -24,13 +24,17 @@ export default function Community({t,api,run,owner,busy,host,children}){
   async function open(next){
     let d=null
     if(next==='Memory'){
-      const [memory,home]=await Promise.all([api('memory'),api('home')])
-      d={...memory,circles:home.circles}
+      const [memory,home,brief]=await Promise.all([api('memory'),api('home'),api('brief')])
+      d={...memory,circles:home.circles,brief}
     }else if(next!=='Draft')d=await api(path[next])
     setRoom('');setReply('');setCircle(null);setDraft(null);setPhoto(null);setAlt('')
     setInput(next==='Twin'?d.profile?.seeking.join(', ')||'':'')
     setTitle(next==='Twin'?d.profile?.offering.join(', ')||'':'')
     setData(d);setSection(next)
+  }
+  async function updateBrief(action,body){
+    await api('brief'+action,action?'POST':'DELETE',body)
+    setData({...data,brief:await api('brief')})
   }
   async function pick(camera){
     if(camera&&!(await Picker.requestCameraPermissionsAsync()).granted)throw Error('Camera permission declined.')
@@ -97,6 +101,16 @@ export default function Community({t,api,run,owner,busy,host,children}){
     </>}
     {section==='Memory'&&<>
       <Text>{data.paused?'Memory paused':'Private memory'} · {data.cards.length}/24</Text>
+      {!!data.brief.card&&<View style={s.entry}>
+        <Text style={s.heading}>{t('Daily brief')} · {data.brief.kind}</Text>
+        <Text>{data.circles.find(r=>r.id===data.brief.circle)?.title} · {new Date(data.brief.expires*1000).toLocaleDateString()}</Text>
+        {data.brief.items.map(p=><View key={p.id}>
+          <Text>{p.topic} · {'@'+p.author}</Text><Text>{p.reason}</Text>
+        </View>)}
+        {button('Refresh locally',()=>updateBrief('/refresh',{revision:data.brief.revision}))}
+        {button('Stop brief',()=>Alert.alert(t('Stop brief'),'Clear this brief and all its ratings?',[
+          {text:t('Cancel')},{text:t('Stop brief'),style:'destructive',onPress:run(()=>updateBrief(''))}]))}
+      </View>}
       {button(data.paused?'Resume memory':'Pause memory',()=>Alert.alert(t(data.paused?'Resume memory':'Pause memory'),
         data.paused?'Use saved details again?':'Stops daily briefs and removes pending drafts linked to memory.',[
         {text:t('Cancel')},{text:'Confirm',onPress:run(async()=>{
