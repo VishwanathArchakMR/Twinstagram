@@ -554,6 +554,7 @@ function openJump(){
     if(e.key==='Enter')list.querySelector('button')?.click()
     if(e.key==='ArrowDown')list.querySelector('button')?.focus()
   }
+  $('jump').onclose=()=>list.replaceChildren()
   $('jumpClose').onclick=()=>$('jump').close()
   update()
   $('jump').showModal()
@@ -920,9 +921,9 @@ function nextStep(p,alerts,matches){
     alerts.length?'Review your new matches before requesting an introduction.':
     matches.length?'Choose a match and review what you have in common.':
     'Try a broader topic or create a request in your circle.'
-  return `<article class="nextStep"><div><small>${tr('Your Twin')} · ${twin.intelligence.grants.length} active permissions</small>
+  return `<article class="nextStep"><div><small>${tr('Your Twin')} · Daily brief</small>
     <h2>${prompt}</h2><p>${b.card?`Daily brief · ${b.items.length} suggestions · ${b.refreshed?when(b.refreshed):'Queued'}`:'Choose a memory to build a private daily brief.'}</p></div>
-    ${button('jumpTo',b.card?'Review brief':'Choose a memory','Memory','primary')}</article>`
+    ${button('reviewBrief',b.card?'Review brief':'Choose a memory','','primary')}</article>`
 }
 function twinView() {
   const {profile:p, matches, hidden, alerts=[]} = twin
@@ -1488,6 +1489,7 @@ async function act(action,id) {
     }
     case 'logout':resetFeed();mode='personal';socialData=null;await api('logout',{}); code=''; return login()
     case 'open':circle={id};tab='Canvas';break
+    case 'reviewBrief':return act('tab','Memory')
     case 'jumpTo':$('jump').close();return act('tab',id)
     case 'tab':resetFeed();tab=id;thread=null;editing=null;break
     case 'editCard':editing=id;render();$('card').scrollIntoView({block:'nearest'});return
