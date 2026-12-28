@@ -8,6 +8,7 @@ const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages
 
 export default function Community({t,api,run,owner,busy,host,children}){
   const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
+  const [kind,setKind]=useState('Goal')
   const [room,setRoom]=useState(''),[input,setInput]=useState(''),[title,setTitle]=useState('')
   const [circle,setCircle]=useState(null),[draft,setDraft]=useState(null),[photo,setPhoto]=useState(null)
   const [alt,setAlt]=useState(''),[reply,setReply]=useState('')
@@ -96,6 +97,16 @@ export default function Community({t,api,run,owner,busy,host,children}){
     </>}
     {section==='Memory'&&<>
       <Text>{data.paused?'Memory paused':'Private memory'} · {data.cards.length}/24</Text>
+      <View style={s.row}>{['Goal','Skill','Project'].map(k=>button((kind===k?'✓ ':'')+t(k),()=>setKind(k),k))}</View>
+      {field('Private detail',input,setInput,180)}
+      <Text>{t('Choose scope')}</Text>
+      <View style={s.row}>{button((!circle?'✓ ':'')+t('All circles'),()=>setCircle(null),'global')}
+        {data.circles.map(c=>button((circle?.id===c.id?'✓ ':'')+c.title,()=>setCircle(c),c.id))}</View>
+      {button('Remember for 30 days',async()=>{
+        if(!input.trim())throw Error('Enter a private detail.')
+        await api('memory','POST',{kind,detail:input.trim(),scope:circle?.id||null,days:30})
+        await open('Memory')
+      })}
       {data.cards.map(c=><View style={s.entry} key={c.id}>
         <Text style={s.heading}>{c.kind}</Text>
         <Text selectable>{c.detail}</Text>
