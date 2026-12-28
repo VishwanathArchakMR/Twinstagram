@@ -9,6 +9,7 @@ const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages
 export default function Community({t,api,run,owner,busy,host,children}){
   const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
   const [intent,setIntent]=useState('Update')
+  const [expanded,setExpanded]=useState({})
   const [comments,setComments]=useState({})
   const [mode,setMode]=useState('latest'),[query,setQuery]=useState(''),[filter,setFilter]=useState('')
   async function loadFeed(next=mode,page=0,search=filter){
@@ -86,7 +87,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
         {p.photo&&image('photos/post/'+p.id,p.photo)}
         {p.assets?.filter(a=>a.mime==='image/jpeg').map(a=><View key={a.slot}>{image('studio/'+a.post+'/asset/'+a.slot,a.alt)}</View>)}
         <Text>{p.comments.length} recent comments</Text>
-        {p.comments.slice(0,3).map(c=><View key={c.id}>
+        {p.comments.slice(0,expanded[p.id]?undefined:3).map(c=><View key={c.id}>
           <Text>{'@'+c.owner} · {c.body}</Text>
           {c.owner===owner&&button('Delete comment',()=>Alert.alert(t('Delete comment'),c.body,[
             {text:t('Cancel')},{text:t('Delete comment'),style:'destructive',onPress:run(async()=>{
@@ -94,6 +95,13 @@ export default function Community({t,api,run,owner,busy,host,children}){
               await loadFeed(mode,data.page)
             })}]))}
         </View>)}
+        {p.comments.length>3&&!expanded[p.id]&&button('Show all comments',()=>setExpanded({...expanded,[p.id]:true}))}
+        {!!expanded[p.id]&&p.comments.length<p.comment_count&&button('Older comments',async()=>{
+          const last=p.comments[p.comments.length-1]
+          const page=await api('social/'+p.id+'/comments?before='+last.created+'&anchor='+encodeURIComponent(last.id))
+          const rows=p.comments.concat(page.items)
+          setData({...data,posts:data.posts.map(item=>item.id!==p.id?item:{...p,comments:rows,comment_count:page.more?rows.length+1:rows.length})})
+        })}
         {field('Add a comment',comments[p.id]||'',value=>setComments(old=>({...old,[p.id]:value})),500)}
         {!!comments[p.id]?.trim()&&button('Post comment',async()=>{
           await api('social/'+p.id+'/comment','POST',comments[p.id].trim())
