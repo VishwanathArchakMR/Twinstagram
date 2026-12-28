@@ -274,3 +274,16 @@ article,.rail{box-shadow:0 6px 24px #0b3b3210}
  .rail.expanded{flex-wrap:wrap}
  .rail.expanded :is(button,a){flex:auto;white-space:normal;max-width:100%}
 }
+
+:root:not([data-theme=dark]){--wash:#f3f6fa;--ink:#152840;--muted:#496177;--line:#d8e2ec;--soft:#e8f3f3;--accent:#075c5b}
+header{padding:12px clamp(14px,4vw,72px)}
+header strong span{background:linear-gradient(130deg,#124b64,#086c60);color:#fff}
+.workspace article,.workspace nav{border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 12px #12294006}
+.workspace h2{font:650 clamp(20px,2vw,24px)/1.25 system-ui;letter-spacing:-.04em}
+.workspace .hero{padding:clamp(20px,4vw,44px);background:radial-gradient(ellipse at 100% 0%,#1b7976,transparent 65%),linear-gradient(115deg,#102441,#104655)}
+.workspace .hero h1{max-width:23ch;text-wrap:balance}
+.workspace .hero p{max-width:55ch}
+.workspace .rail .active{box-shadow:0 3px 8px #0a343218}
+.workspace-body{min-width:0}
+.workspace article :is(input,select,textarea){border-radius:12px}
+@media(max-width:600px){.workspace article{padding:16px}main:has(.workspace){padding-inline:12px}}
