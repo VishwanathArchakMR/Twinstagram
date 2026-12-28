@@ -36,6 +36,15 @@ class Release(unittest.TestCase):
             self.assertIn("twinstagram_response_seconds_bucket",result)
             self.assertNotIn("a"*40,result)
 
+    def test_conditional_assets(self):
+        client=self.client()
+        script=client.get("/main.js").raise_for_status()
+        self.assertEqual(script.headers["cache-control"],"public, no-cache")
+        cached=client.get("/main.js",headers={"If-None-Match":script.headers["etag"]})
+        self.assertEqual(cached.status_code,304)
+        for url in ("/","/api/home","/api/registration","/api/photos/post/hidden.png","/healthz"):
+            self.assertEqual(client.get(url).headers["cache-control"],"no-store")
+
     def test_refund(self):
         c=self.client()
         c.post("/api/auth/register",json=dict(name="trial20",password="local test password")).raise_for_status()

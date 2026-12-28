@@ -66,7 +66,10 @@ async def protect(request: Request, call_next):
                           "status":response.status_code,"ms":round(1000*(time.monotonic()-started))}),flush=True)
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Referrer-Policy"]="no-referrer"
-    response.headers["Cache-Control"] = "no-store"
+    public_asset=(request.method in ("GET","HEAD") and response.status_code in (200,304)
+                  and not request.url.path.startswith("/api/")
+                  and request.url.path.endswith((".css",".js",".webmanifest",".png")))
+    response.headers["Cache-Control"]="public, no-cache" if public_asset else "no-store"
     response.headers["Content-Security-Policy"] = "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
