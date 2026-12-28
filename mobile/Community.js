@@ -191,6 +191,19 @@ export default function Community({t,api,run,owner,busy,host,children}){
       </View>)}
     </>}
     {section==='Twin'&&<>
+      <View style={s.entry}>
+        <Text style={s.heading}>{data.matches.length} {t('Matches')}</Text>
+        <Text>{data.alerts?.length||0} {t('Alerts')}</Text>
+        {data.profile&&!data.profile.expired&&button(data.profile.paused?'Resume discovery':'Pause discovery',()=>{
+          const change=async()=>{
+            await api(data.profile.paused?'twin/resume':'twin/pause','POST',{})
+            await open('Twin')
+          }
+          if(data.profile.paused)return change()
+          Alert.alert(t('Pause discovery'),'This stops daily briefs, automated messages and follow-ups.',[
+            {text:t('Cancel')},{text:'Pause',onPress:run(change)}])
+        })}
+      </View>
       {field('Skills I need',input,setInput)}{field('Skills I offer',title,setTitle)}
       {button('Update my topics',()=>Alert.alert('Change matching topics?','This resets your previous matching preferences and sharing permission.',[
         {text:'Cancel'},{text:'Save',onPress:run(async()=>{
