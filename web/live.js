@@ -8,6 +8,7 @@ function mount(room,me,initial,api){
   const log=el('thread'), box=el('conversation')
   let closed=false, socket, timer, delay=500, cursor=0, typing=0, read=0, pending, recording, clip, key
   let pc, media, invite, callId, timeout
+  let recovery
   const signals=new Set(), nodes=[], path='chat/'+room
   const error=e=>{if(!closed)(el('chatError')||el('error')).textContent=e.message}
   function bind(id,fn){
@@ -207,15 +208,23 @@ function mount(room,me,initial,api){
       group?.leave()
       end(false)
       el('connection').textContent='Reconnecting…'
+      if(e.code===4403){stop();box.textContent='Conversation unavailable.';return}
+      recovery=new AbortController()
+      const pendingFetch=recovery
+      const deadline=setTimeout(()=>pendingFetch.abort(),8000)
       try{
-        const res=await fetch('/api/'+path+'?after='+cursor)
+        const res=await fetch('/api/'+path+'?after='+cursor,{signal:pendingFetch.signal,cache:'no-store'})
         if(closed)return
-        if([401,403,404].includes(res.status)||e.code===4403){
+        if([401,403,404].includes(res.status)){
           stop();box.textContent='Conversation unavailable.';return
         }
-        if(res.ok)(await res.json()).forEach(m=>append(m))
-      }catch{}
-      timer=setTimeout(connect,delay)
+        if(res.ok){
+          const batch=await res.json()
+          if(!closed)batch.forEach(m=>append(m))
+        }
+      }catch{}finally{clearTimeout(deadline);recovery=null}
+      if(closed)return
+      timer=setTimeout(connect,delay+Math.floor(Math.random()*delay*.25))
       delay=Math.min(15000,delay*2)
     }
   }
@@ -472,6 +481,7 @@ function mount(room,me,initial,api){
     clearClip()
     group?.stop()
     clearTimeout(timer)
+    recovery?.abort()
     socket?.close()
     end(true)
     if(recording?.state==='recording')recording.stop()
