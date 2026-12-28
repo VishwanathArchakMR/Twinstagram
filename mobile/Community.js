@@ -2,7 +2,7 @@ import React,{useState} from 'react'
 import {View,Text,TextInput,Image,Pressable,StyleSheet,Alert} from 'react-native'
 import * as Picker from 'expo-image-picker'
 
-const sections=['Draft','Feed','Publish','Twin','Messages','Studio','Career']
+const sections=['Draft','Feed','Publish','Twin','Memory','Messages','Studio','Career']
 const terms=s=>s.split(',').map(t=>t.trim()).filter(Boolean)
 const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages:'home',Studio:'studio',Career:'career'}
 
@@ -21,7 +21,11 @@ export default function Community({t,api,run,owner,busy,host,children}){
       onChangeText={onChangeText} editable={!busy} style={s.field} multiline maxLength={maxLength}/>
   }
   async function open(next){
-    const d=next==='Draft'?null:await api(path[next])
+    let d=null
+    if(next==='Memory'){
+      const [memory,home]=await Promise.all([api('memory'),api('home')])
+      d={...memory,circles:home.circles}
+    }else if(next!=='Draft')d=await api(path[next])
     setRoom('');setReply('');setCircle(null);setDraft(null);setPhoto(null);setAlt('')
     setInput(next==='Twin'?d.profile?.seeking.join(', ')||'':'')
     setTitle(next==='Twin'?d.profile?.offering.join(', ')||'':'')
@@ -89,6 +93,14 @@ export default function Community({t,api,run,owner,busy,host,children}){
         {photo&&<>{field('Describe image',alt,setAlt)}{button('Remove photo',()=>setPhoto(null))}</>}
         {button('Preview privately',preview)}
       </>}
+    </>}
+    {section==='Memory'&&<>
+      <Text>{data.paused?'Memory paused':'Private memory'} · {data.cards.length}/24</Text>
+      {data.cards.map(c=><View style={s.entry} key={c.id}>
+        <Text style={s.heading}>{c.kind}</Text>
+        <Text selectable>{c.detail}</Text>
+        <Text>{c.scope?data.circles.find(r=>r.id===c.scope)?.title||'Unavailable':'All circles'} · {new Date(c.expires*1000).toLocaleDateString()}</Text>
+      </View>)}
     </>}
     {section==='Twin'&&<>
       {field('Skills I need',input,setInput)}{field('Skills I offer',title,setTitle)}
