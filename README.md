@@ -306,3 +306,7 @@ Read the [product audit and release decision](ops/PHASE21.md) before upgrading. 
 ## Phase 24 · Private daily briefs
 
 In **Memory**, open **Daily brief from this memory** on one saved card. Choose a circle and either offers or requests. Twin prepares up to five suggestions each day for up to seven days. Rate suggestions to change the next ranking or stop to clear the feedback. Optional semantic ranking uses one explicit model reservation. [Read the deployment and verification guide](ops/PHASE24.md) before enabling this feature.
+
+## Phases 25–29 · Cross-platform beta
+
+[Review the release guide](ops/CROSS_PLATFORM.md) before upgrading. The web client adds a Twin dashboard, searchable navigation and system appearance. The native client now supports private memory, brief controls, filtered feeds and discussion. Backends should be upgraded before clients. These changes require no migrations beyond 024.
