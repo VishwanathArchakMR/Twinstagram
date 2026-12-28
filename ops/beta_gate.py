@@ -17,7 +17,7 @@ def failures(metrics,backup,drill,now,cap=None,require_email=False):
     if cap is not None:
         if not 1<=cap<=1000000:
             return ["configuration"]
-        checks.update(invite_only=(1,1),account_cap=(cap,cap),accounts=(0,cap-1))
+        checks.update(invite_only=(1,1),account_cap=(cap,cap),accounts=(0,cap-1),pending_invites=(0,cap))
     if require_email:
         checks.update(mail_configured=(1,1),recent_email_reset=(1,1))
     values={}
@@ -31,8 +31,11 @@ def failures(metrics,backup,drill,now,cap=None,require_email=False):
                 except ValueError:
                     values[key]=math.nan
     for key,(low,high) in checks.items():
-        if not low<=values.get(key,math.nan)<=high:
+        value=values.get(key,math.nan)
+        if not low<=value<=high or not value.is_integer():
             issues.append(key)
+    if cap is not None and not issues and values["accounts"]+values["pending_invites"]>cap:
+        issues.append("overbooked")
     try:
         if not (backup.is_file() and backup.stat().st_size>0 and 0<=now-backup.stat().st_mtime<=26*3600):
             issues.append("backup")

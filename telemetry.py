@@ -53,6 +53,7 @@ def metrics(db):
     gauges={
         "oldest_brief_seconds":"SELECT coalesce(unixepoch()-min(due),0) FROM twin_briefs WHERE expires>unixepoch() AND due<unixepoch()",
         "accounts":"SELECT count(*) FROM users",
+        "pending_invites":"SELECT count(*) FROM beta_invites WHERE state='pending' AND expires>unixepoch()",
         "recent_email_reset":"SELECT CASE WHEN EXISTS(SELECT 1 FROM actions WHERE action='Password reset via verified email' AND created BETWEEN unixepoch()-86400 AND unixepoch()) THEN 1 ELSE 0 END",
         "worker_recent":"SELECT count(*) FROM pulse WHERE service='worker' AND seen>unixepoch()-120",
         "alerts_exhausted":"SELECT count(*) FROM alert_jobs WHERE attempts>=5",
