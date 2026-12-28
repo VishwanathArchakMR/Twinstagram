@@ -275,7 +275,7 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0,boundary=0,offset_id=0
     result["trends"]=[(tag,trends[tag]) for tag,_ in momentum.most_common(6)]
     by_id={p["id"]:p for p in result["posts"]}
     for p in by_id.values():
-        p.update(comments=[],counts={},mine="",going=False,total=0)
+        p.update(comments=[],comment_count=0,counts={},mine="",going=False,total=0)
     if by_id:
         marks=",".join("?" for _ in by_id)
         for a in rows(db,f"SELECT post,alt FROM post_photos WHERE post IN ({marks})",*by_id):
@@ -284,21 +284,27 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0,boundary=0,offset_id=0
              JOIN studio_assets s ON s.project=p.id WHERE p.post IN ({marks}) AND s.slot>=0
              AND p.state='published' ORDER BY s.slot""",*by_id):
             by_id[a["post"]].setdefault("assets",[]).append(a)
-        for table,fields in (("comments","id,body,created"),("reactions","emoji"),("attendance","post AS event")):
-            records=db.execute(f"""SELECT post,owner,{fields} FROM {table} a WHERE post IN ({marks})
-                AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=a.owner)"""
-                + (" ORDER BY created DESC" if table=="comments" else ""),(*by_id,user))
+        visible=f"""post IN ({marks}) AND NOT EXISTS(
+            SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=a.owner)"""
+        preview=db.execute(f"""SELECT post,id,owner,body,created,amount FROM (
+            SELECT post,id,owner,body,created,count(*) OVER(PARTITION BY post) AS amount,
+            row_number() OVER(PARTITION BY post ORDER BY created DESC,id DESC) AS ordinal
+            FROM comments a WHERE {visible}) ranked WHERE ordinal<=20 ORDER BY post,ordinal""",(*by_id,user))
+        for row in preview:
+            comment=dict(row)
+            post=by_id[row["post"]]
+            post["comment_count"]=comment.pop("amount")
+            post["comments"].append(comment)
+        for table,extra in (("reactions",",emoji"),("attendance","")):
+            records=db.execute(f"""SELECT post{extra},count(*) AS amount,
+                max(CASE WHEN owner=? THEN 1 ELSE 0 END) AS mine
+                FROM {table} a WHERE {visible} GROUP BY post{extra}""",(user,*by_id,user))
             for row in records:
                 p=by_id[row["post"]]
-                if table=="comments":
-                    if len(p["comments"])<20:
-                        p["comments"].append(dict(row))
-                elif table=="attendance":
-                    p["total"]+=1
-                    p["going"] |= row["owner"]==user
+                if table=="attendance":
+                    p.update(total=row["amount"],going=bool(row["mine"]))
                 else:
-                    emoji=row["emoji"]
-                    p["counts"][emoji]=p["counts"].get(emoji,0)+1
-                    if row["owner"]==user:
-                        p["mine"]=emoji
+                    p["counts"][row["emoji"]]=row["amount"]
+                    if row["mine"]:
+                        p["mine"]=row["emoji"]
     return result
