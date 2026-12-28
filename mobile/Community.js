@@ -106,6 +106,8 @@ export default function Community({t,api,run,owner,busy,host,children}){
         <Text>{data.circles.find(r=>r.id===data.brief.circle)?.title} · {new Date(data.brief.expires*1000).toLocaleDateString()}</Text>
         {data.brief.items.map(p=><View key={p.id}>
           <Text>{p.topic} · {'@'+p.author}</Text><Text>{p.reason}</Text>
+          <View style={s.row}>{[true,false].map(helpful=>helpful&&p.vote===1?null:button(t(helpful?'Helpful':'Hide suggestion'),
+            ()=>updateBrief('/rate',{revision:data.brief.revision,post:p.id,helpful}),String(helpful)))}</View>
         </View>)}
         {button('Refresh locally',()=>updateBrief('/refresh',{revision:data.brief.revision}))}
         {button('Stop brief',()=>Alert.alert(t('Stop brief'),'Clear this brief and all its ratings?',[
@@ -131,6 +133,19 @@ export default function Community({t,api,run,owner,busy,host,children}){
         <Text style={s.heading}>{c.kind}</Text>
         <Text selectable>{c.detail}</Text>
         <Text>{c.scope?data.circles.find(r=>r.id===c.scope)?.title||'Unavailable':'All circles'} · {new Date(c.expires*1000).toLocaleDateString()}</Text>
+        {!data.paused&&!data.brief.card&&<View>
+          <Text>{c.scope?'Match in this circle':'Select a circle above to match topics'}</Text>
+          {!!(c.scope||circle)&&<View style={s.row}>{['Offer','Request'].map(type=>{
+            const target=data.circles.find(r=>r.id===(c.scope||circle?.id))
+            if(!target)return null
+            return button(t(type==='Offer'?'Find offers':'Find requests'),()=>Alert.alert(t('Daily brief'),
+              'Match this detail with '+type.toLowerCase()+'s in '+target.title+' for up to seven days? No messages are sent.',[
+                {text:t('Cancel')},{text:'Start',onPress:run(async()=>{
+                  await api('brief','POST',{card:c.id,circle:target.id,kind:type,consent:true})
+                  setData({...data,brief:await api('brief')})
+                })}]),type)
+          })}</View>}
+        </View>}
         {button('Forget',()=>Alert.alert('Forget this detail?', 'Linked pending drafts and daily briefs will be removed.',[
           {text:t('Cancel')},{text:t('Forget'),style:'destructive',onPress:run(async()=>{
             await api('memory/'+c.id,'DELETE')
