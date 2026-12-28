@@ -308,3 +308,14 @@ def feed(db,user,mode,q,folder,pid,page=0,scope="",days=0,boundary=0,offset_id=0
                     if row["mine"]:
                         p["mine"]=row["emoji"]
     return result
+
+
+def discussion(db,user,pid,before,anchor):
+    db.execute("BEGIN")
+    ensure(db.execute("SELECT 1"+ACCESS+" AND p.id=?",(user,pid)).fetchone())
+    ensure(0<before<=4102444800 and 0<len(anchor)<=64 and "\x00" not in anchor,422)
+    items=rows(db,"""SELECT id,owner,body,created FROM comments a
+        WHERE post=? AND (created<? OR (created=? AND id<?))
+        AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.owner=? AND x.target=a.owner)
+        ORDER BY created DESC,id DESC LIMIT 21""",pid,before,before,anchor,user)
+    return dict(items=items[:20],more=len(items)>20)

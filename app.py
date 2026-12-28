@@ -1120,6 +1120,11 @@ def engagement(pid: str,action: Literal["comment","save","react","rsvp"],user: U
     return social.interact(db,user,pid,action,value.strip())
 
 
+@app.get("/api/social/{pid}/comments")
+def older_comments(pid: str,before: int,anchor: str,user: User,db: Db):
+    return social.discussion(db,user,pid,before,anchor)
+
+
 @app.delete("/api/comments/{comment}")
 def remove_comment(comment: str,user: User,db: Db):
     with db:
