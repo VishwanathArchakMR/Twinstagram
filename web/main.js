@@ -586,6 +586,7 @@ function render() {
     const rail=active.parentElement
     const center=()=>{rail.scrollLeft=active.offsetLeft+(active.offsetWidth-rail.clientWidth)/2}
     center()
+    requestAnimationFrame(()=>{if(rail.isConnected)center()})
     $('allSections').onclick=e=>{
       const expanded=rail.classList.toggle('expanded')
       e.currentTarget.setAttribute('aria-expanded',String(expanded))
@@ -921,7 +922,7 @@ function nextStep(p,alerts,matches){
     'Try a broader topic or create a request in your circle.'
   return `<article class="nextStep"><div><small>${tr('Your Twin')} · ${twin.intelligence.grants.length} active permissions</small>
     <h2>${prompt}</h2><p>${b.card?`Daily brief · ${b.items.length} suggestions · ${b.refreshed?when(b.refreshed):'Queued'}`:'Choose a memory to build a private daily brief.'}</p></div>
-    ${button('tab',b.card?'Review brief':'Choose a memory','Memory','primary')}</article>`
+    ${button('jumpTo',b.card?'Review brief':'Choose a memory','Memory','primary')}</article>`
 }
 function twinView() {
   const {profile:p, matches, hidden, alerts=[]} = twin
@@ -1541,7 +1542,7 @@ async function act(action,id) {
       }
       $('searchStatus').textContent='Comparing topics…'
       try {
-        twin={...await api('twin/related/search',{}),intelligence:twin.intelligence}
+        twin={...await api('twin/related/search',{}),intelligence:twin.intelligence,brief:twin.brief}
         render()
       } finally {
         if ($('searchStatus')?.textContent==='Comparing topics…') $('searchStatus').textContent=''

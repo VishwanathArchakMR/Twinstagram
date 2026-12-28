@@ -7,7 +7,7 @@ self.addEventListener('notificationclick',event=>{
 })
 
 // Only the public editor shell is available offline. Never store API or account responses.
-const cacheName='twin-pocket-25'
+const cacheName='twin-pocket-25b'
 const shell=['/pocket.html','/pocket.js','/install.js','/style.css','/manifest.webmanifest','/icons/192.png','/icons/512.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(shell))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
