@@ -331,6 +331,9 @@ async function saveBrief(form,data){
     ai:!!data.ai,synthetic:!!data.synthetic,rights:!!data.rights})
 }
 
+function commentRows(comments,own){
+  return comments.map(c=>`<p><b>@${esc(c.owner)}</b> ${esc(c.body)} ${own||c.owner===home.name?control('eraseComment','Delete',c.id):''}</p>`).join('')
+}
 function feedCard(p){
   const own=p.author===home.name
   return `<article class="post" data-expires="${p.expires||''}">
@@ -352,8 +355,9 @@ function feedCard(p){
     ${p.expires?'':`<details><summary>${tr('Collection')} ${esc(p.folder||'')}</summary>
       <form class="inline" data-post="${p.id}" data-op="save"><input name="value" aria-label="${tr('Collection')}" required maxlength="40" value="${esc(p.folder||'')}">
       <button>${tr('Save')}</button>${p.folder?control('unsave','Remove',p.id):''}</form></details>`}
-    <details ${pid?'open':''}><summary>${tr('Comments')} · ${p.comments.length}</summary>
-    ${p.comments.map(c=>`<p><b>@${esc(c.owner)}</b> ${esc(c.body)} ${own||c.owner===home.name?control('eraseComment','Delete',c.id):''}</p>`).join('')}
+    <details ${pid?'open':''}><summary>${tr('Comments')} · ${p.comment_count??p.comments.length}</summary>
+    <div id="comments-${p.id}">${commentRows(p.comments,own)}</div>
+    ${p.comment_count>p.comments.length?button('olderComments','Older comments',p.id):''}
     <form class="inline" data-post="${p.id}" data-op="comment"><input name="value" required maxlength="500" aria-label="${tr('Comment')}"><button>${tr('Comment')}</button></form></details></article>`
 }
 function screening(posts){
@@ -1454,6 +1458,17 @@ async function act(action,id) {
     case 'folder':batches=[];screenIndex=feedPage=0;folder=id;break
     case 'follow':case 'unfollow':case 'request':case 'remove':case 'friend':
       await api('network/'+id+'/'+(action==='friend'?'accept':action),{});break
+    case 'olderComments':{
+      const post=socialData.posts.find(p=>p.id===id)
+      const last=post.comments.at(-1)
+      const page=await api('social/'+id+'/comments?'+new URLSearchParams({before:last.created,anchor:last.id}))
+      const target=$('comments-'+id)
+      if(!target)return
+      post.comments.push(...page.items)
+      target.insertAdjacentHTML('beforeend',commentRows(page.items,post.author===home.name))
+      if(!page.more)target.nextElementSibling.remove()
+      return
+    }
     case 'eraseComment':await api('comments/'+id,undefined,'DELETE');break
     case 'share':{
       const link=location.origin+'/#post='+id
