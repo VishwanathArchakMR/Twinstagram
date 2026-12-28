@@ -405,12 +405,18 @@ function feedView(){
 }
 if(document.documentElement){
   const root=document.documentElement
-  lang=$('lang').value=localStorage.getItem('lang')||'en'
+  const read=key=>{try{return localStorage.getItem(key)}catch{return null}}
+  const save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
+  lang=$('lang').value=['hi','kn'].includes(read('lang'))?read('lang'):'en'
   root.lang=lang
-  root.dataset.theme=$('theme').value=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')
-  $('theme').onchange=e=>localStorage.setItem('theme',root.dataset.theme=e.target.value)
+  const scheme=matchMedia('(prefers-color-scheme:dark)')
+  const theme=()=>{root.dataset.theme=$('theme').value==='system'?(scheme.matches?'dark':'light'):$('theme').value}
+  $('theme').value=['light','dark'].includes(read('theme'))?read('theme'):'system'
+  theme()
+  scheme.addEventListener('change',theme)
+  $('theme').onchange=e=>{save('theme',e.target.value);theme()}
   $('lang').onchange=e=>{
-    localStorage.setItem('lang',root.lang=lang=e.target.value)
+    save('lang',root.lang=lang=e.target.value)
     if(home && !busy)render()
     else if(busy)return
     else login(Boolean($('register')))
