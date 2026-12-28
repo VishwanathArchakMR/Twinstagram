@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import admission
+import briefs
 import recovery_mail
 import telemetry
 import intelligence
@@ -267,6 +268,37 @@ def home(user: User, db: Db):
         FROM intros i JOIN visible_posts p ON i.post=p.id
         WHERE NOT EXISTS (SELECT 1 FROM excluded e WHERE e.owner=i.guest AND e.target=p.author) AND ? IN (i.guest,p.author) AND i.state!='declined' ORDER BY i.rowid DESC""", (user,'%"type":"offer"%',user))
     return {"private_files":live.private_files(),"openings":sources.unread(db,user),"embedding":bool(discovery.related.model_name()),"photos":bool(os.getenv("TWIN_BUCKET")) and operations.enabled(db,user,"photos"),"generation": bool(os.getenv("TWIN_MODEL")), "unread": discovery.unread(db, user), "name": user, "circles": list(map(dict,circles)), "intros": list(map(dict,intros))}
+
+
+@app.get("/api/brief")
+def daily_brief(user: User,db: Db):
+    return briefs.view(db,user)
+
+
+@app.post("/api/brief")
+def create_brief(data: briefs.Start,user: User,db: Db):
+    return briefs.start(db,user,data)
+
+
+@app.post("/api/brief/rate")
+def rate_brief(data: briefs.Vote,user: User,db: Db):
+    return briefs.change(db,user,data)
+
+
+@app.delete("/api/brief")
+def cancel_brief(user: User,db: Db):
+    return briefs.change(db,user,None)
+
+
+@app.post("/api/brief/refresh")
+def refresh_brief(data: briefs.Revision,user: User,db: Db):
+    return briefs.refresh(db,user,data.revision)
+
+
+@app.post("/api/brief/semantic")
+def semantic_brief(data: briefs.Semantic,user: User,db: Db):
+    trust.ensure(data.consent,403)
+    return briefs.refresh(db,user,data.revision,reserve_model)
 
 
 @app.get("/api/memory")
@@ -673,6 +705,7 @@ def forget(user: User, db: Db):
     with db:
         db.execute("BEGIN IMMEDIATE")
         automation.stop(db,user)
+        db.execute("DELETE FROM twin_briefs WHERE owner=?",(user,))
         db.execute("DELETE FROM twin_preferences WHERE owner=?", (user,))
     return {}
 
@@ -693,6 +726,7 @@ def control(action: Literal["pause", "resume", "restore", "watch", "stop"], user
             if action=="pause":
                 db.execute("BEGIN IMMEDIATE")
                 automation.stop(db,user)
+                db.execute("DELETE FROM twin_briefs WHERE owner=?",(user,))
                 db.execute("DELETE FROM alert_jobs WHERE owner=?", (user,))
             require(db.execute("UPDATE twin_preferences SET paused=? WHERE owner=?",
                                (action == "pause", user)).rowcount)
@@ -811,6 +845,7 @@ def privacy(capability: Literal["models","automation","requests","followers"],da
             db.execute("INSERT OR IGNORE INTO restrictions(owner,capability) VALUES(?,?)",(user,capability))
             if capability=="automation":
                 automation.stop(db,user)
+                db.execute("DELETE FROM twin_briefs WHERE owner=?",(user,))
             if capability=="models":
                 db.execute("""UPDATE studio_projects SET state='failed',render_token=NULL
                     WHERE owner=? AND generation<>'standard' AND state IN ('rendering','queued')""",(user,))

@@ -88,7 +88,7 @@ def export(db,user,token):
                          ("memory_events","owner"),("twin_hidden","owner"),("twin_watch","owner"),
                          ("twin_alerts","owner"),("uploads","owner")):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE {column}=?",user)
-    for table in ("twin_pairing","twin_styles","twin_grants","twin_receipts"):
+    for table in ("twin_briefs","brief_items","twin_pairing","twin_styles","twin_grants","twin_receipts"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)
     for table in ("careers","job_preferences","team_members","project_votes","portfolio","opportunities","wellness","wellbeing_plans","wellbeing_feedback","moods","activity_imports","encouragement","notebooks","trials","trial_receipts","trial_options","creator_credits","recovery_addresses","orbit_cards","orbit_polls","orbit_votes","post_photos","portraits","applications","visits","tickets","directory","job_watches","curation","reposts","public_notes"):
         data[table]=rows(db,f"SELECT * FROM {table} WHERE owner=?",user)

@@ -33,6 +33,7 @@ def settings(db, user):
 
 
 def purge(db):
+    db.execute("DELETE FROM twin_briefs WHERE expires<=unixepoch()")
     db.execute("DELETE FROM twin_styles WHERE expires<=unixepoch()")
     db.execute("DELETE FROM memories WHERE expires<=unixepoch()")
     db.execute("DELETE FROM memory_events WHERE created<=unixepoch()-2592000")
@@ -85,6 +86,7 @@ def configure(db, user, data):
             ON CONFLICT(owner) DO UPDATE SET tone=excluded.tone,paused=excluded.paused""",
             (user,data.tone,data.paused))
         if data.paused:
+            db.execute("DELETE FROM twin_briefs WHERE owner=?",(user,))
             db.execute("""DELETE FROM posts WHERE author=? AND published IS NULL
                 AND id IN (SELECT post FROM draft_context)""", (user,))
         log(db,user,"Paused memory" if data.paused else "Enabled memory and saved tone")

@@ -302,3 +302,7 @@ Read the [product audit and release decision](ops/PHASE21.md) before upgrading. 
 ## Phase 23 · Private beta operations
 
 [Run the private cohort checks](ops/PHASE23.md) before issuing invitations. Migration 023 adds a shared moderator pause and an encrypted delivery queue for recovery codes. Staging and production email now require a shared TWIN_MAIL_KEY. Deploy matching API and worker versions together. Registration stays paused by default in both environments.
+
+## Phase 24 · Private daily briefs
+
+In **Memory**, open **Daily brief from this memory** on one saved card. Choose a circle and either offers or requests. Twin prepares up to five suggestions each day for up to seven days. Rate suggestions to change the next ranking or stop to clear the feedback. Optional semantic ranking uses one explicit model reservation. [Read the deployment and verification guide](ops/PHASE24.md) before enabling this feature.

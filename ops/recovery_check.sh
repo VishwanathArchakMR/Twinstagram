@@ -15,7 +15,7 @@ for table in users messages posts memories notebooks trials trial_receipts orbit
   test "$(psql -XAt -c "SELECT count(*) FROM $table")" = "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")"
 done
 test "$(psql -XAt -d "$RESTORE_DB" -c 'SELECT count(*) FROM sessions')" = 0
-for table in mail_dispatch mail_tokens trial_options beta_invites alert_jobs twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
+for table in twin_briefs brief_items mail_dispatch mail_tokens trial_options beta_invites alert_jobs twin_tasks twin_grants twin_pairing native_push push_devices orbit_links orbit_presence semantic_cache job_watches pulse; do test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM $table")" = 0; done
 test "$(psql -XAt -d "$RESTORE_DB" -c "SELECT count(*) FROM studio_projects WHERE state IN ('scheduled','queued','rendering')")" = 0
 echo "Restored counts and replay protection verified in $((SECONDS-started)) seconds"
 if [[ -n "${TWIN_DRILL_RECEIPT:-}" ]]; then

@@ -117,6 +117,17 @@ def run():
             assert not worker.process(db)
         assert b.get("/api/home").json()["unread"]==1
         print("Failed job replayed exactly once")
+        card=b.post("/api/memory",json=dict(kind="Goal",detail="Rust",scope=cid)).raise_for_status().json()["id"]
+        b.post("/api/brief",json=dict(card=card,circle=cid,kind="Offer",consent=True)).raise_for_status()
+        with database.connect(None) as db:
+            assert worker.briefs.process(db)
+            assert not worker.briefs.process(db)
+        brief=b.get("/api/brief").raise_for_status().json()
+        assert brief["items"][0]["id"]==post.json()["id"]
+        b.post("/api/brief/rate",json=dict(revision=brief["revision"],post=post.json()["id"],helpful=True)).raise_for_status()
+        b.delete("/api/memory/"+card).raise_for_status()
+        assert b.get("/api/brief").json()=={}
+        print("PostgreSQL daily brief, rating and memory revocation passed")
         a.put("/api/profile",json={"display":"Studio"}).raise_for_status()
         b.post("/api/network/artist/follow").raise_for_status()
         event=a.post("/api/moments/"+cid,json={"kind":"Event","title":"Lunch","body":"#meet","starts":int(time.time())+3600})

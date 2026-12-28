@@ -51,6 +51,7 @@ def metrics(db):
                   f"twinstagram_invite_only {int(admission.effective(db)=='invite')}",
                   f"twinstagram_mail_configured {int(recovery_mail.enabled())}"])
     gauges={
+        "oldest_brief_seconds":"SELECT coalesce(unixepoch()-min(due),0) FROM twin_briefs WHERE expires>unixepoch() AND due<unixepoch()",
         "accounts":"SELECT count(*) FROM users",
         "recent_email_reset":"SELECT CASE WHEN EXISTS(SELECT 1 FROM actions WHERE action='Password reset via verified email' AND created BETWEEN unixepoch()-86400 AND unixepoch()) THEN 1 ELSE 0 END",
         "worker_recent":"SELECT count(*) FROM pulse WHERE service='worker' AND seen>unixepoch()-120",

@@ -101,7 +101,7 @@ class Release(unittest.TestCase):
             receipt=Path(folder)/"drill.json"
             receipt.write_text(json.dumps(dict(verified=True,seconds=89,finished=now)))
             metrics="\n".join("twinstagram_"+k+" "+str(v) for k,v in
-                dict(registration_frozen=0,mail_exhausted=0,oldest_mail_seconds=0,worker_recent=1,alerts_exhausted=0,oldest_alert_seconds=1,incidents_open=0,billing_mismatches=0).items())
+                dict(oldest_brief_seconds=0,registration_frozen=0,mail_exhausted=0,oldest_mail_seconds=0,worker_recent=1,alerts_exhausted=0,oldest_alert_seconds=1,incidents_open=0,billing_mismatches=0).items())
             self.assertEqual(failures(metrics,backup,receipt,now),[])
             cohort=metrics+"".join("\ntwinstagram_"+k+" "+str(v) for k,v in
                 dict(account_cap=10,accounts=9,invite_only=1,mail_configured=1,recent_email_reset=1).items())

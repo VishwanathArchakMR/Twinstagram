@@ -12,7 +12,7 @@ import httpx
 
 def failures(metrics,backup,drill,now,cap=None,require_email=False):
     issues=[]
-    checks={"registration_frozen":(0,0),"mail_exhausted":(0,0),"oldest_mail_seconds":(0,120),"worker_recent":(1,1),"alerts_exhausted":(0,0),"oldest_alert_seconds":(0,120),
+    checks={"oldest_brief_seconds":(0,300),"registration_frozen":(0,0),"mail_exhausted":(0,0),"oldest_mail_seconds":(0,120),"worker_recent":(1,1),"alerts_exhausted":(0,0),"oldest_alert_seconds":(0,120),
             "incidents_open":(0,0),"billing_mismatches":(0,0)}
     if cap is not None:
         if not 1<=cap<=1000000:

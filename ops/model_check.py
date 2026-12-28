@@ -59,3 +59,24 @@ with database.connect("unused") as db:
     assert draft["matched"]==["Python"] and draft["engine"]=="Local AI"
     assert draft["lines"][2:][0]==dict(text="API — Built Python services",source="https://example.org/api")
     print("Live resume selection retained source evidence")
+
+# Run an actual hybrid recommendation and verify deletion cascades after model use.
+import briefs
+with database.connect("unused") as db:
+    with db:
+        db.execute("INSERT INTO members VALUES('room','bob')")
+        db.execute("""INSERT INTO memories(id,owner,kind,detail,expires)
+            VALUES('briefcard','alice','Goal','Python coding',unixepoch()+600)""")
+        for pid,topic in (("code","Python programming"),("plants","Gardening")):
+            db.execute("""INSERT INTO posts(id,circle,author,kind,topic,body,published)
+                VALUES(?,'room','bob','Offer',?,'Synthetic body',unixepoch())""",(pid,topic))
+    briefs.start(db,"alice",briefs.Start(card="briefcard",circle="room",kind="Offer",consent=True))
+    rev=db.execute("SELECT revision FROM twin_briefs WHERE owner='alice'").fetchone()[0]
+    with patch.object(related,"embed",wraps=related.embed) as embed:
+        briefs.refresh(db,"alice",rev,lambda db,user:None)
+        embed.assert_called_once()
+    assert db.execute("SELECT post FROM brief_items WHERE position=0").fetchone()[0]=="code"
+    with db:
+        db.execute("DELETE FROM memories WHERE id='briefcard'")
+    assert db.execute("SELECT count(*) FROM brief_items").fetchone()[0]==0
+    print("Live hybrid brief ranked Python first and cleared recommendations on deletion")

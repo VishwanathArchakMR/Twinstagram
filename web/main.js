@@ -485,6 +485,7 @@ async function refresh() {
   circle = home.circles.find(c => c.id === circle?.id) || home.circles[0]
   if ((code || !circle) && !['Memory','Safety','Feed','People','Explore','Career','Wellbeing'].includes(tab)) tab = 'Circles'
   if (tab==='Memory' || tab==='Canvas') journal = await api('memory')
+  if(tab==='Memory')journal.brief=await api('brief')
   if(tab==='Memory' && editing && !journal.cards.some(c=>c.id===editing)) editing=null
   if(tab==='Safety') safety=await api('security')
   if(growth)await growth.load(tab,home)
@@ -547,7 +548,7 @@ function render() {
 }
 const protections={
   models:['AI model requests','Controls your new writing, embedding, note, résumé and Studio model jobs. Requests already sent may finish.'],
-  automation:['Automated messages','Disabling revokes all approved replies and follow-ups. Turning this back on requires new approvals.'],
+  automation:['Automated messages','Disabling stops daily briefs and revokes approved replies and follow-ups. Turning this back on requires new approvals.'],
   requests:['Friend requests','Controls new invitations. Pending requests and friendships stay unchanged.'],
   followers:['New followers','Existing followers stay connected. Use Block to restrict an account.']
 }
@@ -683,7 +684,7 @@ function memoryView() {
   return `<div class="hero"><small>Private memory · ${journal.paused?'Paused':'Available'} · ${journal.cards.length}/24</small>
     <h1>${tr('What should Twin remember?')}</h1>
     <p>${tr('Save what matters. Choose exactly which details to share in each post.')}</p></div>
-    <div class="grid"><div>
+    ${dailyBrief()}<div class="grid"><div>
     ${selected?'':`<article><details><summary>Find memories in my notes</summary>
       <p>Paste your own notes. Find suggestions runs in this browser. Optional model classification sends only the lines you confirm to the server’s local model. Review each suggestion before saving.</p>
       <label>Notes<textarea id="notes" maxlength="6000"></textarea></label>
@@ -717,7 +718,7 @@ function memoryView() {
         ${button('forgetSelected','Forget selected')}</article>`:''}
       ${journal.cards.map((c,i)=>`<article data-card-index="${i}">
         <label><input type="checkbox" class="forgetChoice" value="${esc(c.id)}"> Select for removal</label><span class="tag">${esc(c.kind)} · ${esc(circleName(c.scope))}</span>
-        <p class="body">${esc(c.detail)}</p>
+        <p class="body">${esc(c.detail)}</p>${briefOptions(c)}
         <p><small>${c.pending?c.pending+' linked pending draft(s) · ':''}${expiresSoon(c)?'Review soon · ':''}Expires ${when(c.expires)}</small></p>
         <div class="row">${expiresSoon(c)?button('renewCard','Keep for 30 days',c.id):''}${button('editCard','Edit',c.id)}${button('forgetCard','Forget',c.id)}</div></article>`).join('') ||
         '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
@@ -726,6 +727,36 @@ function memoryView() {
         </details><div class="row"><a href="/api/memory" download="twinstagram-memory.json">${tr('Export memory')}</a>
         ${button('clearCards','Clear memory')}</div></article>
     </div></div>`
+}
+
+function dailyBrief(){
+  const b=journal.brief
+  if(!b?.card)return ''
+  const card=journal.cards.find(c=>c.id===b.card)
+  if(!card)return ''
+  const room=home.circles.find(c=>c.id===b.circle)
+  return `<article id="dailyBrief">
+    <small>Private daily brief · ${esc(room?.title)} · ${esc(b.kind)}s</small>
+    <h2>${esc(card.detail)}</h2>
+    <p>${b.refreshed?esc(b.engine)+' ranking · '+when(b.refreshed):'Waiting for the next worker run'} · Ends ${when(b.expires)}</p>
+    ${b.items.map(p=>`<section class="permission"><strong>${esc(p.topic)}</strong>
+      <p>@${esc(p.author)} · ${esc(p.reason)}</p>
+      <div class="row">${p.vote===1?'<small>Marked helpful</small>':button('briefUp','Helpful',p.id)}
+      ${button('briefDown','Hide suggestion',p.id)}</div></section>`).join('')||(b.refreshed?'<p>No matches right now.</p>':'')}
+    <p>Ratings guide the next local ranking. Stopping removes this brief and its ratings.</p>
+    <div class="row">${button('open','Open circle',b.circle)}${button('briefNow','Refresh locally')}
+    ${home.embedding?button('briefModel','Try semantic ranking'):''}${button('briefStop','Stop brief')}</div>
+  </article>`
+}
+
+function briefOptions(c){
+  if(journal.paused||journal.brief?.card||!home.circles.length)return ''
+  const rooms=home.circles.filter(r=>!c.scope||c.scope===r.id)
+  return `<details><summary>Daily brief from this memory</summary>
+    <p>Choose one circle. Twin checks recent topics locally every day for up to seven days or until this memory expires. Only you see the results. No messages are sent.</p>
+    <label>Circle<select id="room-${esc(c.id)}">${rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select></label>
+    <label>Look for<select id="kind-${esc(c.id)}"><option value="Offer">Offers</option><option value="Request">Requests</option></select></label>
+    ${button('briefStart','Start private brief',c.id)}</details>`
 }
 
 function draftTone(kind){
@@ -1299,7 +1330,7 @@ async function act(action,id) {
     case 'setRestriction':{
       const disabled=!safety.restricted.includes(id)
       if(disabled&&['automation','models'].includes(id)&&!confirm(id==='automation'?
-          'Revoke all automated replies and queued follow-ups?':'Stop new model requests and cancel pending AI renders?'))return
+          'Stop daily briefs and revoke all automated replies and queued follow-ups?':'Stop new model requests and cancel pending AI renders?'))return
       await api('privacy/'+id,{disabled},'PUT')
       break
     }
@@ -1391,6 +1422,25 @@ async function act(action,id) {
       if(!confirm('Forget '+ids.length+' selected details and remove linked pending drafts? Published posts stay.'))return
       await api('memory-tools/forget',{ids});break
     }
+    case 'briefStart':
+      if(!confirm('Allow daily local matching using this memory and the selected circle for up to seven days?'))return
+      await api('brief',{card:id,circle:$('room-'+id).value,kind:$('kind-'+id).value,consent:true})
+      break
+    case 'briefStop':
+      if(!confirm('Stop the brief and delete its ratings?'))return
+      await api('brief',undefined,'DELETE')
+      break
+    case 'briefNow':
+      await api('brief/refresh',{revision:journal.brief.revision})
+      break
+    case 'briefModel':
+      if(!confirm('Use one model reservation to compare this memory with up to 40 circle topics on local Ollama? Future daily runs stay local without a model.'))return
+      await api('brief/semantic',{revision:journal.brief.revision,consent:true})
+      break
+    case 'briefUp':
+    case 'briefDown':
+      await api('brief/rate',{revision:journal.brief.revision,post:id,helpful:action==='briefUp'})
+      break
     case 'renewCard':
       if(!confirm('Keep this detail until 30 days from today? Its audience stays the same.'))return
       await api('memory-tools/renew/'+id,{});break

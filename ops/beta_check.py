@@ -117,6 +117,13 @@ def exercise(browser):
     assert not mobile.context.request.get(origin+"/api/memory").json()["cards"]
     click(mobile,"Remember this")
     mobile.get_by_text("Skill in Python",exact=True).wait_for()
+    mobile.get_by_text("Daily brief from this memory",exact=True).click()
+    click(mobile,"Start private brief")
+    click(mobile,"Refresh locally")
+    mobile.locator("#dailyBrief",has_text="Local ranking").wait_for()
+    assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    click(mobile,"Stop brief")
+    mobile.get_by_text("Daily brief from this memory",exact=True).wait_for()
     mobile.check(".forgetChoice")
     mobile.fill("#cardSearch","missing")
     assert mobile.inner_text("#cardCount")=="0 of 1 details"
