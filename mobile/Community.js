@@ -33,7 +33,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
     let d=null
     if(next==='Memory'){
       const [memory,home,brief]=await Promise.all([api('memory'),api('home'),api('brief')])
-      d={...memory,circles:home.circles,brief}
+      d={...memory,circles:home.circles,brief,embedding:home.embedding}
     }else if(next!=='Draft')d=await api(path[next])
     if(next==='Feed'){setQuery('');setFilter('');setMode('latest')}
     setRoom('');setReply('');setCircle(null);setDraft(null);setPhoto(null);setAlt('')
@@ -155,6 +155,11 @@ export default function Community({t,api,run,owner,busy,host,children}){
             ()=>updateBrief('/rate',{revision:data.brief.revision,post:p.id,helpful}),String(helpful)))}</View>
         </View>)}
         {button('Refresh locally',()=>updateBrief('/refresh',{revision:data.brief.revision}))}
+        {data.embedding&&button('Rank by meaning',()=>Alert.alert('Use one model request?',
+          'Compare this memory with eligible topic labels on the local model server. Future runs stay local without a model.',[
+          {text:t('Cancel')},{text:'Continue',onPress:run(()=>updateBrief('/semantic',{revision:data.brief.revision,consent:true}))}]))}
+        {button('Clear ratings',()=>Alert.alert('Reset suggestions?','Remove helpful and hidden votes and schedule a fresh ranking.',[
+          {text:t('Cancel')},{text:'Reset',onPress:run(()=>updateBrief('/reset',{revision:data.brief.revision}))}]))}
         {button('Stop brief',()=>Alert.alert(t('Stop brief'),'Clear this brief and all its ratings?',[
           {text:t('Cancel')},{text:t('Stop brief'),style:'destructive',onPress:run(()=>updateBrief(''))}]))}
       </View>}
