@@ -85,6 +85,10 @@ export default function Community({t,api,run,owner,busy,host,children}){
         {p.assets?.filter(a=>a.mime==='image/jpeg').map(a=><View key={a.slot}>{image('studio/'+a.post+'/asset/'+a.slot,a.alt)}</View>)}
         <Text>{p.comments.length} recent comments</Text>
         {p.comments.slice(0,3).map(c=><Text key={c.id}>@{c.owner} · {c.body}</Text>)}
+        {p.kind!=='Story'&&button(p.folder?'Remove bookmark':'Bookmark',async()=>{
+          await api('social/'+p.id+'/save','POST',p.folder?'':'Favorites')
+          await loadFeed(mode,data.page)
+        })}
         {button(p.mine==='Support'?'Remove support':'Support',async()=>{
           await api('social/'+p.id+'/react','POST',p.mine==='Support'?'':'Support')
           await loadFeed(mode,data.page)
