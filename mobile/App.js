@@ -1,4 +1,4 @@
-import React,{useState,useEffect} from 'react'
+import React,{useState,useEffect,useRef} from 'react'
 import {SafeAreaView,KeyboardAvoidingView,StatusBar,ScrollView,View,Text,TextInput,Pressable,Platform,Alert,StyleSheet} from 'react-native'
 import {translate} from './locale'
 import Community from './Community'
@@ -15,7 +15,7 @@ async function api(path,method='GET',body){
   if(!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(host||''))throw Error('Configure the HTTPS server origin before building.')
   const response=await fetch(host+'/api/'+path,{method,credentials:'include',
     headers:{'Content-Type':'application/json','X-Twin':'web'},body:JSON.stringify(body)})
-  if(!response.ok)throw Object.assign(Error(({401:'Sign in again. Check your password and code.',409:'Draft changed on another device.',
+  if(!response.ok)throw Object.assign(Error(({401:'Sign in again. Check your password and code.',403:'Permission denied. Review your access settings.',409:'Data changed. Refresh and try again.',429:'Too many requests. Wait before retrying.',
     503:'Push delivery needs server configuration.'})[response.status]||'Request failed. Try again.'),{status:response.status})
   return response.json()
 }
@@ -50,12 +50,15 @@ export default function App(){
   const [note,setNote]=useState(null),[text,setText]=useState(''),[other,setOther]=useState(null)
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[signed,setSigned]=useState(false)
   const apply=d=>{setNote(d);setText(d.body);setOther(null)}
+  const pending=useRef(false)
   const run=fn=>async()=>{
+    if(pending.current)return
+    pending.current=true
     setBusy(true);setStatus('')
     try{await fn()}catch(e){
-      if(e.status===401)setSigned(false)
+      if(e.status===401){setSigned(false);setPassword('');setCode('');setOther(null)}
       setStatus(e.message)
-    }finally{setBusy(false)}
+    }finally{pending.current=false;setBusy(false)}
   }
   async function refresh(){
     const d=await api('notebook')
