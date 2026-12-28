@@ -1513,13 +1513,14 @@ async function run(fn){
   busy=true
   $('notice').textContent=''
   $('error').textContent=''
-  const buttons=document.querySelectorAll('button,#select,#lang')
+  const buttons=document.querySelectorAll('button:enabled,#select:enabled,#lang:enabled')
+  app.setAttribute?.('aria-busy','true')
   buttons.forEach(b=>b.disabled=true)
   try{await fn()}catch(e){
     const target=dialog.open?$('dialogError'):$('error')
     target.textContent=e.message
     target.scrollIntoView({block:'nearest'})
-  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+  }finally{busy=false;app.removeAttribute?.('aria-busy');buttons.forEach(b=>b.disabled=false)}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-action]')
@@ -1527,7 +1528,7 @@ document.addEventListener('click',e=>{
     const {action,id}=b.dataset
     await act(action,id)
     if(!b.isConnected && document.activeElement===document.body){
-      const next=[...document.querySelectorAll('[data-action]')].find(el=>el.dataset.action===action && el.dataset.id===id)
+      const next=[...document.querySelectorAll('[data-action]')].find(el=>el.dataset.action===action && el.dataset.id===id && el.getClientRects().length)
       ;(next||app).focus({preventScroll:true})
     }
   })
