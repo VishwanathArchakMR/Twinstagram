@@ -8,6 +8,7 @@ const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages
 
 export default function Community({t,api,run,owner,busy,host,children}){
   const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
+  const [intent,setIntent]=useState('Update')
   const [comments,setComments]=useState({})
   const [mode,setMode]=useState('latest'),[query,setQuery]=useState(''),[filter,setFilter]=useState('')
   async function loadFeed(next=mode,page=0,search=filter){
@@ -50,7 +51,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
   }
   async function preview(){
     if(!circle||!title.trim()||!input.trim())throw Error('Select a circle and enter a topic and message.')
-    const item={topic:title,body:input,kind:'Update'}
+    const item={topic:title,body:input,kind:intent}
     if(photo){
       if(!alt.trim())throw Error('Add an image description.')
       const blob=await (await fetch(photo.uri)).blob()
@@ -122,10 +123,11 @@ export default function Community({t,api,run,owner,busy,host,children}){
     {section==='Publish'&&<>
       {photo&&<Image source={{uri:photo.uri}} style={s.photo} accessibilityLabel={alt}/>}
       {draft?<>
-        <Text>Review for {circle.title} · {title}</Text><Text>{draft.body}</Text>
+        <Text>Review {intent} for {circle.title} · {title}</Text><Text>{draft.body}</Text>
         {button('Approve and publish',async()=>{await api('posts/'+draft.id+'/approve','POST',{});await open('Feed')})}
         {button('Discard preview',async()=>{await api('posts/'+draft.id,'DELETE');setDraft(null)})}
       </>:<>
+        <View style={s.row}>{['Update','Request','Offer'].map(k=>button((intent===k?'✓ ':'')+t(k),()=>setIntent(k),k))}</View>
         <Text>Visible to current and future circle members</Text>
         <View style={s.row}>{data.circles.map(c=>button((circle?.id===c.id?'✓ ':'')+c.title,()=>setCircle(c),c.id))}</View>
         {field('Topic',title,setTitle,42)}{field('Message',input,setInput,1200)}
