@@ -287,3 +287,7 @@ header strong span{background:linear-gradient(130deg,#124b64,#086c60);color:#fff
 .workspace-body{min-width:0}
 .workspace article :is(input,select,textarea){border-radius:12px}
 @media(max-width:600px){.workspace article{padding:16px}main:has(.workspace){padding-inline:12px}}
+
+.nextStep{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.nextStep>div{flex:1 1 300px;min-width:0}
+.nextStep h2{margin:7px 0}.nextStep p{margin:0;color:var(--muted)}

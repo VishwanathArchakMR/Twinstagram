@@ -493,8 +493,8 @@ async function refresh() {
   if(growth)await growth.load(tab,home)
   if (tab === 'Studio') workspace=await api('studio')
   if(tab==='Twin'){
-    const [matches,intelligence]=await Promise.all([api('twin'),api('intelligence')])
-    twin={...matches,intelligence}
+    const [matches,intelligence,brief]=await Promise.all([api('twin'),api('intelligence'),api('brief')])
+    twin={...matches,intelligence,brief}
   }
   if(tab==='Canvas'){
     [journal,posts]=await Promise.all([api('memory'),api('circles/'+circle.id)])
@@ -867,6 +867,17 @@ function controlPanel(){
   </article>`
 }
 
+function nextStep(p,alerts,matches){
+  const b=twin.brief
+  const prompt=!p?'Choose the skills you want to learn or share.':
+    p.paused||p.expired?'Review discovery settings before looking for new matches.':
+    alerts.length?'Review your new matches before requesting an introduction.':
+    matches.length?'Choose a match and review what you have in common.':
+    'Try a broader topic or create a request in your circle.'
+  return `<article class="nextStep"><div><small>${tr('Your Twin')} · ${twin.intelligence.grants.length} active permissions</small>
+    <h2>${prompt}</h2><p>${b.card?`Daily brief · ${b.items.length} suggestions · ${b.refreshed?when(b.refreshed):'Queued'}`:'Choose a memory to build a private daily brief.'}</p></div>
+    ${button('tab',b.card?'Review brief':'Choose a memory','Memory','primary')}</article>`
+}
 function twinView() {
   const {profile:p, matches, hidden, alerts=[]} = twin
   const recent = new Set(alerts.map(m=>m.id))
@@ -881,7 +892,7 @@ function twinView() {
   return `<div class="hero"><small>${tr('Your Twin')} · ${tr(status)}</small>
     <h1>${tr('Find a collaborator')}</h1><p>${tr('See who can help and who could use your skills.')}</p></div>
     <div class="stats"><div><b>${matches.length}</b> ${tr('Matches')}</div><div><b>${alerts.length}</b> ${tr('Alerts')}</div><div><b>${home.circles.length}</b> ${tr('Circles')}</div></div>
-    <div class="grid"><article><h2>${tr('Private topics')}</h2>
+    ${nextStep(p,alerts,matches)}<div class="grid"><article><h2>${tr('Private topics')}</h2>
     <small>${tr('Only you see these settings. Enter up to eight topics per field, separated by commas.')}</small>
     <form id="preferences">
       <label>${tr('I’m looking for')}<input name="seeking" maxlength="350" value="${esc(p?.seeking.join(', ') || '')}" placeholder="Kannada, caption review"></label>
