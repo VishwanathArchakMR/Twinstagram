@@ -35,6 +35,34 @@ class Social(unittest.TestCase):
         self.assertFalse(self.peer.get("/api/social?pid="+pid).json()["posts"])
         self.assertFalse(self.host.get("/api/social?pid="+pid).json()["posts"][0]["comments"])
 
+    def test_discussion_pages(self):
+        pid=self.publish(self.host)
+        with sqlite3.connect(DB) as db:
+            db.executemany("INSERT INTO comments VALUES(?,?,?,?,unixepoch())",
+                [(pid+str(i),pid,"peer4","Comment "+str(i)) for i in range(47)])
+        url=f"/api/social/{pid}/comments"
+        preview=self.host.get("/api/social",params={"pid":pid}).json()["posts"][0]
+        self.assertEqual(preview["comment_count"],47)
+        comments=preview["comments"]
+        self.assertEqual(len(comments),20)
+        for expected in (True,False):
+            last=comments[-1]
+            params=dict(before=last["created"],anchor=last["id"])
+            page=self.host.get(url,params=params).raise_for_status().json()
+            self.assertEqual(page["more"],expected)
+            comments.extend(page["items"])
+        self.assertEqual(len({c["id"] for c in comments}),47)
+        self.assertEqual(self.other.get(url,params=params).status_code,404)
+        with sqlite3.connect(DB) as db:
+            db.execute("INSERT INTO blocks VALUES('host4','peer4')")
+        try:
+            self.assertFalse(self.host.get(url,params=params).json()["items"])
+        finally:
+            with sqlite3.connect(DB) as db:
+                db.execute("DELETE FROM blocks WHERE owner='host4' AND target='peer4'")
+        self.host.delete(f"/api/circles/{self.cid}/members/peer4").raise_for_status()
+        self.assertEqual(self.peer.get(url,params=params).status_code,404)
+
     def test_expiration(self):
         pid=self.publish(self.host,"Story")
         self.assertEqual(self.peer.post("/api/social/"+pid+"/save",json="later").status_code,422)
