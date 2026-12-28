@@ -176,7 +176,13 @@ def refresh(db,user,revision,reserve=None):
         if reserve:
             trust.require_allowed(db,user,"models")
         trust.ensure(state(db,user)==snapshot,409)
-        db.execute("DELETE FROM brief_items WHERE owner=? AND vote=0",(user,))
+        eligible=[p["id"] for p in posts]
+        if eligible:
+            slots=",".join("?" for _ in eligible)
+            db.execute(f"DELETE FROM brief_items WHERE owner=? AND (vote=0 OR post NOT IN ({slots}))",
+                       (user,*eligible))
+        else:
+            db.execute("DELETE FROM brief_items WHERE owner=?",(user,))
         db.execute("UPDATE brief_items SET position=NULL,reason=NULL WHERE owner=?",(user,))
         for pos,(_,pid,reason) in enumerate(ranked):
             db.execute("""INSERT INTO brief_items(owner,post,position,reason) VALUES(?,?,?,?)
