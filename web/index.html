@@ -19,6 +19,12 @@
     <p id="error" role="alert"></p>
     <p id="notice" role="status"></p><section id="app" tabindex="-1" aria-live="polite">Opening your canvas…</section>
   </main>
+  <dialog id="jump" aria-labelledby="jumpTitle">
+    <h2 id="jumpTitle">Go to</h2>
+    <input type="search" id="jumpQuery" aria-label="Find a section" autocomplete="off" placeholder="Find a section">
+    <div id="jumpResults"></div>
+    <button type="button" id="jumpClose">Close</button>
+  </dialog>
   <dialog id="review" aria-labelledby="title"></dialog>
 </body>
 </html>

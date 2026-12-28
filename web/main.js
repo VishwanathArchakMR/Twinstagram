@@ -454,6 +454,7 @@ function button(action,title,id='',style='') {
 }
 const growth=globalThis.createGrowth?.({api,button,esc,when})
 function login(register=false) {
+  $('jump')?.close()
   growth?.reset()
   globalThis.liveChat?.stop()
   workspace=null
@@ -532,6 +533,30 @@ function destination(t,count){
   return `<button type="button" data-action="tab" data-id="${t}" aria-pressed="${t===tab}" class="${t===tab?'active':''}">
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[t]}"/></svg>${esc(label)}</button>`
 }
+function openJump(){
+  if(!home||busy||dialog.open)return
+  const input=$('jumpQuery'),list=$('jumpResults')
+  const update=()=>{
+    const names=Object.keys(icons).filter(t=>(t+' '+tr(t)).toLowerCase().includes(input.value.trim().toLowerCase()))
+    list.innerHTML=names.map(t=>button('jumpTo',tr(t),t)).join('')||'<p role="status">No matching sections</p>'
+  }
+  input.value=''
+  input.oninput=update
+  input.onkeydown=e=>{
+    if(e.key==='Enter')list.querySelector('button')?.click()
+    if(e.key==='ArrowDown')list.querySelector('button')?.focus()
+  }
+  $('jumpClose').onclick=()=>$('jump').close()
+  update()
+  $('jump').showModal()
+  input.focus()
+}
+document.addEventListener('keydown',e=>{
+  if(home&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){
+    e.preventDefault()
+    openJump()
+  }
+})
 function render() {
   globalThis.liveChat?.stop()
   $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
@@ -540,13 +565,15 @@ function render() {
   const badges = {Inbox:count, Twin:home.unread,Career:home.openings}
   app.innerHTML = `<div class="workspace"><div class="rail-shell">
     <button type="button" id="allSections" aria-expanded="false" aria-controls="sections">${tr('Menu')} ☰</button>
-    <nav id="sections" class="rail">
+    <nav id="sections" class="rail" aria-label="Workspace">
+    <button type="button" id="jumpOpen" aria-haspopup="dialog">Go to…</button>
     ${Object.keys(icons).map(t=>destination(t,badges[t])).join('')}
     <a href="/pocket.html">${tr('Pocket')}</a><a href="/orbit.html">${tr('Orbit')}</a><a href="/support.html">${lang==='en'?'Support':tr('Help')}</a>
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav></div><div class="workspace-body">
     ${tab==='Explore'?explore():tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}</div></div>`
   if(document.documentElement){
+    $('jumpOpen').onclick=openJump
     const active=app.querySelector('.rail .active')
     const rail=active.parentElement
     const center=()=>{rail.scrollLeft=active.offsetLeft+(active.offsetWidth-rail.clientWidth)/2}
@@ -1439,6 +1466,7 @@ async function act(action,id) {
     }
     case 'logout':resetFeed();mode='personal';socialData=null;await api('logout',{}); code=''; return login()
     case 'open':circle={id};tab='Canvas';break
+    case 'jumpTo':$('jump').close();return act('tab',id)
     case 'tab':resetFeed();tab=id;thread=null;editing=null;break
     case 'editCard':editing=id;render();$('card').scrollIntoView({block:'nearest'});return
     case 'cancelEdit':editing=null;render();return
