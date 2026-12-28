@@ -149,6 +149,9 @@ def rank(brief,posts,semantic):
         # Bounded relevance feedback cannot promote an unrelated post on its own.
         delta=sum(sign*intelligence.similarity(v,x) for x,sign in examples)/max(1,len(examples))
         reason="Related meaning" if semantic_score>=.78 else "Shared terms"
+        if reason=="Shared terms":
+            shared=sorted(k for k in target.keys() & v.keys() if not k.startswith("concept:"))
+            reason="Shared terms · "+", ".join(shared[:3]) if shared else "Related terms across languages or aliases"
         if delta>.05:
             reason+=" · Similar to helpful posts"
         ranked.append((max(base,semantic_score if semantic_score>=.78 else 0)+.25*delta,p["id"],reason))

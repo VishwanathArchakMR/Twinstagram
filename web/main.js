@@ -794,6 +794,8 @@ function dailyBrief(){
       <div class="row">${p.vote===1?'<small>Marked helpful</small>':button('briefUp','Helpful',p.id)}
       ${button('briefDown','Hide suggestion',p.id)}</div></section>`).join('')||(b.refreshed?'<p>No matches right now.</p>':'')}
     <p>Ratings guide the next local ranking. Stopping removes this brief and its ratings.</p>
+    <p>${b.due>=b.expires?'This brief ends before the next scheduled run.':b.due*1000<=Date.now()?'Local refresh queued':'Next local refresh · '+when(b.due)}</p>
+    ${button('resetBrief','Clear ratings')}
     <div class="row">${button('open','Open circle',b.circle)}${button('briefNow','Refresh locally')}
     ${home.embedding?button('briefModel','Try semantic ranking'):''}${button('briefStop','Stop brief')}</div>
   </article>`
@@ -1498,6 +1500,10 @@ async function act(action,id) {
     case 'briefStart':
       if(!confirm('Allow daily local matching using this memory and the selected circle for up to seven days?'))return
       await api('brief',{card:id,circle:$('room-'+id).value,kind:$('kind-'+id).value,consent:true})
+      break
+    case 'resetBrief':
+      if(!confirm('Clear ratings and hidden suggestions? Your memory and daily schedule will stay active.'))return
+      await api('brief/reset',{revision:journal.brief.revision})
       break
     case 'briefStop':
       if(!confirm('Stop the brief and delete its ratings?'))return
