@@ -8,6 +8,11 @@ const path={Feed:'social?mode=latest&page=0',Publish:'home',Twin:'twin',Messages
 
 export default function Community({t,api,run,owner,busy,host,children}){
   const [section,setSection]=useState('Draft'),[data,setData]=useState(null)
+  const [mode,setMode]=useState('latest'),[query,setQuery]=useState(''),[filter,setFilter]=useState('')
+  async function loadFeed(next=mode,page=0,search=filter){
+    const result=await api('social?mode='+next+'&page='+page+'&q='+encodeURIComponent(search))
+    setMode(next);setFilter(search);setData(result)
+  }
   const [kind,setKind]=useState('Goal')
   const [room,setRoom]=useState(''),[input,setInput]=useState(''),[title,setTitle]=useState('')
   const [circle,setCircle]=useState(null),[draft,setDraft]=useState(null),[photo,setPhoto]=useState(null)
@@ -27,6 +32,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
       const [memory,home,brief]=await Promise.all([api('memory'),api('home'),api('brief')])
       d={...memory,circles:home.circles,brief}
     }else if(next!=='Draft')d=await api(path[next])
+    if(next==='Feed'){setQuery('');setFilter('');setMode('latest')}
     setRoom('');setReply('');setCircle(null);setDraft(null);setPhoto(null);setAlt('')
     setInput(next==='Twin'?d.profile?.seeking.join(', ')||'':'')
     setTitle(next==='Twin'?d.profile?.offering.join(', ')||'':'')
@@ -68,6 +74,10 @@ export default function Community({t,api,run,owner,busy,host,children}){
     {section!=='Draft'&&<Text style={s.heading}>{t(section)}</Text>}
     {section==='Draft'&&children}
     {section==='Feed'&&<>
+      <View style={s.row}>{['latest','personal','following','saved','events'].map(k=>
+        button((mode===k?'✓ ':'')+t(k),()=>loadFeed(k),k))}</View>
+      {field('Search topics',query,setQuery,100)}
+      {button('Search',()=>loadFeed(mode,0,query.trim()))}
       {data.posts.map(p=><View key={p.id} style={s.entry}>
         <Text>{p.title} · @{p.author}</Text><Text style={s.heading}>{p.topic}</Text>
         <Text>{p.body}</Text>
@@ -77,12 +87,12 @@ export default function Community({t,api,run,owner,busy,host,children}){
         {p.comments.slice(0,3).map(c=><Text key={c.id}>@{c.owner} · {c.body}</Text>)}
         {button(p.mine==='Support'?'Remove support':'Support',async()=>{
           await api('social/'+p.id+'/react','POST',p.mine==='Support'?'':'Support')
-          setData(await api('social?mode=latest&page='+data.page))
+          await loadFeed(mode,data.page)
         })}
       </View>)}
       {!data.posts.length&&<Text>No visible posts yet.</Text>}
-      {!!data.page&&button('Previous',async()=>setData(await api('social?mode=latest&page='+(data.page-1))))}
-      {data.more&&button('Next',async()=>setData(await api('social?mode=latest&page='+(data.page+1))))}
+      {!!data.page&&button('Previous',()=>loadFeed(mode,data.page-1))}
+      {data.more&&button('Next',()=>loadFeed(mode,data.page+1))}
     </>}
     {section==='Publish'&&<>
       {photo&&<Image source={{uri:photo.uri}} style={s.photo} accessibilityLabel={alt}/>}
