@@ -281,7 +281,6 @@ for(const action of ['limit','subscribe','cancel','renew','refund','automatic','
 }
 try{
   language(localStorage.getItem('lang'))
-  document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
 }catch{language('en')}
 if(navigator.serviceWorker)navigator.serviceWorker.ready.then(()=>{
   hint='Offline editor ready. Save a copy below to keep your text.'
