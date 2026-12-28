@@ -70,6 +70,26 @@ class Brief(unittest.TestCase):
             with database.connect(DB) as db,db:
                 db.execute("DELETE FROM blocks WHERE owner='reader24'")
 
+    def test_reset_feedback(self):
+        self.start()
+        self.work()
+        before=self.get()
+        self.me.post("/api/brief/rate",json=dict(revision=before["revision"],post=self.pid,helpful=False)).raise_for_status()
+        self.assertEqual(self.me.post("/api/brief/reset",json=dict(revision=before["revision"])).status_code,409)
+        current=self.get()
+        self.assertFalse(current["items"])
+        self.me.post("/api/brief/reset",json=dict(revision=current["revision"])).raise_for_status()
+        self.assertTrue(self.work())
+        after=self.get()
+        self.assertEqual(after["items"][0]["vote"],0)
+        self.assertIn("python",after["items"][0]["reason"])
+        self.me.post("/api/brief/rate",json=dict(revision=after["revision"],post=self.pid,helpful=True)).raise_for_status()
+        with database.connect(DB) as db,db:
+            db.execute("UPDATE posts SET published=1 WHERE id=?",(self.pid,))
+        self.work()
+        with database.connect(DB) as db:
+            self.assertFalse(db.execute("SELECT 1 FROM brief_items WHERE post=?",(self.pid,)).fetchone())
+
     def test_feedback(self):
         other=self.publish("Python design")
         self.start()
