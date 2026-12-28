@@ -114,7 +114,7 @@ function photoInput(){
     <label>Image description<input name="alt" maxlength="240"></label>`:''
 }
 function portraits(p,name){
-  return ['cover','avatar'].map(slot=>p[slot]?`<img class="${slot}" src="/api/photos/profile/${esc(name)}/${slot}" alt="${esc(name)} · ${slot}" loading="lazy">`:'').join('')
+  return ['cover','avatar'].map(slot=>p[slot]?`<img decoding="async" class="${slot}" src="/api/photos/profile/${esc(name)}/${slot}" alt="${esc(name)} · ${slot}" loading="lazy">`:'').join('')
 }
 async function upload(file){
   if(file.size>2097152)throw Error('Choose an image up to 2 MiB.')
@@ -212,7 +212,7 @@ function gallery(p,assets,source=false){
       const description=esc(alt+' · '+lines[i%lines.length])
       return `<figure ${i?'hidden':''}>
       ${a.mime.startsWith('video/')?`<video controls playsinline preload="metadata" aria-label="${description}" src="${url}"></video>`:
-      `<img loading="lazy" src="${url}" alt="${description}">`}
+      `<img decoding="async" loading="lazy" src="${url}" alt="${description}">`}
       <figcaption>${a.mime.startsWith('video/')?'Video · ':''}${esc(alt)}</figcaption>
       ${source?'':`<details><summary>Check a local copy</summary>
         <label>Compare with this output on your device
@@ -339,7 +339,7 @@ function feedCard(p){
     <h2>${esc(p.topic)}</h2><small>${esc(p.display)} · @${esc(p.author)}
       ${!pid&&mode==='personal'&&p.priority?' · '+tr(p.priority===2?'Friends':'following'):''}</small>
     <p class="body">${esc(p.body)}</p>
-    ${p.photo?`<img class="postPhoto" src="/api/photos/post/${p.id}" alt="${esc(p.photo)}" loading="lazy">`:''}
+    ${p.photo?`<img decoding="async" class="postPhoto" src="/api/photos/post/${p.id}" alt="${esc(p.photo)}" loading="lazy">`:''}
     ${p.assets?gallery(p,p.assets):''}
     ${p.expires?`<p>${tr('Expires')} · ${when(p.expires)}</p>`:''}
     ${p.starts?`<div class="event">${when(p.starts)} · ${p.total} ${tr('Going')}
@@ -422,12 +422,14 @@ if(document.documentElement){
     else login(Boolean($('register')))
   }
   window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#post='))location.reload()})
-  setInterval(()=>document.querySelectorAll('[data-expires]').forEach(el=>{
+  const expireVisible=()=>document.querySelectorAll('[data-expires]').forEach(el=>{
     if(el.dataset.expires && Number(el.dataset.expires)*1000<=Date.now()){
       if(el.closest('#screening'))selectItem(screenIndex)
       else el.remove()
     }
-  }),1000)
+  })
+  setInterval(()=>{if(!document.hidden)expireVisible()},1000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)expireVisible()})
 }
 
 function esc(value) {
