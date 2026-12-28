@@ -404,6 +404,10 @@ function feedView(){
       <p class="end" ${socialData.more||socialData.cursor?'hidden':''}>${tr(posts.length?'End of feed':'No posts found')}</p></section></section>`
 }
 if(document.documentElement){
+  const connectivity=()=>{$('offlineHint').hidden=navigator.onLine}
+  window.addEventListener('offline',connectivity)
+  window.addEventListener('online',connectivity)
+  connectivity()
   const root=document.documentElement
   const read=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
