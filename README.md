@@ -1,5 +1,7 @@
 # Twinstagram
 
+**[Run the private preview](ops/FINAL_BUILD.md)** · With Docker Compose and Bash, run `bash start-preview.sh` from this checkout. Open [the local app](http://127.0.0.1:8765). Use synthetic accounts only. The Android and iOS Simulator builds need a separate HTTPS test server for online features.
+
 A mobile-first social web app for finding collaborators in private circles. Share a request, match it to an offer, and open a conversation when both people agree.
 
 [Full 10-phase roadmap](ROADMAP.md) · [Phase 2 operations and recovery](ops/README.md)
