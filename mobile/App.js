@@ -108,9 +108,14 @@ export default function App(){
     }}])
   }
   async function logout(){
-    await SecureStore.deleteItemAsync(backupKey)
-    await api('logout','POST',{})
-    setSigned(false);setName('');setNote(null);setText('');setOther(null)
+    const [remote,local]=await Promise.allSettled([
+      api('logout','POST',{}),SecureStore.deleteItemAsync(backupKey)
+    ])
+    setSigned(false);setName('');setPassword('');setCode('');setNote(null);setText('');setOther(null)
+    const warnings=[]
+    if(remote.status==='rejected')warnings.push('Could not confirm remote sign-out. Revoke this device from Safety on another device.')
+    if(local.status==='rejected')warnings.push('The secure draft copy may still be on this device.')
+    setStatus(warnings.join(' '))
   }
   function button(label,fn,primary=false){
     return <Pressable accessibilityRole="button" disabled={busy} onPress={run(fn)} style={({pressed})=>[s.button,primary&&s.primary,{opacity:(pressed||busy) ? .65:1}]}>
