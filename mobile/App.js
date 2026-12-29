@@ -6,7 +6,8 @@ import * as SecureStore from 'expo-secure-store'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 
-const host=process.env.EXPO_PUBLIC_TWIN_ORIGIN
+const {origin}=require('./origin')
+const host=origin(process.env.EXPO_PUBLIC_TWIN_ORIGIN)
 Notifications.setNotificationHandler({handleNotification:async()=>({
   shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false
 })})
