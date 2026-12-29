@@ -33,6 +33,7 @@ function mount(room,me,initial,api){
     el('notice').textContent='Notifications off'
   })
   if(!box)return {stop(){closed=true}}
+  if(globalThis.twinPreview)for(const id of ['voiceCall','videoCall','record','file'])el(id).disabled=true
   let activeMedia,clipURL,clock
   function controls(stream){
     activeMedia=stream
@@ -183,6 +184,7 @@ function mount(room,me,initial,api){
   log.scrollTop=log.scrollHeight
   function connect(){
     if(closed)return
+    if(globalThis.twinPreview){el('connection').textContent='Preview · Only you can see these messages';return}
     const url=new URL('/api/live/'+room,location.href)
     url.protocol=location.protocol==='https:'?'wss:':'ws:'
     url.search=new URLSearchParams({after:cursor,account:me})
@@ -324,7 +326,8 @@ function mount(room,me,initial,api){
       pending={data,file,text,key:current}
     }
     if(closed||current!==key)return
-    await api(path,pending.data)
+    const sent=await api(path,pending.data)
+    if(globalThis.twinPreview&&!closed)append(sent)
     if(closed)return
     if(input.value.trim()===text)input.value=''
     if(clip===file)clearClip()

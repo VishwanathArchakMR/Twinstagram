@@ -117,6 +117,7 @@ function portraits(p,name){
   return ['cover','avatar'].map(slot=>p[slot]?`<img decoding="async" class="${slot}" src="/api/photos/profile/${esc(name)}/${slot}" alt="${esc(name)} · ${slot}" loading="lazy">`:'').join('')
 }
 async function upload(file){
+  if(globalThis.twinPreview)twinPreview.requiresServer()
   if(file.size>2097152)throw Error('Choose an image up to 2 MiB.')
   const r=await fetch('/api/photos',{method:'POST',body:file,headers:{'X-Twin':'web','Content-Type':file.type}})
   if(!r.ok)throw Error('Photo unavailable. Check the format, storage and upload quota.')
@@ -208,7 +209,8 @@ function gallery(p,assets,source=false){
   const alt=p.alt||assets[0].alt
   return `<div class="gallery" id="${group}" role="region" aria-label="${source?'Source':'Preview'} · ${esc(p.title||p.topic)}">
     <div class="slides">${assets.map((a,i)=>{
-      const url='/api/studio/'+p.id+'/asset/'+a.slot
+      const path='/api/studio/'+p.id+'/asset/'+a.slot
+      const url=globalThis.twinPreview?.media[path]||path
       const description=esc(alt+' · '+lines[i%lines.length])
       return `<figure ${i?'hidden':''}>
       ${a.mime.startsWith('video/')?`<video controls playsinline preload="metadata" aria-label="${description}" src="${url}"></video>`:
@@ -446,6 +448,7 @@ function esc(value) {
   })[c])
 }
 async function api(path, data, method = data ? 'POST' : 'GET') {
+  if(globalThis.twinPreview)return twinPreview.request(path,data,method)
   const response = await fetch('/api/' + path, {
     method, headers:{'Content-Type':'application/json','X-Twin':'web'},
     body:data ? JSON.stringify(data) : undefined
@@ -568,7 +571,7 @@ document.addEventListener('keydown',e=>{
 })
 function render() {
   globalThis.liveChat?.stop()
-  $('user').innerHTML = '@'+esc(home.name)+control('logout','Sign out')
+  $('user').innerHTML = '@'+esc(home.name)+(globalThis.twinPreview?button('resetPreview','Reset preview'):control('logout','Sign out'))
   const count = home.intros.filter(i=>i.author===home.name && i.state==='pending').length
   const options = home.circles.map(c=>`<option value="${c.id}" ${c.id===circle.id?'selected':''}>${esc(c.title)}</option>`).join('')
   const badges = {Inbox:count, Twin:home.unread,Career:home.openings}
@@ -577,7 +580,7 @@ function render() {
     <nav id="sections" class="rail" aria-label="Workspace">
     <button type="button" id="jumpOpen" aria-haspopup="dialog">Go to…</button>
     ${Object.keys(icons).map(t=>destination(t,badges[t])).join('')}
-    <a href="/pocket.html">${tr('Pocket')}</a><a href="/orbit.html">${tr('Orbit')}</a><a href="/support.html">${lang==='en'?'Support':tr('Help')}</a>
+    <a href="./pocket.html">${tr('Pocket')}</a><a href="./orbit.html">${tr('Orbit')}</a><a href="./support.html">${lang==='en'?'Support':tr('Help')}</a>
     ${control('refresh','Refresh')}
     ${tab==='Canvas' && circle?`<select aria-label="Current circle" id="select">${options}</select>`:''}</nav></div><div class="workspace-body">
     ${tab==='Explore'?explore():tab==='Career'?growth.view():tab==='Wellbeing'?growth.wellness():tab==='Feed'?feedView():tab==='Studio'?studioView():tab==='People'?peopleView():tab==='Canvas'?canvas():tab==='Circles'?circles():tab==='Twin'?twinView():tab==='Memory'?memoryView():tab==='Safety'?safetyView():inbox()}</div></div>`
@@ -669,6 +672,7 @@ function askSecret(label,autocomplete='current-password'){
   })
 }
 async function proof(){
+  if(globalThis.twinPreview)twinPreview.requiresServer()
   const password=await askSecret('Confirm your account password')
   if(!password)throw Error('Cancelled')
   return {password,code:prompt('Authenticator code if enabled, otherwise leave blank')||''}
@@ -776,7 +780,7 @@ function memoryView() {
         '<article>Start with one goal or skill. Twin only remembers what you save here.</article>'}
       <article><details><summary>${tr('Recent memory activity')}</summary>
         ${journal.events.map(e=>`<p>${esc(e.action)}<br><small>${new Date(e.created*1000).toLocaleString()}</small></p>`).join('') || 'No activity yet.'}
-        </details><div class="row"><a href="/api/memory" download="twinstagram-memory.json">${tr('Export memory')}</a>
+        </details><div class="row"><a href="${globalThis.twinPreview?twinPreview.memoryUrl():'/api/memory'}" download="twinstagram-memory.json">${tr('Export memory')}</a>
         ${button('clearCards','Clear memory')}</div></article>
     </div></div>`
 }
@@ -1159,6 +1163,10 @@ async function submit(form) {
   await refresh()
 }
 async function act(action,id) {
+  if(globalThis.twinPreview){
+    if(action==='resetPreview')return location.replace('./')
+    if(['bindEmail','verifyEmail','report','directoryReport','noteReport','block','deleteAccount','activate'].includes(action))twinPreview.requiresServer()
+  }
   switch(action){
     case 'modelNotes':case 'extract':{
       const normalize=s=>s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
@@ -1475,7 +1483,7 @@ async function act(action,id) {
     }
     case 'eraseComment':await api('comments/'+id,undefined,'DELETE');break
     case 'share':{
-      const link=location.origin+'/#post='+id
+      const link=location.origin+location.pathname+'#post='+id
       try{await navigator.clipboard.writeText(link);$('notice').textContent=tr('Link copied')}
       catch{prompt(tr('Copy link'),link)}
       return

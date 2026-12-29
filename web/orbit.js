@@ -13,6 +13,7 @@ function stopAudio(){
   current?.stop()
   audio=null
 }
+if(globalThis.twinPreview)$('voiceCall').disabled=true
 $('voiceCall').onclick=async()=>{
   if(!data||audio)return
   audio=conference('g.'+cid,call,e=>notice(e.message),stream=>{
@@ -44,6 +45,7 @@ function reset(){
   for(const id of ['add','propose'])$(id).reset()
 }
 async function call(path,body){
+  if(globalThis.twinPreview)return twinPreview.request(path,body,body?'POST':'GET')
   const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Twin':'web','Content-Type':'application/json'},body:JSON.stringify(body)})
   if(!r.ok){
     if(r.status===401||(r.status===404&&!body))reset()
@@ -202,7 +204,7 @@ async function refresh(){
   applyBoard(await call('orbit/'+cid))
 }
 function subscribe(){
-  if(!window.WebSocket||!data)return
+  if(globalThis.twinPreview||!window.WebSocket||!data)return
   const url=new URL('/api/orbit/'+cid+'/live',location.origin)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   url.searchParams.set('account',user)

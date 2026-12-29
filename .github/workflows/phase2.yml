@@ -45,6 +45,7 @@ jobs:
       - name: Verify passkeys and desktop-to-mobile event sharing
         run: |
           python -m pip install playwright
+          CHROMIUM="$(command -v google-chrome)" python ops/pages_check.py
           CHROMIUM="$(command -v google-chrome)" python ops/passkey_check.py
           CHROMIUM="$(command -v google-chrome)" python ops/social_check.py
           CHROMIUM="$(command -v google-chrome)" python ops/growth_check.py

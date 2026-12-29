@@ -1,0 +1,1046 @@
+{
+  "home": {
+    "private_files": true,
+    "openings": 0,
+    "embedding": false,
+    "photos": false,
+    "generation": false,
+    "unread": 0,
+    "name": "alex",
+    "circles": [
+      {
+        "id": "qwDyztidWrjqIg0pKANb10AM",
+        "title": "Campus Creators",
+        "owner": "alex",
+        "invite": null,
+        "in_call": 0,
+        "guidelines": null,
+        "locked": null,
+        "size": 4
+      }
+    ],
+    "intros": [
+      {
+        "id": "buX5xOH3KMDgMvlUlikCRtRV",
+        "state": "accepted",
+        "guest": "alex",
+        "author": "dev",
+        "topic": "Maps",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "ringing": 0
+      }
+    ]
+  },
+  "social": {
+    "preferences": {
+      "interests": [],
+      "muted": []
+    },
+    "profile": {
+      "display": "Alex",
+      "bio": "Web development",
+      "focus": "",
+      "accent": "Forest"
+    },
+    "people": [
+      {
+        "name": "dev",
+        "display": "Dev",
+        "bio": "Python",
+        "focus": "",
+        "accent": "Forest",
+        "followed": 0,
+        "relation": "incoming"
+      },
+      {
+        "name": "ira",
+        "display": "Ira",
+        "bio": "Film editing",
+        "focus": "",
+        "accent": "Forest",
+        "followed": 0,
+        "relation": null
+      },
+      {
+        "name": "maya",
+        "display": "Maya",
+        "bio": "Product design",
+        "focus": "",
+        "accent": "Forest",
+        "followed": 1,
+        "relation": null
+      }
+    ],
+    "cursor": null,
+    "folders": [],
+    "matched": 9,
+    "at_limit": false,
+    "page": 0,
+    "more": false,
+    "posts": [
+      {
+        "id": "Jlf1IcKQdzobKJxjCdUgeX8G",
+        "body": "I can review your mobile layouts and sketch an accessible colour palette.",
+        "topic": "Design",
+        "author": "maya",
+        "kind": "Offer",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Maya",
+        "priority": 1,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+        "body": "Bring a prototype\nMeet a teammate",
+        "topic": "Demo night",
+        "author": "alex",
+        "kind": "Carousel",
+        "published": 1798547308,
+        "engine": "Synthetic",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Alex",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0,
+        "assets": [
+          {
+            "post": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+            "alt": "Demo night",
+            "slot": 0,
+            "mime": "image/jpeg"
+          },
+          {
+            "post": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+            "alt": "Demo night",
+            "slot": 1,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "d9RfgE0Yd6wCrDBJqj0obcoO",
+        "body": "Show us your prototype. Five minutes each. #campus",
+        "topic": "Friday demo night",
+        "author": "dev",
+        "kind": "Event",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": 1798806506,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Dev",
+        "priority": 0,
+        "comments": [
+          {
+            "post": "d9RfgE0Yd6wCrDBJqj0obcoO",
+            "id": "qb5ha2ybgm6NADXUGG_TaQoH",
+            "owner": "maya",
+            "body": "I’ll bring sketches.",
+            "created": 1798547306
+          }
+        ],
+        "comment_count": 1,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "2kzkNTIYTYpAt7iPMtbUDA1P",
+        "body": "First cut is ready! #film",
+        "topic": "Behind the scenes",
+        "author": "ira",
+        "kind": "Story",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": 1798633706,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Ira",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "ENt49FvKHYWeVOPdefL3Ll_g",
+        "body": "Sketch it\nBuild it\nShow it",
+        "topic": "Campus Creators",
+        "author": "alex",
+        "kind": "Reel",
+        "published": 1798547308,
+        "engine": "Synthetic",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Alex",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0,
+        "assets": [
+          {
+            "post": "ENt49FvKHYWeVOPdefL3Ll_g",
+            "alt": "Campus Creators",
+            "slot": 0,
+            "mime": "video/mp4"
+          }
+        ]
+      },
+      {
+        "id": "penDjBB9IFvio6yeLv3-opPd",
+        "body": "Looking for a teammate to build an event search API.",
+        "topic": "Python",
+        "author": "dev",
+        "kind": "Request",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Dev",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "xdchRL9733GHCmqxwTRluzLO",
+        "body": "I can edit a 30 second video of your project for demo day.",
+        "topic": "Film",
+        "author": "ira",
+        "kind": "Offer",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Ira",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "RXsNrNVrMFPYryGveNr_QVYT",
+        "body": "I need feedback on a campus map for new students.",
+        "topic": "Design",
+        "author": "alex",
+        "kind": "Request",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Alex",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      },
+      {
+        "id": "zkYvXxGcrtyozGhsoOulRtBa",
+        "body": "Can someone help connect our map to the events calendar?",
+        "topic": "Maps",
+        "author": "dev",
+        "kind": "Request",
+        "published": 1798547306,
+        "engine": "Original",
+        "title": "Campus Creators",
+        "starts": null,
+        "expires": null,
+        "folder": null,
+        "manager": 1,
+        "pinned": 0,
+        "reposted": 0,
+        "shared_by": null,
+        "interests": [],
+        "display": "Dev",
+        "priority": 0,
+        "comments": [],
+        "comment_count": 0,
+        "counts": {},
+        "mine": "",
+        "going": false,
+        "total": 0
+      }
+    ],
+    "trends": [
+      [
+        "#campus",
+        1
+      ],
+      [
+        "#film",
+        1
+      ]
+    ]
+  },
+  "directory": {
+    "listing": {
+      "owner": "alex",
+      "headline": "Web development",
+      "bio": "Alex · Building campus projects",
+      "listed": 1,
+      "hidden": 0,
+      "updated": 1798547306
+    },
+    "people": [
+      {
+        "owner": "dev",
+        "headline": "Python",
+        "bio": "Dev · Building campus projects"
+      },
+      {
+        "owner": "ira",
+        "headline": "Film editing",
+        "bio": "Ira · Building campus projects"
+      },
+      {
+        "owner": "maya",
+        "headline": "Product design",
+        "bio": "Maya · Building campus projects"
+      }
+    ],
+    "more": false,
+    "stats": {
+      "posts": 3,
+      "comments": 0,
+      "reactions": 0
+    }
+  },
+  "explore": {
+    "items": [
+      {
+        "id": "FDimpMB5WzdoNmRZNX9iv6rM",
+        "owner": "maya",
+        "body": "Sharing a prototype at Friday’s campus meetup. Who wants to test it? #design",
+        "created": 1798547306,
+        "headline": "Product design",
+        "matched": []
+      }
+    ],
+    "cursor": null
+  },
+  "creator/analytics": [
+    {
+      "id": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+      "kind": "Carousel",
+      "topic": "Demo night",
+      "published": 1798547308,
+      "reactions": 0,
+      "comments": 0,
+      "reposts": 0
+    },
+    {
+      "id": "ENt49FvKHYWeVOPdefL3Ll_g",
+      "kind": "Reel",
+      "topic": "Campus Creators",
+      "published": 1798547308,
+      "reactions": 0,
+      "comments": 0,
+      "reposts": 0
+    },
+    {
+      "id": "RXsNrNVrMFPYryGveNr_QVYT",
+      "kind": "Request",
+      "topic": "Design",
+      "published": 1798547306,
+      "reactions": 0,
+      "comments": 0,
+      "reposts": 0
+    }
+  ],
+  "studio": {
+    "projects": [
+      {
+        "id": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+        "owner": "alex",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "subject": null,
+        "approved": null,
+        "title": "Demo night",
+        "brief": "Bring a prototype\nMeet a teammate",
+        "alt": "Demo night",
+        "kind": "Carousel",
+        "look": "Sunset",
+        "start_at": 0,
+        "source_type": "",
+        "engine": "Synthetic",
+        "state": "published",
+        "created": 1798547308,
+        "due": null,
+        "started": 1798547308,
+        "post": "7KFLXbK3rSSNKpeuXlQf4Wiu",
+        "generation": "standard",
+        "pace": 3,
+        "motion": "Still",
+        "captions": 0,
+        "story": 0,
+        "instruction": "",
+        "audience": "Campus Creators",
+        "assets": [
+          {
+            "slot": 0,
+            "mime": "image/jpeg"
+          },
+          {
+            "slot": 1,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "ENt49FvKHYWeVOPdefL3Ll_g",
+        "owner": "alex",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "subject": null,
+        "approved": null,
+        "title": "Campus Creators",
+        "brief": "Sketch it\nBuild it\nShow it",
+        "alt": "Campus Creators",
+        "kind": "Reel",
+        "look": "Lagoon",
+        "start_at": 0,
+        "source_type": "",
+        "engine": "Synthetic",
+        "state": "published",
+        "created": 1798547306,
+        "due": null,
+        "started": 1798547306,
+        "post": "ENt49FvKHYWeVOPdefL3Ll_g",
+        "generation": "standard",
+        "pace": 3,
+        "motion": "Still",
+        "captions": 0,
+        "story": 0,
+        "instruction": "",
+        "audience": "Campus Creators",
+        "assets": [
+          {
+            "slot": 0,
+            "mime": "video/mp4"
+          }
+        ]
+      }
+    ],
+    "ai": false,
+    "video": false,
+    "planner": false
+  },
+  "twin": {
+    "profile": {
+      "seeking": [
+        "Design",
+        "Film"
+      ],
+      "offering": [
+        "Python"
+      ],
+      "scope": "qwDyztidWrjqIg0pKANb10AM",
+      "paused": 0,
+      "expires": 1801139306,
+      "expired": 0,
+      "watching": false
+    },
+    "matches": [
+      {
+        "id": "Jlf1IcKQdzobKJxjCdUgeX8G",
+        "author": "maya",
+        "kind": "Offer",
+        "topic": "Design",
+        "body": "I can review your mobile layouts and sketch an accessible colour palette.",
+        "published": 1798547306,
+        "title": "Campus Creators",
+        "reasons": [
+          "Design"
+        ],
+        "aliases": []
+      },
+      {
+        "id": "penDjBB9IFvio6yeLv3-opPd",
+        "author": "dev",
+        "kind": "Request",
+        "topic": "Python",
+        "body": "Looking for a teammate to build an event search API.",
+        "published": 1798547306,
+        "title": "Campus Creators",
+        "reasons": [
+          "Python"
+        ],
+        "aliases": []
+      },
+      {
+        "id": "xdchRL9733GHCmqxwTRluzLO",
+        "author": "ira",
+        "kind": "Offer",
+        "topic": "Film",
+        "body": "I can edit a 30 second video of your project for demo day.",
+        "published": 1798547306,
+        "title": "Campus Creators",
+        "reasons": [
+          "Film"
+        ],
+        "aliases": []
+      }
+    ],
+    "hidden": 0,
+    "model_available": false,
+    "alerts": []
+  },
+  "intelligence": {
+    "formats": [],
+    "exchanges": [],
+    "style": null,
+    "pairing": null,
+    "partners": [],
+    "grants": [],
+    "receipts": []
+  },
+  "memory": {
+    "tone": "Neutral",
+    "paused": 0,
+    "cards": [
+      {
+        "id": "pl_uq27mhbK7rm-hzNWvh8Wr",
+        "kind": "Skill",
+        "detail": "Python and web development",
+        "scope": null,
+        "created": 1798547306,
+        "expires": 1801139306,
+        "pending": 0
+      },
+      {
+        "id": "-4HweL44cMYFfcshO7R5KvPC",
+        "kind": "Goal",
+        "detail": "Design a campus map for new students",
+        "scope": "qwDyztidWrjqIg0pKANb10AM",
+        "created": 1798547306,
+        "expires": 1801139306,
+        "pending": 0
+      }
+    ],
+    "events": [
+      {
+        "action": "Started a private daily brief",
+        "created": 1798547306
+      },
+      {
+        "action": "Saved a memory",
+        "created": 1798547306
+      },
+      {
+        "action": "Saved a memory",
+        "created": 1798547306
+      }
+    ]
+  },
+  "security": {
+    "restricted": [],
+    "submitted": [],
+    "devices": [
+      {
+        "id": "sample",
+        "label": "Preview browser",
+        "expires": 1798633702,
+        "current": 1
+      }
+    ],
+    "blocks": [],
+    "factors": [],
+    "logins": [],
+    "events": [
+      {
+        "action": "Published studio project ENt49FvKHYWeVOPdefL3Ll_g",
+        "created": 1798547308
+      },
+      {
+        "action": "Studio brief",
+        "created": 1798547308
+      },
+      {
+        "action": "Studio render",
+        "created": 1798547308
+      },
+      {
+        "action": "Published studio project 7KFLXbK3rSSNKpeuXlQf4Wiu",
+        "created": 1798547308
+      },
+      {
+        "action": "Listed member introduction",
+        "created": 1798547306
+      },
+      {
+        "action": "Created draft via Original",
+        "created": 1798547306
+      },
+      {
+        "action": "Approved post",
+        "created": 1798547306
+      },
+      {
+        "action": "Studio brief",
+        "created": 1798547306
+      },
+      {
+        "action": "Studio render",
+        "created": 1798547306
+      }
+    ],
+    "decisions": [],
+    "queue": [],
+    "verified_email": false
+  },
+  "career": {
+    "watch": null,
+    "preferences": {
+      "terms": [],
+      "kind": "Any",
+      "arrangement": "Any"
+    },
+    "steps": [],
+    "applications": [],
+    "profile": {
+      "owner": "alex",
+      "headline": "Python developer",
+      "skills": [
+        "Python"
+      ],
+      "seeking": [
+        "Design"
+      ],
+      "goal": "Co-founder",
+      "visible": 1,
+      "interests": [],
+      "hours": 0,
+      "stage": "Open"
+    },
+    "portfolio": [],
+    "people": [
+      {
+        "owner": "maya",
+        "headline": "Design developer",
+        "skills": [
+          "Design"
+        ],
+        "seeking": [
+          "Python"
+        ],
+        "goal": "Co-founder",
+        "visible": 1,
+        "interests": [],
+        "hours": 0,
+        "stage": "Open",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "title": "Campus Creators",
+        "circles": [
+          {
+            "id": "qwDyztidWrjqIg0pKANb10AM",
+            "title": "Campus Creators"
+          }
+        ],
+        "work": [],
+        "offers": [
+          "Design"
+        ],
+        "needs": [
+          "Python"
+        ],
+        "common": [],
+        "shared_interests": [],
+        "score": 15,
+        "reasons": [
+          "Both seeking a co-founder",
+          "Complementary skills both ways"
+        ],
+        "founder": true
+      }
+    ],
+    "roles": [
+      {
+        "id": "ro1D6eYxnAuz7gRRcl3DBg",
+        "owner": "dev",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "title": "Python developer",
+        "company": "Example Studio",
+        "kind": "Job",
+        "skills": [
+          "Python"
+        ],
+        "link": "https://example.org/",
+        "expires": 1799152106,
+        "location": "",
+        "arrangement": "Unspecified",
+        "audience": "Campus Creators",
+        "match": [
+          "Python"
+        ],
+        "gaps": [],
+        "reasons": [
+          "1 of 1 listed skills"
+        ],
+        "rank": 60
+      }
+    ],
+    "gaps": [],
+    "projects": [
+      {
+        "id": "8LO_M7nXd58-SX3Ww8dKoA",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "creator": "alex",
+        "peer": "maya",
+        "title": "Campus map",
+        "goal": "Help new students",
+        "state": "active",
+        "outcome": null,
+        "proposer": null,
+        "peer_ready": 1,
+        "audience": "Campus Creators",
+        "members": [
+          {
+            "owner": "alex",
+            "accepted": 1,
+            "voted": 0
+          },
+          {
+            "owner": "maya",
+            "accepted": 1,
+            "voted": 0
+          }
+        ],
+        "tasks": [
+          {
+            "id": "ycEAEJoNXT4GSdh5d-mjPA",
+            "project": "8LO_M7nXd58-SX3Ww8dKoA",
+            "author": "alex",
+            "task": "Test the accessible route",
+            "done": 0,
+            "created": 1798547306,
+            "assignee": null,
+            "deadline": null
+          }
+        ]
+      }
+    ]
+  },
+  "career/resume": [
+    {
+      "text": "@alex · Python developer",
+      "source": "Professional profile · headline"
+    },
+    {
+      "text": "Python",
+      "source": "Professional profile · self-reported skills"
+    }
+  ],
+  "wellbeing": {
+    "months": [
+      {
+        "month": "2026-12",
+        "days": 1,
+        "feelings": {
+          "Good": 1
+        }
+      }
+    ],
+    "enabled": true,
+    "calm": false,
+    "wearable": false,
+    "today": "2026-12-29",
+    "guide": null,
+    "moods": [
+      {
+        "day": "2026-12-29",
+        "feeling": "Good"
+      }
+    ],
+    "activity": [],
+    "wall": [],
+    "topics": [
+      "Study breaks",
+      "Starting a career",
+      "Creative pauses"
+    ],
+    "phrases": [
+      "I’m taking a short break too.",
+      "You can ask for help here.",
+      "One small step counts.",
+      "Thanks for showing up today.",
+      "I’m rooting for you."
+    ]
+  },
+  "brief": {
+    "circle": "qwDyztidWrjqIg0pKANb10AM",
+    "card": "-4HweL44cMYFfcshO7R5KvPC",
+    "kind": "Offer",
+    "revision": "157b99d6838ae14a333bfea81854046e",
+    "expires": 1799152106,
+    "due": 1798633706,
+    "refreshed": 1798547306,
+    "engine": "Local",
+    "items": [
+      {
+        "id": "Jlf1IcKQdzobKJxjCdUgeX8G",
+        "author": "maya",
+        "topic": "Design",
+        "position": 0,
+        "vote": 0,
+        "reason": "Shared terms · design"
+      }
+    ]
+  },
+  "operations": {
+    "admin": false,
+    "mine": []
+  },
+  "notebook": {
+    "owner": "alex",
+    "notebook": "8fZ7MJrK62UqZEtUjbQ4tq0t",
+    "revision": 0,
+    "body": ""
+  },
+  "trial": {
+    "owner": "alex",
+    "revision": 0,
+    "active": 0,
+    "ceiling": 0,
+    "due": 0,
+    "simulation": true,
+    "automatic": false,
+    "metered": false,
+    "credits": 0,
+    "price": 99,
+    "spent": 0,
+    "renewable": false,
+    "refundable": false,
+    "model_limit": 10,
+    "history": []
+  },
+  "circles/qwDyztidWrjqIg0pKANb10AM": [
+    {
+      "id": "Jlf1IcKQdzobKJxjCdUgeX8G",
+      "author": "maya",
+      "circle": "qwDyztidWrjqIg0pKANb10AM",
+      "body": "I can review your mobile layouts and sketch an accessible colour palette.",
+      "kind": "Offer",
+      "topic": "Design",
+      "engine": "Original",
+      "published": 1798547306,
+      "state": null,
+      "matched": 1
+    },
+    {
+      "id": "penDjBB9IFvio6yeLv3-opPd",
+      "author": "dev",
+      "circle": "qwDyztidWrjqIg0pKANb10AM",
+      "body": "Looking for a teammate to build an event search API.",
+      "kind": "Request",
+      "topic": "Python",
+      "engine": "Original",
+      "published": 1798547306,
+      "state": null,
+      "matched": 0
+    },
+    {
+      "id": "xdchRL9733GHCmqxwTRluzLO",
+      "author": "ira",
+      "circle": "qwDyztidWrjqIg0pKANb10AM",
+      "body": "I can edit a 30 second video of your project for demo day.",
+      "kind": "Offer",
+      "topic": "Film",
+      "engine": "Original",
+      "published": 1798547306,
+      "state": null,
+      "matched": 0
+    },
+    {
+      "id": "RXsNrNVrMFPYryGveNr_QVYT",
+      "author": "alex",
+      "circle": "qwDyztidWrjqIg0pKANb10AM",
+      "body": "I need feedback on a campus map for new students.",
+      "kind": "Request",
+      "topic": "Design",
+      "engine": "Original",
+      "published": 1798547306,
+      "state": null,
+      "matched": 0
+    },
+    {
+      "id": "zkYvXxGcrtyozGhsoOulRtBa",
+      "author": "dev",
+      "circle": "qwDyztidWrjqIg0pKANb10AM",
+      "body": "Can someone help connect our map to the events calendar?",
+      "kind": "Request",
+      "topic": "Maps",
+      "engine": "Original",
+      "published": 1798547306,
+      "state": "accepted",
+      "matched": 0
+    }
+  ],
+  "chat/buX5xOH3KMDgMvlUlikCRtRV": [
+    {
+      "seq": 1,
+      "author": "dev",
+      "body": "Can we test the calendar tomorrow?",
+      "created": 1798547306,
+      "filename": "",
+      "mime": "",
+      "nonce": "zbEPR62xY0GLynp3jKhbkSLj"
+    },
+    {
+      "seq": 2,
+      "author": "alex",
+      "body": "Yes, I will bring the map prototype.",
+      "created": 1798547306,
+      "filename": "",
+      "mime": "",
+      "nonce": "_5xNeOzrTT25fyIUsQL7eROB"
+    }
+  ],
+  "chat/g.qwDyztidWrjqIg0pKANb10AM": [
+    {
+      "seq": 3,
+      "author": "maya",
+      "body": "Welcome to Campus Creators! What are you building?",
+      "created": 1798547306,
+      "filename": "",
+      "mime": "",
+      "nonce": "t5iiRcpsYA9q_uQ1DQ4rLRj1"
+    }
+  ],
+  "orbit/qwDyztidWrjqIg0pKANb10AM": {
+    "joined": true,
+    "people": [
+      {
+        "owner": "alex",
+        "cell": 12,
+        "color": "Mint",
+        "gesture": "Ready",
+        "current": 1
+      },
+      {
+        "owner": "dev",
+        "cell": 11,
+        "color": "Sky",
+        "gesture": "Ready",
+        "current": 0
+      },
+      {
+        "owner": "ira",
+        "cell": 17,
+        "color": "Amber",
+        "gesture": "Ready",
+        "current": 0
+      },
+      {
+        "owner": "maya",
+        "cell": 7,
+        "color": "Coral",
+        "gesture": "Wave",
+        "current": 0
+      }
+    ],
+    "cards": [
+      {
+        "id": "MjzicxZv2BW0DONNFX3zdTfc",
+        "circle": "qwDyztidWrjqIg0pKANb10AM",
+        "owner": "maya",
+        "cell": 7,
+        "body": "Sketch ideas for our next demo here.",
+        "archived": 0,
+        "proof": null
+      }
+    ],
+    "links": [],
+    "polls": [],
+    "conference": {
+      "seats": [],
+      "links": []
+    }
+  },
+  "createdAt": 1798547308,
+  "media": {
+    "/api/studio/7KFLXbK3rSSNKpeuXlQf4Wiu/asset/0": "./pages/carousel-0.jpeg",
+    "/api/studio/7KFLXbK3rSSNKpeuXlQf4Wiu/asset/1": "./pages/carousel-1.jpeg",
+    "/api/studio/ENt49FvKHYWeVOPdefL3Ll_g/asset/0": "./pages/reel-0.mp4"
+  }
+}

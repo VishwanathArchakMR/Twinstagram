@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id)
-const key='twinstagram.pocket.v1'
+const key=globalThis.twinPreview?'twinstagram.preview.pocket.v1':'twinstagram.pocket.v1'
 const labels={
   "Back to Twinstagram": [
     "ಟ್ವಿನ್‌ಸ್ಟಾಗ್ರಾಮ್‌ಗೆ ಹಿಂತಿರುಗಿ",
@@ -170,6 +170,7 @@ el('language').onchange=e=>{
 }
 let draft,remote,plan,local=false,busy=false
 async function call(path,data,method='GET'){
+  if(globalThis.twinPreview)return twinPreview.request(path,data,method)
   const r=await fetch('/api/'+path,{method,headers:{'X-Twin':'web','Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok)throw Object.assign(new Error(({401:'Sign in again to sync.',402:'Increase your test cap before subscribing.',409:'Version changed. Refresh and retry.'})[r.status]||'Request failed. Try again.'),{code:r.status})
   return r.json()
@@ -217,7 +218,7 @@ async function send(version){
   try{
     const d=await call('notebook',{notebook:draft.notebook,body:draft.body,revision:version},'PUT')
     show(d)
-    statusText('Synced privately.')
+    statusText(globalThis.twinPreview?'Preview updated in this page only.':'Synced privately.')
   }catch(e){
     if(e.code!==409)throw e
     compare(await call('notebook'))
@@ -240,7 +241,7 @@ el('forget').onclick=run(()=>{
   if(confirm(t('Remove offline access to this draft on this device?'))){
     localStorage.removeItem(key)
     local=false
-    location.replace('/pocket.html')
+    location.replace('./pocket.html')
   }
 })
 el('copy').onclick=run(async()=>{

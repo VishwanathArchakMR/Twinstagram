@@ -1,0 +1,12 @@
+.preview-bar {
+  background: var(--soft);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.preview-bar a {color: inherit; font-weight: 600}

@@ -5,6 +5,7 @@ const element=(tag,text='')=>{
   return node
 }
 async function call(path,data,method='GET'){
+  if(globalThis.twinPreview)return twinPreview.request(path,data,method)
   const r=await fetch('/api/'+path,{method,headers:{'X-Twin':'web','Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok)throw Error(({401:'Sign in to use support.',403:'Access denied.',404:'Unavailable. A different moderator must handle your own ticket.',409:'Registration mode or invitation status changed. Refresh to see the latest state.',429:'Limit reached. Try later.'})[r.status]||'Check the fields and try again.')
   return r.json()
