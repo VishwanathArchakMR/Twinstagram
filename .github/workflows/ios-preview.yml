@@ -1,0 +1,51 @@
+name: iOS simulator preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/ios-preview.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_TWIN_PREVIEW: '1'
+      EXPO_NO_DOTENV: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --include=dev --no-audit --no-fund
+      - run: node verify.cjs && ./node_modules/.bin/expo prebuild --platform ios --no-install
+      - run: cd ios && pod install
+      - name: Build standalone simulator bundle
+        run: |
+          set -eo pipefail
+          xcodebuild -workspace ios/TwinstagramPreview.xcworkspace -scheme TwinstagramPreview \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" -jobs 3 CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" build > "$RUNNER_TEMP/xcode.log" 2>&1 || {
+              tail -100 "$RUNNER_TEMP/xcode.log"
+              exit 1
+            }
+          app="$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/TwinstagramPreview.app"
+          test -s "$app/main.jsbundle"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.twinstagram.pocket.preview
+          ditto -c -k --keepParent "$app" Twinstagram-Simulator.zip
+          shasum -a 256 Twinstagram-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Twinstagram-iOS-Simulator
+          path: mobile/Twinstagram-Simulator.zip
+          retention-days: 7
+          if-no-files-found: error
