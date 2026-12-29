@@ -7,7 +7,9 @@ import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 
 const {origin}=require('./origin')
-const host=origin(process.env.EXPO_PUBLIC_TWIN_ORIGIN)
+const fixed=origin(process.env.EXPO_PUBLIC_TWIN_ORIGIN)
+const preview=process.env.EXPO_PUBLIC_TWIN_PREVIEW==='1'
+let host=fixed
 Notifications.setNotificationHandler({handleNotification:async()=>({
   shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false
 })})
@@ -33,6 +35,15 @@ async function enable(){
 }
 
 export default function App(){
+  const [server,setServer]=useState(host)
+  const [target,setTarget]=useState('')
+  function connect(){
+    const url=origin(target)
+    if(!url)throw Error('Use an HTTPS address without a path.')
+    Alert.alert('Trust this preview server?',url+' will receive your test credentials and data. Only use an operator-approved server and synthetic accounts.',[
+      {text:'Cancel'},{text:'Use server',onPress:()=>{host=url;setServer(url);setTarget('')}}
+    ])
+  }
   const [lang,setLang]=useState(null)
   const [local,setLocal]=useState(null),[scratch,setScratch]=useState('')
   const t=key=>translate(lang,key)
@@ -151,11 +162,17 @@ export default function App(){
       {button('Sign out',()=>text===note.body?logout():Alert.alert(t('Discard unsaved changes?'),'',[
         {text:t('Keep editing'),style:'cancel'},{text:t('Discard and sign out'),onPress:run(logout)}]))}
     </View>:<View style={s.card}>
+      {server?<><Text selectable>{server}</Text>
       <Text>{t('Use your existing Twinstagram account.')}</Text>
       <TextInput style={s.field} autoCapitalize="none" autoCorrect={false} editable={!busy} accessibilityLabel={t('Handle')} placeholderTextColor="#52695e" placeholder={t('Handle')} value={name} onChangeText={setName}/>
       <TextInput style={s.field} secureTextEntry editable={!busy} accessibilityLabel={t('Password')} placeholderTextColor="#52695e" placeholder={t('Password')} value={password} onChangeText={setPassword}/>
       <TextInput style={s.field} editable={!busy} accessibilityLabel={t('Authenticator code if enabled')} placeholderTextColor="#52695e" placeholder={t('Authenticator code if enabled')} keyboardType="number-pad" value={code} onChangeText={setCode}/>
       {button('Sign in',login,true)}
+      </>:preview?<><Text>Preview server · use a test account only</Text>
+        <TextInput accessibilityLabel="Preview server" keyboardType="url" autoCorrect={false} autoCapitalize="none"
+          style={s.field} value={target} onChangeText={setTarget} placeholder="https://beta.example.org"/>
+        {button('Review server',connect,true)}
+      </>:<Text>Online sign-in requires a configured server build.</Text>}
       {button('Offline notebook',offline)}
       {note&&button('Discard local edits',()=>{setNote(null);setText('');setOther(null)})}
     </View>}
