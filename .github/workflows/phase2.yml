@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-bookworm
@@ -82,6 +82,26 @@ jobs:
           docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d twin -c "SELECT '[1,0]'::vector <=> '[0,1]'::vector"
           bash ops/verify_stack.sh
           docker compose down -v
+      - name: Package the tested application image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -eo pipefail
+          docker tag twinstagram:local "twinstagram:$GITHUB_SHA"
+          docker save "twinstagram:$GITHUB_SHA" | gzip -1 > twinstagram.tar.gz
+          gzip -t twinstagram.tar.gz
+          sha256sum twinstagram.tar.gz > SHA256SUMS
+          echo "$GITHUB_SHA" > REVISION
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: Twinstagram-web-api-worker
+          path: |
+            twinstagram.tar.gz
+            SHA256SUMS
+            REVISION
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
   webkit:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -110,7 +130,28 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
-      - run: EXPO_OFFLINE=1 npm run check -- --max-workers 2
+      - run: EXPO_OFFLINE=1 EXPO_PUBLIC_TWIN_PREVIEW=1 npm run check -- --max-workers 2
+      - name: Verify Android and iOS export contents
+        run: |
+          cd dist
+          node - <<'JS'
+          const fs=require('node:fs')
+          const meta=JSON.parse(fs.readFileSync('metadata.json','utf8'))
+          for(const name of ['android','ios']){
+            const file=meta.fileMetadata[name].bundle
+            if(!file.startsWith('_expo/static/js/'+name+'/') || !fs.statSync(file).size)throw Error(name)
+          }
+          JS
+          echo "$GITHUB_SHA" > REVISION
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: Twinstagram-mobile-bundles
+          path: mobile/dist
+          retention-days: 7
+          if-no-files-found: error
   stage:
     needs: [verify, webkit, mobile]
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
