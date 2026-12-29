@@ -80,6 +80,7 @@ jobs:
           docker compose build api
           docker compose up --wait --wait-timeout 150 --no-build api api2 worker
           docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d twin -c "SELECT '[1,0]'::vector <=> '[0,1]'::vector"
+          bash ops/verify_stack.sh
           docker compose down -v
   webkit:
     runs-on: ubuntu-latest
