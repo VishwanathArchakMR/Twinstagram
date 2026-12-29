@@ -1,0 +1,37 @@
+name: twinstagram-preview
+x-preview: &preview
+  image: ${TWIN_PREVIEW_IMAGE:-twinstagram:preview-local}
+  environment:
+    TWIN_DB: /var/lib/twin/preview.sqlite
+    TWIN_HOSTS: localhost,127.0.0.1
+    TWIN_ASYNC: "1"
+    TWIN_ACCOUNT_CAP: "20"
+    TWIN_REGISTRATION: open
+  read_only: true
+  tmpfs: [/tmp]
+  volumes:
+    - preview-data:/var/lib/twin
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+services:
+  web:
+    <<: *preview
+    build: .
+    ports: ["127.0.0.1:8765:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  jobs:
+    <<: *preview
+    command: ["python","worker.py"]
+    depends_on:
+      web: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","worker_probe.py"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  preview-data: {}

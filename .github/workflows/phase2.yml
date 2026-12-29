@@ -91,12 +91,17 @@ jobs:
           gzip -t twinstagram.tar.gz
           sha256sum twinstagram.tar.gz > SHA256SUMS
           echo "$GITHUB_SHA" > REVISION
+          bash start-preview.sh
+          curl --fail --silent http://127.0.0.1:8765/healthz
+          docker compose -f compose.preview.yaml down -v
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: Twinstagram-web-api-worker
           path: |
             twinstagram.tar.gz
+            start-preview.sh
+            compose.preview.yaml
             SHA256SUMS
             REVISION
           compression-level: 0
