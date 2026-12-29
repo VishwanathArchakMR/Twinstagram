@@ -48,6 +48,9 @@ def render(image,host,cap,opening=False,invite=False,resend=False,model_image=No
                     httpGet=dict(path=path,port="http",httpHeaders=[dict(name="Host",value=host)]))
         else:
             container["command"]=["python","worker.py"]
+            for probe,threshold in (("startupProbe",18),("readinessProbe",2),("livenessProbe",6)):
+                container[probe]=dict(exec={"command":["python","worker_probe.py"]},
+                                      periodSeconds=10,timeoutSeconds=4,failureThreshold=threshold)
         pod=dict(automountServiceAccountToken=False,terminationGracePeriodSeconds=60,
             securityContext=dict(runAsNonRoot=True,runAsUser=10001,seccompProfile=dict(type="RuntimeDefault")),
             volumes=[dict(name="scratch",emptyDir=dict(sizeLimit="1Gi"))],containers=[container],

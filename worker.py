@@ -2,6 +2,7 @@
 import json
 import os
 import time
+import worker_probe
 
 import database
 import discovery
@@ -52,6 +53,7 @@ def process(db):
 
 if __name__ == "__main__":
     path = os.getenv("TWIN_DB","twinstagram.sqlite")
+    worker_probe.MARKER.unlink(missing_ok=True)
     database.initialize(path)
     last=0
     while True:
@@ -67,6 +69,7 @@ if __name__ == "__main__":
                     conn.execute("DELETE FROM posts WHERE id IN (SELECT post FROM moments WHERE expires<=unixepoch())")
                     conn.execute("""INSERT INTO pulse VALUES('worker',unixepoch())
                         ON CONFLICT(service) DO UPDATE SET seen=excluded.seen""")
+                worker_probe.beat()
                 last=time.monotonic()
                 sources.process(conn)
             worked = mobile_api.renew_due(conn)

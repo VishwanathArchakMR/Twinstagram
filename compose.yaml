@@ -82,7 +82,12 @@ services:
   worker:
     <<: *app
     command: ["python","worker.py"]
-    healthcheck: {disable: true}
+    healthcheck:
+      test: ["CMD","python","worker_probe.py"]
+      interval: 10s
+      timeout: 4s
+      start_period: 30s
+      retries: 3
   edge:
     image: caddy:2-alpine
     restart: unless-stopped
