@@ -30,7 +30,8 @@ export default function Community({t,api,run,owner,busy,host,children}){
     return <TextInput accessibilityLabel={t(label)} placeholder={t(label)} placeholderTextColor="#46605a" value={value}
       onChangeText={onChangeText} editable={!busy} style={s.field} multiline maxLength={maxLength}/>
   }
-  async function open(next){
+  async function open(next,approved=false){
+    if(draft&&!approved)throw Error('Approve or discard the pending preview first.')
     let d=null
     if(next==='Memory'){
       const [memory,home,brief]=await Promise.all([api('memory'),api('home'),api('brief')])
@@ -133,7 +134,7 @@ export default function Community({t,api,run,owner,busy,host,children}){
       {photo&&<Image source={{uri:photo.uri}} style={s.photo} accessibilityLabel={alt}/>}
       {draft?<>
         <Text>Review {intent} for {circle.title} · {title}</Text><Text>{draft.body}</Text>
-        {button('Approve and publish',async()=>{await api('posts/'+draft.id+'/approve','POST',{});await open('Feed')})}
+        {button('Approve and publish',async()=>{await api('posts/'+draft.id+'/approve','POST',{});setDraft(null);await open('Feed',true)})}
         {button('Discard preview',async()=>{await api('posts/'+draft.id,'DELETE');setDraft(null)})}
       </>:<>
         <View style={s.row}>{['Update','Request','Offer'].map(k=>button((intent===k?'✓ ':'')+t(k),()=>setIntent(k),k))}</View>
