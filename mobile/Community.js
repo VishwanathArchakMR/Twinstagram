@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
 import {View,Text,TextInput,Image,Pressable,StyleSheet,Alert} from 'react-native'
+import {request} from './transport'
 import * as Picker from 'expo-image-picker'
 
 const sections=['Draft','Feed','Publish','Twin','Memory','Messages','Studio','Career']
@@ -57,10 +58,10 @@ export default function Community({t,api,run,owner,busy,host,children}){
       if(!alt.trim())throw Error('Add an image description.')
       const blob=await (await fetch(photo.uri)).blob()
       if(blob.size>2097152)throw Error('Choose an image smaller than 2 MiB.')
-      const r=await fetch(host+'/api/photos',{method:'POST',credentials:'include',
+      const {response:r,payload}=await request(host+'/api/photos',{method:'POST',credentials:'include',
         headers:{'Content-Type':blob.type||photo.mimeType||'image/jpeg','X-Twin':'web'},body:blob})
       if(!r.ok)throw Error('Photo upload failed. Try a small JPEG or PNG.')
-      item.photo=(await r.json()).id
+      item.photo=payload.id
       item.alt=alt
     }
     setDraft(await api('circles/'+circle.id+'/drafts','POST',item))

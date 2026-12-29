@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {SafeAreaView,KeyboardAvoidingView,StatusBar,ScrollView,View,Text,TextInput,Pressable,Platform,Alert,StyleSheet} from 'react-native'
 import {translate} from './locale'
+import {request} from './transport'
 import Community from './Community'
 import * as SecureStore from 'expo-secure-store'
 import Constants from 'expo-constants'
@@ -16,11 +17,11 @@ Notifications.setNotificationHandler({handleNotification:async()=>({
 
 async function api(path,method='GET',body){
   if(!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(host||''))throw Error('Configure the HTTPS server origin before building.')
-  const response=await fetch(host+'/api/'+path,{method,credentials:'include',
+  const {response,payload}=await request(host+'/api/'+path,{method,credentials:'include',
     headers:{'Content-Type':'application/json','X-Twin':'web'},body:JSON.stringify(body)})
   if(!response.ok)throw Object.assign(Error(({401:'Sign in again. Check your password and code.',403:'Permission denied. Review your access settings.',409:'Data changed. Refresh and try again.',429:'Too many requests. Wait before retrying.',
     503:'Push delivery needs server configuration.'})[response.status]||'Request failed. Try again.'),{status:response.status})
-  return response.json()
+  return payload
 }
 
 async function enable(){
